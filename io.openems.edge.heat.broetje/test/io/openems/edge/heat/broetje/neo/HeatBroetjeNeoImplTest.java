@@ -115,6 +115,24 @@ class HeatBroetjeNeoImplTest {
 	}
 
 	@Test
+	void testSentinelMinus1000IsNotWrittenToChannel() throws Exception {
+		new ComponentTest(new HeatBroetjeNeoImpl()) //
+				.addReference("componentManager", new DummyComponentManager()) //
+				.addReference("setModbus", createBridge() //
+						.withInputRegister(10, -1000) // sentinel variant observed at register 31
+						.withInputRegister(12, 500)) // +500 (= 50.0 °C) is a valid temperature
+				.activate(MyConfig.create() //
+						.setId("heatPump0") //
+						.setModbusId("modbus0") //
+						.build()) //
+				.next(new TestCase()) //
+				.next(new TestCase("Sentinel -1000 stays undefined; +500 stays valid") //
+						.output(HeatBroetjeNeo.ChannelId.OUTDOOR_TEMPERATURE, null) //
+						.output(HeatBroetjeNeo.ChannelId.FLOW_TEMPERATURE, 500)) //
+				.deactivate();
+	}
+
+	@Test
 	void testApplyDoesNotWriteInReadOnly() throws Exception {
 		var sut = new HeatBroetjeNeoImpl();
 		new ComponentTest(sut) //
