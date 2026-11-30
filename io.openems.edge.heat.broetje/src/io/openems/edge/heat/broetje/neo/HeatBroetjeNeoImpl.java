@@ -76,8 +76,10 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	public static final String FACTORY_ID = "Heat.Broetje.Neo";
 
 	/**
-	 * Raw value -500 (= -50.0 °C) means "sensor not connected"; it must not be
-	 * written to the channel. Temperature channels are in 0.1 °C, so the raw value
+	 * Raw values of -500 (= -50.0 °C) and below mean "sensor not connected"; they
+	 * must not be written to the channel. Besides -500, register 31 (fresh water
+	 * temperature) was observed reporting -1000 (= -100.0 °C) on a real device
+	 * (Stufe 4a, 2026-11-29). Temperature channels are in 0.1 °C, so the raw value
 	 * is passed through unchanged otherwise.
 	 */
 	private static final int TEMPERATURE_SENTINEL = -500;
@@ -86,9 +88,9 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	private static final ElementToChannelConverter FLAG = new ElementToChannelConverter(
 			value -> value == null ? null : ((Number) value).intValue() > 0);
 
-	/** Temperature converter that suppresses the sentinel value. */
+	/** Temperature converter that suppresses sentinel values (raw value &lt;= -500). */
 	private static final ElementToChannelConverter TEMPERATURE = new ElementToChannelConverter(
-			value -> value instanceof Number n && n.intValue() == TEMPERATURE_SENTINEL ? null : value);
+			value -> value instanceof Number n && n.intValue() <= TEMPERATURE_SENTINEL ? null : value);
 
 	/** COP converter; register 30 is x 0.1 and the channel is DOUBLE. */
 	private static final ElementToChannelConverter COP = new ElementToChannelConverter(
