@@ -25,9 +25,7 @@
         },
         "FAULT_LEVEL": {
             "FAULT": "Gedimas",
-            "INFO": "Informacija",
-            "OK": "OK",
-            "WARNING": "Įspėjimas"
+            "OK": "OK"
         },
         "FLOW_TEMPERATURE": "Tiekimo temperatūra",
         "GRID_OPERATOR_RELEASE": "Tinklo operatoriaus leidimas",

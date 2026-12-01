@@ -25,9 +25,7 @@
         },
         "FAULT_LEVEL": {
             "FAULT": "Porucha",
-            "INFO": "Info",
-            "OK": "OK",
-            "WARNING": "Varování"
+            "OK": "OK"
         },
         "FLOW_TEMPERATURE": "Teplota přívodu",
         "GRID_OPERATOR_RELEASE": "Uvolnění provozovatelem sítě",

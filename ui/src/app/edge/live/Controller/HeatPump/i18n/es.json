@@ -25,9 +25,7 @@
         },
         "FAULT_LEVEL": {
             "FAULT": "Fallo",
-            "INFO": "Info",
-            "OK": "OK",
-            "WARNING": "Advertencia"
+            "OK": "OK"
         },
         "FLOW_TEMPERATURE": "Temperatura de ida",
         "GRID_OPERATOR_RELEASE": "Autorización del operador de red",

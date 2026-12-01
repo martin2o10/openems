@@ -25,9 +25,7 @@
         },
         "FAULT_LEVEL": {
             "FAULT": "Fault",
-            "INFO": "Info",
-            "OK": "Ok",
-            "WARNING": "Warning"
+            "OK": "Ok"
         },
         "FLOW_TEMPERATURE": "Flow temperature",
         "GRID_OPERATOR_RELEASE": "Grid operator release",

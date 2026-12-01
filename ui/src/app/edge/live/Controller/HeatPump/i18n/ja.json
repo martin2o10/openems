@@ -25,9 +25,7 @@
         },
         "FAULT_LEVEL": {
             "FAULT": "異常",
-            "INFO": "情報",
-            "OK": "OK",
-            "WARNING": "警告"
+            "OK": "OK"
         },
         "FLOW_TEMPERATURE": "往き温度",
         "GRID_OPERATOR_RELEASE": "電力会社の許可",

@@ -4,7 +4,7 @@ import { DummyConfig } from "src/app/shared/components/edge/edgeconfig.spec";
 import { TestingUtils } from "src/app/shared/components/shared/testing/utils.spec";
 import { ChannelAddress, EdgeConfig } from "src/app/shared/shared";
 import heatPumpEn from "../i18n/en.json";
-import { CONVERT_BOOLEAN_TO_ON_OFF, CONVERT_COP, CONVERT_DEMAND_TO_LABEL, CONVERT_FAULT_LEVEL_TO_LABEL, CONVERT_OPERATING_MODE_TO_LABEL, CONVERT_OPERATING_STATE_TO_LABEL, CONVERT_THOUSANDTH_TO_PERCENT, Demand, FACTORY_ID_HEAT_BROETJE_NEO, FaultLevel, getFlatChannelAddresses, getModalChannelAddresses, getOperatingStateColor, HeatPumpOperatingState, isHeatBroetjeNeo, OperatingMode, } from "./shared";
+import { CONVERT_BOOLEAN_TO_ON_OFF, CONVERT_COP, CONVERT_DEMAND_TO_LABEL, CONVERT_FAULT_TO_LABEL, CONVERT_OPERATING_MODE_TO_LABEL, CONVERT_OPERATING_STATE_TO_LABEL, CONVERT_THOUSANDTH_TO_PERCENT, Demand, FACTORY_ID_HEAT_BROETJE_NEO, getFlatChannelAddresses, getModalChannelAddresses, getOperatingStateColor, HeatPumpOperatingState, isHeatBroetjeNeo, OperatingMode, } from "./shared";
 
 describe("SharedControllerHeatPump", () => {
     let translate: TranslateService;
@@ -84,14 +84,15 @@ describe("SharedControllerHeatPump", () => {
         });
     });
 
-    describe("CONVERT_FAULT_LEVEL_TO_LABEL", () => {
-        const convert = (value: number | null): string => CONVERT_FAULT_LEVEL_TO_LABEL(translate)(value);
+    describe("CONVERT_FAULT_TO_LABEL", () => {
+        const convert = (value: boolean | number | null): string => CONVERT_FAULT_TO_LABEL(translate)(value);
 
-        it("maps levels to labels", () => {
-            expect(convert(FaultLevel.OK)).toBe("Ok");
-            expect(convert(FaultLevel.INFO)).toBe("Info");
-            expect(convert(FaultLevel.WARNING)).toBe("Warning");
-            expect(convert(FaultLevel.FAULT)).toBe("Fault");
+        it("maps the boolean fault channel (serialized as 1/0) to labels", () => {
+            expect(convert(1)).toBe("Fault");
+            expect(convert(true)).toBe("Fault");
+            expect(convert(0)).toBe("Ok");
+            expect(convert(false)).toBe("Ok");
+            expect(convert(null)).toBe("");
         });
     });
 

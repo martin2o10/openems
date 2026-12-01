@@ -25,9 +25,7 @@
         },
         "FAULT_LEVEL": {
             "FAULT": "Fout",
-            "INFO": "Info",
-            "OK": "OK",
-            "WARNING": "Waarschuwing"
+            "OK": "OK"
         },
         "FLOW_TEMPERATURE": "Aanvoertemperatuur",
         "GRID_OPERATOR_RELEASE": "Vrijgave netbeheerder",

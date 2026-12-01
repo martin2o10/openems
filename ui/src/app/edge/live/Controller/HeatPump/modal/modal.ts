@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { AbstractModal } from "src/app/shared/components/modal/abstractModal";
-import { ChannelAddress, Utils } from "src/app/shared/shared";
-import { CONVERT_BOOLEAN_TO_ON_OFF, CONVERT_COP, CONVERT_DEMAND_TO_LABEL, CONVERT_FAULT_LEVEL_TO_LABEL, CONVERT_OPERATING_MODE_TO_LABEL, CONVERT_OPERATING_STATE_TO_LABEL, CONVERT_THOUSANDTH_TO_PERCENT, FACTORY_ID_HEAT_BROETJE_NEO, getModalChannelAddresses, isHeatBroetjeNeo, } from "../shared/shared";
+import { ChannelAddress, CurrentData, Utils } from "src/app/shared/shared";
+import { CONVERT_BOOLEAN_TO_ON_OFF, CONVERT_COP, CONVERT_DEMAND_TO_LABEL, CONVERT_FAULT_TO_LABEL, CONVERT_OPERATING_MODE_TO_LABEL, CONVERT_OPERATING_STATE_TO_LABEL, CONVERT_THOUSANDTH_TO_PERCENT, FACTORY_ID_HEAT_BROETJE_NEO, getModalChannelAddresses, isHeatBroetjeNeo, } from "../shared/shared";
 
 @Component({
     selector: "oe-controller-heatpump-modal",
@@ -17,7 +17,7 @@ export class ControllerHeatPumpModalComponent extends AbstractModal {
     protected readonly CONVERT_OPERATING_STATE_TO_LABEL = CONVERT_OPERATING_STATE_TO_LABEL(this.translate);
     protected readonly CONVERT_OPERATING_MODE_TO_LABEL = CONVERT_OPERATING_MODE_TO_LABEL(this.translate);
     protected readonly CONVERT_DEMAND_TO_LABEL = CONVERT_DEMAND_TO_LABEL(this.translate);
-    protected readonly CONVERT_FAULT_LEVEL_TO_LABEL = CONVERT_FAULT_LEVEL_TO_LABEL(this.translate);
+    protected readonly CONVERT_FAULT_TO_LABEL = CONVERT_FAULT_TO_LABEL(this.translate);
     protected readonly CONVERT_BOOLEAN_TO_ON_OFF = CONVERT_BOOLEAN_TO_ON_OFF(this.translate);
     protected readonly CONVERT_THOUSANDTH_TO_PERCENT = CONVERT_THOUSANDTH_TO_PERCENT;
     protected readonly CONVERT_COP = CONVERT_COP;
