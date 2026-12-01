@@ -50,7 +50,7 @@ This bundle integrates Broetje BLW NEO heat pumps (e.g. BLW NEO 12 B) with the N
 
 === Modbus Register Documentation
 
-* NEO-RKM Montageanleitung 7734937, Kapitel 7.1 Tabellen 4+5
+* NEO-RKM installation manual 7734937, chapter 7.1, tables 4+5
 * https://github.com/AndyKausG/ha-broetje-neo[ha-broetje-neo Home Assistant integration (External Link)]
 
 https://github.com/OpenEMS/openems/tree/develop/io.openems.edge.heat.broetje[Source Code icon:github[]]

@@ -6,7 +6,8 @@ import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 @ObjectClassDefinition(//
 		name = "Heat Broetje BLW NEO", //
 		description = "Broetje BLW NEO heat pump via NEO-RKM communication module (Modbus TCP). "
-				+ "Read-only by default; the write path is only active if 'Read-Only mode' is disabled.")
+				+ "Read-only by default; the write path is only active if 'Read-Only mode' is disabled. "
+				+ "The channel REMAINING_HEAT_ENERGY is intentionally not set (no storage model on the device side).")
 @interface Config {
 
 	@AttributeDefinition(name = "Component-ID", description = "Unique ID of this Component")
