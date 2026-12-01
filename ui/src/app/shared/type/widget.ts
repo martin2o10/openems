@@ -67,7 +67,6 @@ export enum WidgetFactory {
     "GoodWe.Charger.Mppt.Two-String",
     "GoodWe.Grid-Meter",
     "Heat.Askoma",
-    "Heat.Broetje.Neo",
     "Heat.MyPv.AcThor9s",
     "Heat.MyPv",
     "Meter.Microcare.SDM630",

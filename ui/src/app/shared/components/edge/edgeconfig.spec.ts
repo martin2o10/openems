@@ -1125,7 +1125,7 @@ export namespace DummyConfig {
 // identifier `Factory` is also used in namespace
 
 type Factory = {
-    id: TEnumKeys<typeof WidgetFactory>;
+    id: TEnumKeys<typeof WidgetFactory> | "Heat.Broetje.Neo"; // not a WidgetFactory entry; displayed via its nature
     natureIds: string[];
 };
 
