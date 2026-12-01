@@ -25,9 +25,7 @@
         },
         "FAULT_LEVEL": {
             "FAULT": "Fehler",
-            "INFO": "Info",
-            "OK": "Ok",
-            "WARNING": "Warnung"
+            "OK": "Ok"
         },
         "FLOW_TEMPERATURE": "Vorlauftemperatur",
         "GRID_OPERATOR_RELEASE": "EVU-Freigabe",

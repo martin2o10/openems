@@ -16,7 +16,7 @@
       <oe-modal-line [name]="'HEAT_PUMP.COMPRESSOR_RUNNING' | translate" [channelAddress]="component.id + '/CompressorRunning'" [converter]="CONVERT_BOOLEAN_TO_ON_OFF"></oe-modal-line>
       <oe-modal-line [name]="'HEAT_PUMP.COMPRESSOR_SPEED' | translate" [channelAddress]="component.id + '/CompressorSpeed'" [converter]="CONVERT_THOUSANDTH_TO_PERCENT"></oe-modal-line>
       <oe-modal-line [name]="'HEAT_PUMP.GRID_OPERATOR_RELEASE' | translate" [channelAddress]="component.id + '/GridOperatorRelease'" [converter]="CONVERT_BOOLEAN_TO_ON_OFF"></oe-modal-line>
-      <oe-modal-line [name]="'HEAT_PUMP.DEVICE_FAULT' | translate" [channelAddress]="component.id + '/DeviceFault'" [converter]="CONVERT_FAULT_LEVEL_TO_LABEL"></oe-modal-line>
+      <oe-modal-line [name]="'HEAT_PUMP.DEVICE_FAULT' | translate" [channelAddress]="component.id + '/DeviceFault'" [converter]="CONVERT_FAULT_TO_LABEL"></oe-modal-line>
       <oe-modal-line [name]="'HEAT_PUMP.DEFROST_VALVE_ACTIVE' | translate" [channelAddress]="component.id + '/DefrostValveActive'" [converter]="CONVERT_BOOLEAN_TO_ON_OFF"></oe-modal-line>
 
       <oe-modal-horizontal-line></oe-modal-horizontal-line>

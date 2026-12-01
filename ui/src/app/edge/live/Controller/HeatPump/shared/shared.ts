@@ -43,14 +43,6 @@ export enum Demand {
     DOMESTIC_HOT_WATER = 30,
 }
 
-/** Mirrors {@code io.openems.common.channel.Level} (channel DEVICE_FAULT). */
-export enum FaultLevel {
-    OK = 0,
-    INFO = 1,
-    WARNING = 2,
-    FAULT = 3,
-}
-
 /** Whether the given component is the Brötje BLW Neo driver. */
 export function isHeatBroetjeNeo(component: EdgeConfig.Component | null): boolean {
     return component?.factoryId === FACTORY_ID_HEAT_BROETJE_NEO;
@@ -172,24 +164,19 @@ export const CONVERT_DEMAND_TO_LABEL = (translate: TranslateService) => {
 };
 
 /**
- * Converts the DEVICE_FAULT channel value ({@link FaultLevel}) to a translated label.
+ * Converts the DEVICE_FAULT channel value to a translated label. The channel is a boolean state channel (Doc of
+ * Level.FAULT); the Edge serializes booleans as 1/0, so 1 means fault and 0 means no fault.
  *
  * @param translate The TranslateService
  */
-export const CONVERT_FAULT_LEVEL_TO_LABEL = (translate: TranslateService) => {
-    return (value: number | null): string => {
-        switch (value) {
-            case FaultLevel.OK:
-                return translate.instant("HEAT_PUMP.FAULT_LEVEL.OK");
-            case FaultLevel.INFO:
-                return translate.instant("HEAT_PUMP.FAULT_LEVEL.INFO");
-            case FaultLevel.WARNING:
-                return translate.instant("HEAT_PUMP.FAULT_LEVEL.WARNING");
-            case FaultLevel.FAULT:
-                return translate.instant("HEAT_PUMP.FAULT_LEVEL.FAULT");
-            default:
-                return Converter.HIDE_VALUE(value);
+export const CONVERT_FAULT_TO_LABEL = (translate: TranslateService) => {
+    return (value: boolean | number | null): string => {
+        if (value == null) {
+            return Converter.HIDE_VALUE(null);
         }
+        return translate.instant(
+            value === true || value === 1 ? "HEAT_PUMP.FAULT_LEVEL.FAULT" : "HEAT_PUMP.FAULT_LEVEL.OK",
+        );
     };
 };
 

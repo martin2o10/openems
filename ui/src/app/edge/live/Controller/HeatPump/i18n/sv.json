@@ -25,9 +25,7 @@
         },
         "FAULT_LEVEL": {
             "FAULT": "Fel",
-            "INFO": "Info",
-            "OK": "OK",
-            "WARNING": "Varning"
+            "OK": "OK"
         },
         "FLOW_TEMPERATURE": "Framledningstemperatur",
         "GRID_OPERATOR_RELEASE": "Nätoperatörens frigivning",

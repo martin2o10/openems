@@ -25,9 +25,7 @@
         },
         "FAULT_LEVEL": {
             "FAULT": "Défaut",
-            "INFO": "Info",
-            "OK": "OK",
-            "WARNING": "Avertissement"
+            "OK": "OK"
         },
         "FLOW_TEMPERATURE": "Température de départ",
         "GRID_OPERATOR_RELEASE": "Autorisation de l'exploitant du réseau",
