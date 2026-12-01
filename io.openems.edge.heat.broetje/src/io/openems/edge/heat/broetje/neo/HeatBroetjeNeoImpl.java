@@ -157,7 +157,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 				new FC4ReadInputRegistersTask(60, Priority.HIGH, //
 						// each UINT32 doubleword element covers two registers
 						m(HeatBroetjeNeo.ChannelId.THERMAL_ENERGY_HEATING, new UnsignedDoublewordElement(60),
-								SCALE_FACTOR_3), // open point Spec 12.1: unit Wh vs. kWh still to be clarified on the device
+								SCALE_FACTOR_3), // register is in kWh; scaled x1000 to Wh (verified on device)
 						m(HeatBroetjeNeo.ChannelId.ELECTRIC_ENERGY_HEATING, new UnsignedDoublewordElement(62),
 								SCALE_FACTOR_3), //
 						m(HeatBroetjeNeo.ChannelId.THERMAL_ENERGY_DHWS, new UnsignedDoublewordElement(64),
@@ -165,12 +165,12 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 						m(HeatBroetjeNeo.ChannelId.ELECTRIC_ENERGY_DHWS, new UnsignedDoublewordElement(66),
 								SCALE_FACTOR_3), //
 						m(ElectricityMeter.ChannelId.ACTIVE_CONSUMPTION_ENERGY, new UnsignedDoublewordElement(68),
-								SCALE_FACTOR_3), // open point Spec 12.1: unit Wh vs. kWh still to be clarified on the device
+								SCALE_FACTOR_3), // register is in kWh; scaled x1000 to Wh (verified on device)
 						m(ElectricityMeter.ChannelId.ACTIVE_POWER, new UnsignedDoublewordElement(70)), //
 						m(HeatBroetjeNeo.ChannelId.THERMAL_ENERGY_TOTAL, new UnsignedDoublewordElement(72),
 								SCALE_FACTOR_3), //
 						// register 74: x 0.1 kW -> W
-						// open point: doubleword at 74 also covers register 75 - to be probed on the device
+						// doubleword at 74 also covers register 75 (verified on device)
 						m(ManagedHeatPump.ChannelId.THERMAL_POWER, new UnsignedDoublewordElement(74), SCALE_FACTOR_2)), //
 				new FC3ReadRegistersTask(100, Priority.LOW, //
 						m(HeatBroetjeNeo.ChannelId.OPERATING_MODE, new UnsignedWordElement(100))));
