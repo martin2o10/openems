@@ -12,12 +12,17 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
  *
  * <ul>
  * <li>{@link HeatPumpAction.OwnControl} (or no action) deactivates the external
- * request (register 150 = 0).
+ * request (register 150 = 0) and resets the power setpoint (register 125 = 0).
  * <li>{@link HeatPumpAction.Lock} locks the heat pump via the grid operator
- * release (register 149 = 0, register 150 = 1).
+ * release (register 149 = 0, register 150 = 1) and resets the power setpoint
+ * (register 125 = 0).
  * <li>{@link HeatPumpAction.Power} writes the clamped electric power setpoint
  * to register 125; a power below the minimum is written as 0.
  * </ul>
+ *
+ * <p>
+ * Register 125 is therefore always reset when the external request ends, so no
+ * stale power setpoint remains active on the device (review finding B1).
  */
 public class SetpointHandler {
 
@@ -68,8 +73,9 @@ public class SetpointHandler {
 	 */
 	public Result calculate(HeatPumpAction action) {
 		if (action instanceof HeatPumpAction.Lock) {
-			// EVU lock: register 149 = 0, register 150 = 1
-			return new Result(null, 0, 1);
+			// EVU lock: register 149 = 0, register 150 = 1; reset register 125 so
+			// no stale power setpoint remains active during the lock
+			return new Result(0, 0, 1);
 		}
 		if (action instanceof HeatPumpAction.Power p) {
 			// 'force' is request semantics (maintainer feedback 28.11.: "please run at
@@ -82,8 +88,9 @@ public class SetpointHandler {
 			// 150 = 0 (lock inactive)
 			return new Result(power, 1, 0);
 		}
-		// OwnControl or no action: deactivate the external request
-		return new Result(null, null, 0);
+		// OwnControl or no action: deactivate the external request and reset the
+		// power setpoint (register 125 = 0)
+		return new Result(0, null, 0);
 	}
 
 	/**
