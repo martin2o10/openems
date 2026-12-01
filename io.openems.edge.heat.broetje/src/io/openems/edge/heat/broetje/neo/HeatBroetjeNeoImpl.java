@@ -20,7 +20,6 @@ import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.ConfigurationPolicy;
 import org.osgi.service.component.annotations.Deactivate;
-import org.osgi.service.component.annotations.Modified;
 import org.osgi.service.component.annotations.Reference;
 import org.osgi.service.event.Event;
 import org.osgi.service.event.EventHandler;
@@ -134,12 +133,6 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		super.activate(context, config.id(), config.alias(), config.enabled(), config.modbusUnitId());
 	}
 
-	@Modified
-	private void modified(ComponentContext context, Config config) {
-		this.applyConfig(config);
-		super.modified(context, config.id(), config.alias(), config.enabled(), config.modbusUnitId());
-	}
-
 	private void applyConfig(Config config) {
 		this.config = config;
 		this.setpointHandler = new SetpointHandler(config.minPower(), config.maxPower(),
@@ -149,10 +142,10 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	@Override
 	@Deactivate
 	protected void deactivate() {
-		// TODO Spec section 6 / open point 4: on deactivation in non-read-only
-		// mode, write OwnControl (register 150 = 0) once as fallback to the
-		// heat pump's own control; depends on clarified NEO-RKM behaviour on
-		// communication loss
+		// Open point (spec section 6 / open point 4): on deactivation in
+		// non-read-only mode, writing OwnControl (register 150 = 0) once as
+		// fallback to the heat pump's own control is still to be decided; it
+		// depends on the clarified NEO-RKM behaviour on communication loss
 		super.deactivate();
 	}
 
@@ -165,7 +158,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 				new FC4ReadInputRegistersTask(60, Priority.HIGH, //
 						// each UINT32 doubleword element covers two registers
 						m(HeatBroetjeNeo.ChannelId.THERMAL_ENERGY_HEATING, new UnsignedDoublewordElement(60),
-								SCALE_FACTOR_3), // TODO Spec 12.1: unit Wh vs. kWh to be clarified on the device
+								SCALE_FACTOR_3), // open point Spec 12.1: unit Wh vs. kWh still to be clarified on the device
 						m(HeatBroetjeNeo.ChannelId.ELECTRIC_ENERGY_HEATING, new UnsignedDoublewordElement(62),
 								SCALE_FACTOR_3), //
 						m(HeatBroetjeNeo.ChannelId.THERMAL_ENERGY_DHWS, new UnsignedDoublewordElement(64),
@@ -173,12 +166,12 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 						m(HeatBroetjeNeo.ChannelId.ELECTRIC_ENERGY_DHWS, new UnsignedDoublewordElement(66),
 								SCALE_FACTOR_3), //
 						m(ElectricityMeter.ChannelId.ACTIVE_CONSUMPTION_ENERGY, new UnsignedDoublewordElement(68),
-								SCALE_FACTOR_3), // TODO Spec 12.1: unit Wh vs. kWh to be clarified on the device
+								SCALE_FACTOR_3), // open point Spec 12.1: unit Wh vs. kWh still to be clarified on the device
 						m(ElectricityMeter.ChannelId.ACTIVE_POWER, new UnsignedDoublewordElement(70)), //
 						m(HeatBroetjeNeo.ChannelId.THERMAL_ENERGY_TOTAL, new UnsignedDoublewordElement(72),
 								SCALE_FACTOR_3), //
 						// register 74: x 0.1 kW -> W
-						// TODO probe on device: doubleword at 74 also covers register 75
+						// open point: doubleword at 74 also covers register 75 - to be probed on the device
 						m(ManagedHeatPump.ChannelId.THERMAL_POWER, new UnsignedDoublewordElement(74), SCALE_FACTOR_2)), //
 				new FC3ReadRegistersTask(100, Priority.LOW, //
 						m(HeatBroetjeNeo.ChannelId.OPERATING_MODE, new UnsignedWordElement(100))));
@@ -224,7 +217,9 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		}
 
 		// Write path: only active in non-read-only mode; in read-only mode no
-		// FC6 task exists, so no Modbus write access happens at all
+		// FC6 task exists, so no Modbus write access happens at all.
+		// Review finding B1: Lock and OwnControl also reset register 125 (power
+		// setpoint) - see SetpointHandler
 		if (!config.readOnly()) {
 			protocol.addTasks(//
 					new FC6WriteRegisterTask(125, //
@@ -372,21 +367,22 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		if (config == null || this.getModbusCommunicationFailedChannel().value().orElse(false)) {
 			return null;
 		}
-		ApplyPower applyPower = config.readOnly() //
-				? null //
-				: new ApplyPower.Continuous(config.minPower(), config.maxPower());
+		// Abilities are also reported in read-only mode ("shadow operation"):
+		// they describe the device, not the write permission
+		ApplyPower applyPower = new ApplyPower.Continuous(config.minPower(), config.maxPower());
 		return new HeatPumpAbilities(applyPower, config.minRunTimeSeconds(), config.minOffTimeSeconds());
 	}
 
 	@Override
 	public void apply(HeatPumpAction action) {
-		this._setAction(action);
-		this.actionApplied = true;
 		var config = this.config;
 		if (config == null || config.readOnly()) {
-			// read-only mode: never write to the device
+			// read-only mode: never write to the device and never report an
+			// action that was not applied
 			return;
 		}
+		this._setAction(action);
+		this.actionApplied = true;
 		var result = this.setpointHandler.apply(Instant.now(this.componentManager.getClock()), action);
 		if (result != null) {
 			this.writeResult(result);

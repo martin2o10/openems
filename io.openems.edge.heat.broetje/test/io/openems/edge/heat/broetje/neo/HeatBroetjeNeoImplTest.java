@@ -1,7 +1,7 @@
 package io.openems.edge.heat.broetje.neo;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -93,7 +93,8 @@ class HeatBroetjeNeoImplTest {
 
 		assertTrue(sut.isReadOnly());
 		var abilities = sut.getHeatPumpAbilities();
-		assertNull(abilities.applyPower(), "read-only: no ApplyPower ability");
+		// read-only "shadow operation": abilities are still reported
+		assertEquals(new ApplyPower.Continuous(800, 3500), abilities.applyPower());
 		assertEquals(1200, abilities.minRunTime());
 		assertEquals(600, abilities.minOffTime());
 	}
@@ -146,10 +147,11 @@ class HeatBroetjeNeoImplTest {
 
 		sut.apply(new HeatPumpAction.Power(2000, false));
 
-		// ACTION channels reflect the applied action ...
-		assertEquals(HeatPumpActionType.POWER, sut.channel(ManagedHeatPump.ChannelId.ACTION).getNextValue().asEnum());
-		assertEquals(2000, sut.channel(ManagedHeatPump.ChannelId.ACTION_POWER).getNextValue().get());
-		// ... but no Modbus write value is queued in read-only mode
+		// no unapplied action is reported in read-only mode: ACTION stays UNDEFINED ...
+		assertEquals(HeatPumpActionType.UNDEFINED,
+				sut.channel(ManagedHeatPump.ChannelId.ACTION).getNextValue().asEnum());
+		assertFalse(sut.channel(ManagedHeatPump.ChannelId.ACTION_POWER).getNextValue().isDefined());
+		// ... and no Modbus write value is queued in read-only mode
 		assertEquals(Optional.empty(),
 				sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT).getNextWriteValue());
 		assertEquals(Optional.empty(),
