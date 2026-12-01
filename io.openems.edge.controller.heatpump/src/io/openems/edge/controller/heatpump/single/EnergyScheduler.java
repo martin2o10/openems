@@ -130,11 +130,13 @@ public class EnergyScheduler {
 	 * Builds the {@link EnergyScheduleHandler}.
 	 *
 	 * @param parent         the parent {@link OpenemsComponent}
+	 * @param heatPumpId     the id of the heat pump component; its ActivePower
+	 *                       channel is used as meter channel
 	 * @param configSupplier supplier for {@link Config}
 	 * @return a {@link EnergyScheduleHandler}
 	 */
 	public static EshWithDifferentModes<Mode, Config, ScheduleContext> buildEnergyScheduleHandler(
-			OpenemsComponent parent, Supplier<Config> configSupplier) {
+			OpenemsComponent parent, String heatPumpId, Supplier<Config> configSupplier) {
 		return EnergyScheduleHandler.WithDifferentModes.<Mode, Config, ScheduleContext>create(parent) //
 				.setSerializer(Config.serializer(), configSupplier) //
 
@@ -146,7 +148,7 @@ public class EnergyScheduler {
 					return new SingleModes<>(//
 							new Modes.Channels(//
 									new ChannelAddress(parent.id(), ControllerHeatPumpSingle.ChannelId.ACTUAL_MODE.id()),
-									new ChannelAddress(parent.id(),
+									new ChannelAddress(heatPumpId,
 											ElectricityMeter.ChannelId.ACTIVE_POWER.id())),
 							modes.stream() //
 									.map(mode -> new SingleModes.SingleMode<>(mode, modes.size() > 1, null)) //

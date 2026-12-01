@@ -11,11 +11,12 @@ import io.openems.edge.energy.api.test.EnergyScheduleTester;
 class EnergySchedulerTest {
 
 	private static final String COMPONENT_ID = "ctrlHeatPumpSingle0";
+	private static final String HEAT_PUMP_ID = "heatPump0";
 
 	private static EnergyScheduleTester createTester(Mode mode, int initialStorageEnergy) {
 		var config = new EnergyScheduler.Config(mode, 3500, 10_000, initialStorageEnergy, 2000, 4.0);
 		var energySchedulable = new DummyEnergySchedulable<>("Controller.HeatPump.Single", COMPONENT_ID,
-				cmp -> EnergyScheduler.buildEnergyScheduleHandler(cmp, () -> config));
+				cmp -> EnergyScheduler.buildEnergyScheduleHandler(cmp, HEAT_PUMP_ID, () -> config));
 		return EnergyScheduleTester.from(energySchedulable.getEnergyScheduleHandler());
 	}
 
