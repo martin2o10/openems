@@ -62,7 +62,7 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 	private void activate(ComponentContext context, Config config) {
 		super.activate(context, config.id(), config.alias(), config.enabled());
 		this.config = config;
-		this.energyScheduleHandler = EnergyScheduler.buildEnergyScheduleHandler(this,
+		this.energyScheduleHandler = EnergyScheduler.buildEnergyScheduleHandler(this, config.heatPump_id(),
 				this::createEnergySchedulerConfig);
 	}
 
