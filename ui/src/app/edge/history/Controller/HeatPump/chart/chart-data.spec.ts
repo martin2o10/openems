@@ -3,6 +3,7 @@ import heatPumpEn from "src/app/edge/live/Controller/HeatPump/i18n/en.json";
 import { ChartConstants } from "src/app/shared/components/chart/chart.constants";
 import { DummyConfig } from "src/app/shared/components/edge/edgeconfig.spec";
 import { TestingUtils } from "src/app/shared/components/shared/testing/utils.spec";
+import { EdgeConfig } from "src/app/shared/shared";
 import { HistoryUtils } from "src/app/shared/utils/utils";
 import { getCopChartData, getPowerEnergyChartData, getTemperaturesChartData } from "./chart-data";
 
@@ -19,6 +20,7 @@ describe("HeatPump history chart data", () => {
     const component = DummyConfig.from(DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0", "Wärmepumpe")).components[
         "heatPump0"
     ];
+    const genericComponent = new EdgeConfig.Component("heatPump0", "HeatPump", true, false, "Simulator.HeatPump", {});
 
     function outputNames(chartData: HistoryUtils.ChartData, data: HistoryUtils.ChannelData) {
         return chartData.output(data).map((d) => d.name);
@@ -80,6 +82,25 @@ describe("HeatPump history chart data", () => {
             ]);
             expect(output.map((d) => d.converter())).toEqual([[1000], [500], [200], [100]]);
             expect(output.every((d) => d.stack === 0)).toBeTrue();
+        });
+    });
+
+    describe("generic components are gated by factory", () => {
+        it("queries only the generic temperature for non-Broetje heat pumps", () => {
+            const chartData = getTemperaturesChartData(genericComponent, translate);
+            expect(chartData.input.map((c) => c.powerChannel?.toString())).toEqual(["heatPump0/Temperature"]);
+            const output = chartData.output({ Temperature: [0.3, null] });
+            expect(output.map((d) => d.name)).toEqual(["Current temperature"]);
+            expect(output[0].converter()).toEqual([30, null]);
+        });
+
+        it("queries no energy split and shows no bars for non-Broetje heat pumps", () => {
+            const chartData = getPowerEnergyChartData(genericComponent, translate, "bar");
+            expect(chartData.input.map((c) => c.powerChannel?.toString() ?? c.energyChannel?.toString())).toEqual([
+                "heatPump0/ActivePower",
+                "heatPump0/ThermalPower",
+            ]);
+            expect(chartData.output({})).toEqual([]);
         });
     });
 
