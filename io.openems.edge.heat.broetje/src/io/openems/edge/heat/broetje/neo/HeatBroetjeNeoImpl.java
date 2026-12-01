@@ -50,6 +50,7 @@ import io.openems.edge.common.event.EdgeEventConstants;
 import io.openems.edge.common.taskmanager.Priority;
 import io.openems.edge.heat.api.Heat;
 import io.openems.edge.heat.api.HeatPumpOperatingState;
+import io.openems.edge.heat.api.Status;
 import io.openems.edge.heat.api.HeatPumpProfile.ApplyPower;
 import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAbilities;
 import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
@@ -142,10 +143,8 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	@Override
 	@Deactivate
 	protected void deactivate() {
-		// Open point (spec section 6 / open point 4): on deactivation in
-		// non-read-only mode, writing OwnControl (register 150 = 0) once as
-		// fallback to the heat pump's own control is still to be decided; it
-		// depends on the clarified NEO-RKM behaviour on communication loss
+		// deactivate is synchronous, a final OwnControl write is not possible;
+		// documented open point: behavior on deactivation/communication loss
 		super.deactivate();
 	}
 
@@ -176,7 +175,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 				new FC3ReadRegistersTask(100, Priority.LOW, //
 						m(HeatBroetjeNeo.ChannelId.OPERATING_MODE, new UnsignedWordElement(100))));
 
-		// Optional register groups ("Kür"), each polled only if enabled
+		// Optional register groups, each polled only if enabled
 		if (config.readOperatingHours()) {
 			protocol.addTask(new FC4ReadInputRegistersTask(42, Priority.LOW, //
 					m(HeatBroetjeNeo.ChannelId.OPERATING_HOURS_1, new UnsignedDoublewordElement(42)), //
@@ -326,20 +325,46 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		}
 	}
 
+	/**
+	 * Updates {@link ManagedHeatPump.ChannelId#OPERATING_STATE} and derives
+	 * {@link Heat.ChannelId#STATUS} from it: running states are active
+	 * ({@link Status#EXCESS}), all other states inactive ({@link Status#STANDBY});
+	 * {@link HeatPumpOperatingState#FAULT} maps to {@link Status#ERROR} and
+	 * {@link HeatPumpOperatingState#BLOCKED} to {@link Status#CONTROL_NOT_ALLOWED}.
+	 */
 	private void updateOperatingState() {
 		if (this.getModbusCommunicationFailedChannel().value().orElse(false)) {
 			// Modbus communication lost: channels are invalidated by the read
 			// tasks; report UNDEFINED explicitly
 			setValue(this, ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.UNDEFINED);
+			setValue(this, Heat.ChannelId.STATUS, Status.UNDEFINED);
 			return;
 		}
-		setValue(this, ManagedHeatPump.ChannelId.OPERATING_STATE, OperatingStateMapper.map(//
+		var operatingState = OperatingStateMapper.map(//
 				this.<Boolean>channelValue(HeatBroetjeNeo.ChannelId.DEVICE_FAULT), //
 				this.<Boolean>channelValue(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE), //
 				this.channel(HeatBroetjeNeo.ChannelId.OPERATING_MODE).value().asEnum(), //
 				this.<Boolean>channelValue(HeatBroetjeNeo.ChannelId.COMPRESSOR_RUNNING), //
 				this.<Boolean>channelValue(HeatBroetjeNeo.ChannelId.DEFROST_VALVE_ACTIVE), //
-				this.channel(HeatBroetjeNeo.ChannelId.DEMAND).value().asEnum()));
+				this.channel(HeatBroetjeNeo.ChannelId.DEMAND).value().asEnum());
+		setValue(this, ManagedHeatPump.ChannelId.OPERATING_STATE, operatingState);
+		setValue(this, Heat.ChannelId.STATUS, mapStatus(operatingState));
+	}
+
+	/**
+	 * Derives the {@link Status} from the {@link HeatPumpOperatingState}: running
+	 * states are active, all others inactive.
+	 *
+	 * @param operatingState the {@link HeatPumpOperatingState}
+	 * @return the {@link Status}
+	 */
+	private static Status mapStatus(HeatPumpOperatingState operatingState) {
+		return switch (operatingState) {
+			case UNDEFINED -> Status.UNDEFINED;
+			case FAULT -> Status.ERROR;
+			case BLOCKED -> Status.CONTROL_NOT_ALLOWED;
+			default -> operatingState.isRunning() ? Status.EXCESS : Status.STANDBY;
+		};
 	}
 
 	/**
