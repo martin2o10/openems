@@ -9,4 +9,6 @@ The Controllers never override the own control of the heat pump; they only reque
 
 In `SMART` mode the Energy Scheduler chooses per period between `SURPLUS` and `FORCE`, based on a simple storage model (volume between minimum and maximum temperature, constant average heat demand, estimated COP).
 
+The surplus is calculated like for EVSE: a charging storage (`EssDischargePower` < 0) increases the available surplus, so the heat pump competes with the storage charging for surplus.
+
 https://github.com/OpenEMS/openems/tree/develop/io.openems.edge.controller.heatpump[Source Code icon:github[]]
