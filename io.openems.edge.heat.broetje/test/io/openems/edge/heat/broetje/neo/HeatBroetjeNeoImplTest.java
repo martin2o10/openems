@@ -1,7 +1,9 @@
 package io.openems.edge.heat.broetje.neo;
 
+import static io.openems.edge.common.test.TestUtils.withValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -12,6 +14,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import io.openems.common.test.TimeLeapClock;
+import io.openems.edge.bridge.modbus.api.ModbusComponent;
 import io.openems.edge.bridge.modbus.test.DummyModbusBridge;
 import io.openems.edge.common.channel.IntegerWriteChannel;
 import io.openems.edge.common.test.AbstractComponentTest.TestCase;
@@ -20,6 +23,7 @@ import io.openems.edge.common.test.DummyComponentManager;
 import io.openems.edge.heat.api.Heat;
 import io.openems.edge.heat.api.HeatPumpActionType;
 import io.openems.edge.heat.api.HeatPumpOperatingState;
+import io.openems.edge.heat.api.Status;
 import io.openems.edge.heat.api.HeatPumpProfile.ApplyPower;
 import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
 import io.openems.edge.heat.api.ManagedHeatPump;
@@ -87,8 +91,9 @@ class HeatBroetjeNeoImplTest {
 						.output(HeatBroetjeNeo.ChannelId.ELECTRIC_ENERGY_DHWS, 6_000L) //
 						.output(HeatBroetjeNeo.ChannelId.THERMAL_ENERGY_TOTAL, 7_000L) //
 						.output(ManagedHeatPump.ChannelId.THERMAL_POWER, 5200)) //
-				.next(new TestCase("Operating state is derived") //
-						.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.SPACE_HEATING)) //
+				.next(new TestCase("Operating state is derived; status is active while running") //
+						.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.SPACE_HEATING) //
+						.output(Heat.ChannelId.STATUS, Status.EXCESS)) //
 				.deactivate();
 
 		assertTrue(sut.isReadOnly());
@@ -198,6 +203,66 @@ class HeatBroetjeNeoImplTest {
 		assertEquals(Optional.of(1),
 				sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE)
 						.getNextWriteValue());
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testFallbackWritesOwnControlWhenNoActionApplied() throws Exception {
+		var clock = new TimeLeapClock(Instant.parse("2026-11-06T12:00:00Z"), ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = new ComponentTest(sut) //
+				.addReference("componentManager", new DummyComponentManager(clock)) //
+				.addReference("setModbus", createBridge().withClock(clock)) //
+				.activate(MyConfig.create() //
+						.setId("heatPump0") //
+						.setModbusId("modbus0") //
+						.setReadOnly(false) //
+						.build());
+		// a Controller applies a Power action during the Cycle
+		test.next(new TestCase("Power action is written") //
+				.timeleap(clock, 10, ChronoUnit.SECONDS) //
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(2000, false))) //
+				.onExecuteWriteCallbacks(() -> assertEquals(Optional.of(2000), sut //
+						.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT)
+						.getNextWriteValue())));
+
+		// next Cycle without a new Controller apply: the fallback writes
+		// register 125 = 0 and 150 = 0; register 149 is not written by the
+		// fallback (null in the Result; see SetpointHandlerTest), asserted
+		// after BEFORE_WRITE and before the write is executed
+		test.next(new TestCase("Fallback to own control") //
+				.timeleap(clock, 10, ChronoUnit.SECONDS) //
+				.onExecuteWriteCallbacks(() -> {
+					assertEquals(Optional.of(0), sut
+							.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT)
+							.getNextWriteValue());
+					assertEquals(Optional.of(0), sut
+							.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE)
+							.getNextWriteValue());
+				}));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testCommunicationFailureReportsUndefinedAndNoAbilities() throws Exception {
+		var sut = new HeatBroetjeNeoImpl();
+		var test = new ComponentTest(sut) //
+				.addReference("componentManager", new DummyComponentManager()) //
+				.addReference("setModbus", createBridge()) //
+				.activate(MyConfig.create() //
+						.setId("heatPump0") //
+						.setModbusId("modbus0") //
+						.build());
+		test.next(new TestCase());
+
+		withValue(sut, ModbusComponent.ChannelId.MODBUS_COMMUNICATION_FAILED, true);
+		test.next(new TestCase("Communication failure: UNDEFINED state and status") //
+				.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.UNDEFINED) //
+				.output(Heat.ChannelId.STATUS, Status.UNDEFINED));
+
+		assertNull(sut.getHeatPumpAbilities());
 
 		sut.deactivate();
 	}
