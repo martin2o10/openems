@@ -21,9 +21,22 @@ export class ControllerHeatPumpModalComponent extends AbstractModal {
     protected readonly CONVERT_BOOLEAN_TO_ON_OFF = CONVERT_BOOLEAN_TO_ON_OFF(this.translate);
     protected readonly CONVERT_THOUSANDTH_TO_PERCENT = CONVERT_THOUSANDTH_TO_PERCENT;
     protected readonly CONVERT_COP = CONVERT_COP;
+    protected remainingHeatEnergy: number | null = null;
 
     protected isBroetjeNeo(): boolean {
         return isHeatBroetjeNeo(this.component);
+    }
+
+    protected override onCurrentData(currentData: CurrentData): void {
+        if (this.component == null) {
+            return;
+        }
+        this.remainingHeatEnergy = currentData.allComponents[this.component.id + "/RemainingHeatEnergy"] ?? null;
+    }
+
+    /** Whether the device delivers the RemainingHeatEnergy channel (nature-generic). */
+    protected hasRemainingHeatEnergy(): boolean {
+        return this.remainingHeatEnergy != null;
     }
 
     /** Whether the given optional Kür config switch of Heat.Broetje.Neo is enabled. */
