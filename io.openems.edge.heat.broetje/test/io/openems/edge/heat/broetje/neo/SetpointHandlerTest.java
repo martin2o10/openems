@@ -73,7 +73,7 @@ class SetpointHandlerTest {
 	void lockWritesRegisters149And150() {
 		var result = createHandler().calculate(HeatPumpAction.LOCK);
 
-		assertNull(result.powerSetpoint());
+		assertEquals(0, result.powerSetpoint());
 		assertEquals(0, result.gridOperatorReleaseValue());
 		assertEquals(1, result.gridOperatorReleaseActivate());
 		assertTrue(result.isLocked());
@@ -83,7 +83,7 @@ class SetpointHandlerTest {
 	void ownControlDeactivatesExternalRequest() {
 		var result = createHandler().calculate(HeatPumpAction.OWN_CONTROL);
 
-		assertNull(result.powerSetpoint());
+		assertEquals(0, result.powerSetpoint());
 		assertNull(result.gridOperatorReleaseValue());
 		assertEquals(0, result.gridOperatorReleaseActivate());
 		assertFalse(result.isLocked());
@@ -93,9 +93,36 @@ class SetpointHandlerTest {
 	void nullActionFallsBackToOwnControl() {
 		var result = createHandler().calculate(null);
 
-		assertNull(result.powerSetpoint());
+		assertEquals(0, result.powerSetpoint());
 		assertEquals(0, result.gridOperatorReleaseActivate());
 		assertFalse(result.isLocked());
+	}
+
+	@Test
+	void ownControlAfterPowerResetsRegister125() {
+		var sut = createHandler();
+
+		var power = sut.calculate(new HeatPumpAction.Power(2000, false));
+		assertEquals(2000, power.powerSetpoint());
+
+		var ownControl = sut.calculate(HeatPumpAction.OWN_CONTROL);
+		assertEquals(0, ownControl.powerSetpoint());
+		assertEquals(0, ownControl.gridOperatorReleaseActivate());
+		assertFalse(ownControl.isLocked());
+	}
+
+	@Test
+	void lockAfterPowerResetsRegister125() {
+		var sut = createHandler();
+
+		var power = sut.calculate(new HeatPumpAction.Power(2000, false));
+		assertEquals(2000, power.powerSetpoint());
+
+		var lock = sut.calculate(HeatPumpAction.LOCK);
+		assertEquals(0, lock.powerSetpoint());
+		assertEquals(0, lock.gridOperatorReleaseValue());
+		assertEquals(1, lock.gridOperatorReleaseActivate());
+		assertTrue(lock.isLocked());
 	}
 
 	@Test
