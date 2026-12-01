@@ -102,4 +102,19 @@ class AntiCyclingTest {
 	void nullIsOwnControl() {
 		assertEquals(HeatPumpAction.OWN_CONTROL, apply(new AntiCycling(), 0, null, false).action());
 	}
+
+	@Test
+	void resetClearsAppliedPower() {
+		var sut = new AntiCycling();
+
+		apply(sut, 0, POWER, false);
+		assertEquals(AntiCyclingState.POWER, apply(sut, 60, POWER, false).state());
+
+		// e.g. heat pump was unavailable in between: reset
+		sut.reset();
+
+		// the start delay applies again instead of applying power immediately
+		assertEquals(AntiCyclingState.START_DELAY, apply(sut, 120, POWER, false).state());
+		assertEquals(AntiCyclingState.POWER, apply(sut, 180, POWER, false).state());
+	}
 }

@@ -1,0 +1,47 @@
+package io.openems.edge.controller.heatpump.single;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import org.junit.jupiter.api.Test;
+
+import io.openems.common.test.TestUtils;
+import io.openems.edge.common.test.AbstractComponentTest.TestCase;
+import io.openems.edge.common.test.DummyComponentManager;
+import io.openems.edge.controller.test.ControllerTest;
+import io.openems.edge.heat.api.HeatPumpOperatingState;
+import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
+import io.openems.edge.heat.test.DummyManagedHeatPump;
+
+class ControllerHeatPumpSingleImplTest {
+
+	@Test
+	void smartModeWithUnavailableHeatPump() throws Exception {
+		final var clock = TestUtils.createDummyClock();
+		final var heatPump = new DummyManagedHeatPump("heatPump0") //
+				.withAbilities(null) // e.g. communication failure
+				.withOperatingState(HeatPumpOperatingState.UNDEFINED) //
+				.withActivePower(null);
+		final var sut = new ControllerHeatPumpSingleImpl();
+		new ControllerTest(sut) //
+				.addReference("componentManager", new DummyComponentManager(clock)) //
+				.addReference("heatPump", heatPump) //
+				.activate(MyConfig.create() //
+						.setId("ctrlHeatPumpSingle0") //
+						.setMode(Mode.SMART) //
+						.build()) //
+				.next(new TestCase("Heat pump unavailable: no action is written") //
+						.onAfterControllersCallbacks(() -> {
+							assertNull(sut.getParams());
+							sut.apply(Mode.SMART, new HeatPumpAction.Power(2000, false));
+							// no write to the heat pump
+							assertNull(heatPump.getLastAction());
+							// channels reflect the request and the undefined state
+							assertEquals(2000, sut.channel(ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER)
+									.getNextValue().get());
+							assertEquals(AntiCyclingState.UNDEFINED, sut
+									.channel(ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE).getNextValue()
+									.asEnum());
+						}));
+	}
+}

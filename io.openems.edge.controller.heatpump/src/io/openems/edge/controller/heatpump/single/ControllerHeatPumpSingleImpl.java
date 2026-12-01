@@ -89,6 +89,10 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 	public Params getParams() {
 		var abilities = this.heatPump.getHeatPumpAbilities();
 		if (abilities == null) {
+			// heat pump unavailable (e.g. communication failure): reset the
+			// anti-cycling state, so that a reconnect does not apply power
+			// immediately without start delay and minimum off time
+			this.antiCycling.reset();
 			return null;
 		}
 		return new Params(this.id(), this.getActualMode(), this.heatPump.getActivePower().get(), abilities);
