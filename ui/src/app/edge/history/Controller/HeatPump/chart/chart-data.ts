@@ -1,4 +1,5 @@
 import { TranslateService } from "@ngx-translate/core";
+import { isHeatBroetjeNeo } from "src/app/edge/live/Controller/HeatPump/shared/shared";
 import { ChartConstants } from "src/app/shared/components/chart/chart.constants";
 import { QueryHistoricTimeseriesEnergyResponse } from "src/app/shared/jsonrpc/response/queryHistoricTimeseriesEnergyResponse";
 import { ChannelAddress, EdgeConfig } from "src/app/shared/shared";
@@ -18,14 +19,21 @@ export function getTemperaturesChartData(
 ): HistoryUtils.ChartData {
     AssertionUtils.assertIsDefined(component);
 
+    // Outdoor/flow/return/hot water temperatures are Heat.Broetje.Neo-only channels;
+    // the generic core is the Heat nature temperature
+    const broetjeOnly: HistoryUtils.InputChannel[] = isHeatBroetjeNeo(component)
+        ? [
+              { name: "OutdoorTemperature", powerChannel: new ChannelAddress(component.id, "OutdoorTemperature") },
+              { name: "FlowTemperature", powerChannel: new ChannelAddress(component.id, "FlowTemperature") },
+              { name: "ReturnTemperature", powerChannel: new ChannelAddress(component.id, "ReturnTemperature") },
+              {
+                  name: "DomesticHotWaterTemperature",
+                  powerChannel: new ChannelAddress(component.id, "DomesticHotWaterTemperature"),
+              },
+          ]
+        : [];
     const input: HistoryUtils.InputChannel[] = [
-        { name: "OutdoorTemperature", powerChannel: new ChannelAddress(component.id, "OutdoorTemperature") },
-        { name: "FlowTemperature", powerChannel: new ChannelAddress(component.id, "FlowTemperature") },
-        { name: "ReturnTemperature", powerChannel: new ChannelAddress(component.id, "ReturnTemperature") },
-        {
-            name: "DomesticHotWaterTemperature",
-            powerChannel: new ChannelAddress(component.id, "DomesticHotWaterTemperature"),
-        },
+        ...broetjeOnly,
         { name: "Temperature", powerChannel: new ChannelAddress(component.id, "Temperature") },
     ];
 
@@ -36,7 +44,7 @@ export function getTemperaturesChartData(
             const toDegrees = (values: (number | null)[] | undefined) =>
                 values?.map((value) => (value == null ? null : NumberUtils.multiplySafely(value, 100)));
 
-            return [
+            const series = [
                 {
                     name: translate.instant("HEAT_PUMP.OUTDOOR_TEMPERATURE"),
                     converter: () => toDegrees(data["OutdoorTemperature"]),
@@ -78,6 +86,8 @@ export function getTemperaturesChartData(
                     order: 5,
                 },
             ];
+            // generic components only get the Heat nature temperature
+            return isHeatBroetjeNeo(component) ? series : [series[series.length - 1]];
         },
         tooltip: {
             formatNumber: ChartConstants.NumberFormat.ZERO_TO_TWO,
@@ -106,35 +116,42 @@ export function getPowerEnergyChartData(
 ): HistoryUtils.ChartData {
     AssertionUtils.assertIsDefined(component);
 
+    // the energy split is a Heat.Broetje.Neo-only register group; the generic
+    // core shows electric and thermal power
+    const broetjeOnly: HistoryUtils.InputChannel[] = isHeatBroetjeNeo(component)
+        ? [
+              {
+                  name: "ThermalEnergyHeating",
+                  energyChannel: new ChannelAddress(component.id, "ThermalEnergyHeating"),
+              },
+              {
+                  name: "ElectricEnergyHeating",
+                  energyChannel: new ChannelAddress(component.id, "ElectricEnergyHeating"),
+              },
+              {
+                  name: "ThermalEnergyDhws",
+                  energyChannel: new ChannelAddress(component.id, "ThermalEnergyDhws"),
+              },
+              {
+                  name: "ElectricEnergyDhws",
+                  energyChannel: new ChannelAddress(component.id, "ElectricEnergyDhws"),
+              },
+          ]
+        : [];
     const input: HistoryUtils.InputChannel[] = [
         { name: "ActivePower", powerChannel: new ChannelAddress(component.id, "ActivePower") },
         { name: "ThermalPower", powerChannel: new ChannelAddress(component.id, "ThermalPower") },
-        {
-            name: "ThermalEnergyHeating",
-            energyChannel: new ChannelAddress(component.id, "ThermalEnergyHeating"),
-        },
-        {
-            name: "ElectricEnergyHeating",
-            energyChannel: new ChannelAddress(component.id, "ElectricEnergyHeating"),
-        },
-        {
-            name: "ThermalEnergyDhws",
-            energyChannel: new ChannelAddress(component.id, "ThermalEnergyDhws"),
-        },
-        {
-            name: "ElectricEnergyDhws",
-            energyChannel: new ChannelAddress(component.id, "ElectricEnergyDhws"),
-        },
-        {
-            name: "ThermalEnergyTotal",
-            energyChannel: new ChannelAddress(component.id, "ThermalEnergyTotal"),
-        },
+        ...broetjeOnly,
     ];
 
     return {
         input: input,
         output: (data: HistoryUtils.ChannelData) => {
             if (chartType === "bar") {
+                // the energy split exists only on Heat.Broetje.Neo
+                if (!isHeatBroetjeNeo(component)) {
+                    return [];
+                }
                 return [
                     {
                         name: translate.instant("HEAT_PUMP.ENERGY.THERMAL_HEATING"),

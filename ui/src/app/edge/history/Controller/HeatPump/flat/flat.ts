@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { ChangeDetectionStrategy, Component, OnDestroy } from "@angular/core";
+import { Subscription } from "rxjs";
 import { AbstractFlatWidget } from "src/app/shared/components/flat/abstract-flat-widget";
+import { ChannelAddress, Utils } from "src/app/shared/shared";
 
 @Component({
     selector: "controller-heatpump-history-widget",
@@ -7,4 +9,35 @@ import { AbstractFlatWidget } from "src/app/shared/components/flat/abstract-flat
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false,
 })
-export class ControllerHeatPumpHistoryFlatComponent extends AbstractFlatWidget {}
+export class ControllerHeatPumpHistoryFlatComponent extends AbstractFlatWidget implements OnDestroy {
+    protected consumptionEnergy: number | null = null;
+    protected readonly CONVERT_TO_KILO_WATTHOURS = Utils.CONVERT_TO_KILO_WATTHOURS;
+    private historyPeriodSubscription: Subscription | null = null;
+
+    public override ngOnDestroy(): void {
+        this.historyPeriodSubscription?.unsubscribe();
+        super.ngOnDestroy();
+    }
+
+    protected override afterIsInitialized(): void {
+        this.updateConsumptionEnergy();
+        this.historyPeriodSubscription = this.service.historyPeriod.subscribe(() => this.updateConsumptionEnergy());
+    }
+
+    /** Queries the consumption energy of the selected period (instead of the live counter). */
+    private updateConsumptionEnergy(): void {
+        if (this.component == null) {
+            return;
+        }
+        const componentId = this.component.id;
+        const period = this.service.historyPeriod.value;
+        this.service
+            .queryEnergy(period.from, period.to, [new ChannelAddress(componentId, "ActiveConsumptionEnergy")])
+            .then((response) => {
+                this.consumptionEnergy = response.result.data[componentId + "/ActiveConsumptionEnergy"] ?? null;
+            })
+            .catch(() => {
+                this.consumptionEnergy = null;
+            });
+    }
+}
