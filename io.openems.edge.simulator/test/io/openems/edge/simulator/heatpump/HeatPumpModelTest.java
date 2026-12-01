@@ -25,9 +25,9 @@ class HeatPumpModelTest {
 				initialStorageTemperature);
 	}
 
-	private static void run(HeatPumpModel model, int minutes, Integer target, Integer limit) {
+	private static void run(HeatPumpModel model, int minutes, Integer target, Integer limit, boolean force) {
 		for (var i = 0; i < minutes; i++) {
-			model.step(MINUTE, target, limit);
+			model.step(MINUTE, target, limit, force);
 		}
 	}
 
@@ -35,7 +35,7 @@ class HeatPumpModelTest {
 	void ownControlStartsBelowHysteresis() {
 		var sut = createModel(34);
 
-		sut.step(MINUTE, null, null);
+		sut.step(MINUTE, null, null, false);
 
 		assertEquals(HeatPumpOperatingState.SPACE_HEATING, sut.getOperatingState());
 		assertTrue(sut.getElectricPower() >= 1200);
@@ -47,9 +47,9 @@ class HeatPumpModelTest {
 	void ownControlKeepsStorageInBand() {
 		var sut = createModel(34);
 
-		run(sut, 60, null, null);
+		run(sut, 60, null, null, false);
 		for (var i = 0; i < 6 * 60; i++) {
-			sut.step(MINUTE, null, null);
+			sut.step(MINUTE, null, null, false);
 			assertTrue(sut.getStorageTemperature() > 34.5, "too cold: " + sut.getStorageTemperature());
 			assertTrue(sut.getStorageTemperature() < 40.5, "too hot: " + sut.getStorageTemperature());
 		}
@@ -60,7 +60,7 @@ class HeatPumpModelTest {
 	void ownControlStaysOffWithinBand() {
 		var sut = createModel(38);
 
-		sut.step(MINUTE, null, null);
+		sut.step(MINUTE, null, null, false);
 
 		assertEquals(HeatPumpOperatingState.OFF, sut.getOperatingState());
 		assertEquals(0, sut.getElectricPower());
@@ -70,7 +70,7 @@ class HeatPumpModelTest {
 	void targetActivePowerIsFollowed() {
 		var sut = createModel(38);
 
-		sut.step(MINUTE, 3000, null);
+		sut.step(MINUTE, 3000, null, false);
 
 		assertEquals(3000, sut.getElectricPower());
 		assertEquals(HeatPumpOperatingState.SPACE_HEATING, sut.getOperatingState());
@@ -80,7 +80,7 @@ class HeatPumpModelTest {
 	void targetActivePowerIsCappedAtMaxPower() {
 		var sut = createModel(38);
 
-		sut.step(MINUTE, 9000, null);
+		sut.step(MINUTE, 9000, null, false);
 
 		assertEquals(4500, sut.getElectricPower());
 	}
@@ -89,7 +89,7 @@ class HeatPumpModelTest {
 	void targetBelowMinPowerDoesNotStart() {
 		var sut = createModel(38);
 
-		sut.step(MINUTE, 500, null);
+		sut.step(MINUTE, 500, null, false);
 
 		assertEquals(0, sut.getElectricPower());
 	}
@@ -98,7 +98,7 @@ class HeatPumpModelTest {
 	void comfortHasPrecedenceOverLowTarget() {
 		var sut = createModel(34);
 
-		sut.step(MINUTE, 0, null);
+		sut.step(MINUTE, 0, null, false);
 
 		assertTrue(sut.getElectricPower() >= 1200);
 	}
@@ -107,10 +107,10 @@ class HeatPumpModelTest {
 	void activePowerLimitIsHard() {
 		var sut = createModel(34);
 
-		sut.step(MINUTE, 4000, 2000);
+		sut.step(MINUTE, 4000, 2000, false);
 		assertEquals(2000, sut.getElectricPower());
 
-		sut.step(MINUTE, 4000, 1000);
+		sut.step(MINUTE, 4000, 1000, false);
 		assertEquals(0, sut.getElectricPower());
 	}
 
@@ -119,12 +119,12 @@ class HeatPumpModelTest {
 		// Above target temperature: no comfort demand of the own control
 		var sut = createModel(41);
 
-		sut.step(MINUTE, 3000, null);
-		run(sut, 10, 0, null);
+		sut.step(MINUTE, 3000, null, true);
+		run(sut, 10, 0, null, false);
 
 		assertEquals(1200, sut.getElectricPower());
 
-		run(sut, 10, 0, null);
+		run(sut, 10, 0, null, false);
 
 		assertEquals(0, sut.getElectricPower());
 	}
@@ -133,15 +133,15 @@ class HeatPumpModelTest {
 	void minOffTimeBlocksRestart() {
 		var sut = createModel(41);
 
-		run(sut, 20, 3000, null);
-		sut.step(MINUTE, 0, null);
+		run(sut, 20, 3000, null, true);
+		sut.step(MINUTE, 0, null, false);
 		assertEquals(0, sut.getElectricPower());
 
-		sut.step(MINUTE, 3000, null);
+		sut.step(MINUTE, 3000, null, true);
 		assertEquals(0, sut.getElectricPower());
 		assertEquals(HeatPumpOperatingState.BLOCKED, sut.getOperatingState());
 
-		run(sut, 10, 3000, null);
+		run(sut, 10, 3000, null, true);
 		assertEquals(3000, sut.getElectricPower());
 		assertEquals(2, sut.getStarts());
 	}
@@ -150,7 +150,7 @@ class HeatPumpModelTest {
 	void maxStorageTemperatureStopsHeating() {
 		var sut = createModel(55);
 
-		sut.step(MINUTE, 4000, null);
+		sut.step(MINUTE, 4000, null, false);
 
 		assertEquals(0, sut.getElectricPower());
 	}
@@ -160,9 +160,39 @@ class HeatPumpModelTest {
 		var cold = createModel(30);
 		var hot = createModel(50);
 
-		cold.step(MINUTE, 3000, null);
-		hot.step(MINUTE, 3000, null);
+		cold.step(MINUTE, 3000, null, false);
+		hot.step(MINUTE, 3000, null, false);
 
 		assertTrue(cold.getCop() > hot.getCop());
+	}
+
+	@Test
+	void lockReportsBlockedInsteadOfOff() {
+		var sut = createModel(38);
+
+		sut.step(MINUTE, 4000, 0, false);
+
+		assertEquals(0, sut.getElectricPower());
+		assertEquals(HeatPumpOperatingState.BLOCKED, sut.getOperatingState());
+	}
+
+	@Test
+	void nonForcedPowerStopsAtTargetTemperature() {
+		var sut = createModel(41);
+
+		sut.step(MINUTE, 4000, null, false);
+
+		assertEquals(0, sut.getElectricPower());
+		assertEquals(HeatPumpOperatingState.OFF, sut.getOperatingState());
+	}
+
+	@Test
+	void forcedPowerHeatsUpToMaxStorageTemperature() {
+		var sut = createModel(41);
+
+		sut.step(MINUTE, 4000, null, true);
+
+		assertEquals(4000, sut.getElectricPower());
+		assertEquals(HeatPumpOperatingState.SPACE_HEATING, sut.getOperatingState());
 	}
 }

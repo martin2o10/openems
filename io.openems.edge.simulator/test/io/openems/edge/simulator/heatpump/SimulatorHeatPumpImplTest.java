@@ -50,12 +50,37 @@ class SimulatorHeatPumpImplTest {
 						.output(ElectricityMeter.ChannelId.ACTIVE_POWER_L2, 1000) //
 						.output(ElectricityMeter.ChannelId.ACTIVE_POWER_L3, 1000) //
 						.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.SPACE_HEATING)) //
-				.next(new TestCase("Lock stops the compressor") //
+				.next(new TestCase("Lock stops the compressor and reports BLOCKED") //
 						.timeleap(clock, 1, MINUTES) //
 						.output(ElectricityMeter.ChannelId.ACTIVE_POWER, 0) //
 						.output(ManagedHeatPump.ChannelId.THERMAL_POWER, 0) //
-						.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.OFF) //
+						.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.BLOCKED) //
 						.output(SimulatorHeatPump.ChannelId.STARTS, 1)) //
+				.deactivate();
+	}
+
+	@Test
+	void testPowerRequestRespectsForceFlag() throws Exception {
+		final var clock = new TimeLeapClock(Instant.parse("2026-11-03T12:00:00Z"), ZoneOffset.UTC);
+		final var sut = new SimulatorHeatPumpImpl();
+		new ComponentTest(sut) //
+				.addReference("componentManager", new DummyComponentManager(clock)) //
+				.activate(MyConfig.create() //
+						.setId("heatPump0") //
+						.setInitialStorageTemperature(410) // above target temperature 40.0 °C
+						.build()) //
+				.next(new TestCase("Initial state") //
+						.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3000, false))) //
+						.output(ElectricityMeter.ChannelId.ACTIVE_POWER, 0)) //
+				.next(new TestCase("Non-forced power request does not heat above target temperature") //
+						.timeleap(clock, 1, MINUTES) //
+						.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3000, true))) //
+						.output(ElectricityMeter.ChannelId.ACTIVE_POWER, 0) //
+						.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.OFF)) //
+				.next(new TestCase("Forced power request heats above target temperature") //
+						.timeleap(clock, 1, MINUTES) //
+						.output(ElectricityMeter.ChannelId.ACTIVE_POWER, 3000) //
+						.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.SPACE_HEATING)) //
 				.deactivate();
 	}
 }

@@ -83,16 +83,19 @@ class HeatPumpModel {
 	 * @param duration          the simulated duration
 	 * @param targetActivePower the preferred electric power [W]; null for none
 	 * @param activePowerLimit  the hard limit of the electric power [W]; null for
-	 *                          none
+	 *                          none; 0 means external lock
+	 * @param force             true if the target power is a forced request that
+	 *                          may heat up to the maximum storage temperature;
+	 *                          false heats only up to the target temperature
 	 */
-	void step(Duration duration, Integer targetActivePower, Integer activePowerLimit) {
+	void step(Duration duration, Integer targetActivePower, Integer activePowerLimit, boolean force) {
 		var seconds = duration.toSeconds();
 		if (seconds <= 0) {
 			return;
 		}
 
 		this.cop = this.calculateCop();
-		var power = this.decidePower(targetActivePower, activePowerLimit);
+		var power = this.decidePower(targetActivePower, activePowerLimit, force);
 		this.applyPower(power, seconds);
 
 		var heatLoss = this.getHeatLoss();
@@ -100,7 +103,7 @@ class HeatPumpModel {
 		this.storageTemperature += energy / this.getHeatCapacity();
 	}
 
-	private int decidePower(Integer targetActivePower, Integer activePowerLimit) {
+	private int decidePower(Integer targetActivePower, Integer activePowerLimit, boolean force) {
 		var p = this.parameters;
 		var comfortDemand = this.running //
 				? this.storageTemperature < p.targetTemperature() //
@@ -116,7 +119,13 @@ class HeatPumpModel {
 			desired = comfortDemand ? this.getAutonomousPower() : 0;
 		}
 
-		if (this.storageTemperature >= p.maxStorageTemperature()) {
+		// a non-forced power request stays within the own control and only heats
+		// up to the target temperature; a forced request may heat up to the
+		// maximum storage temperature
+		var ceiling = targetActivePower != null && !force //
+				? p.targetTemperature() //
+				: p.maxStorageTemperature();
+		if (this.storageTemperature >= ceiling) {
 			desired = 0;
 		}
 		if (this.running && this.runTime < p.minRunTime() && desired < p.minPower()
@@ -128,6 +137,11 @@ class HeatPumpModel {
 		}
 		if (desired < p.minPower()) {
 			desired = 0;
+		}
+		if (activePowerLimit != null && activePowerLimit <= 0) {
+			// external lock (e.g. grid operator): report BLOCKED, not OFF
+			this.operatingState = HeatPumpOperatingState.BLOCKED;
+			return 0;
 		}
 		if (desired > 0 && !this.running && this.offTime < p.minOffTime()) {
 			this.operatingState = HeatPumpOperatingState.BLOCKED;
