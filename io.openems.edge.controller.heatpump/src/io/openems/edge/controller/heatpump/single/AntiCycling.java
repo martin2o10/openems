@@ -98,6 +98,19 @@ public class AntiCycling {
 		return new Result(HeatPumpAction.OWN_CONTROL, AntiCyclingState.IDLE);
 	}
 
+	/**
+	 * Resets the internal state, e.g. when the heat pump becomes unavailable
+	 * (communication failure); afterwards a new power request has to pass the
+	 * start delay and the minimum off time again.
+	 */
+	public void reset() {
+		this.powerApplied = false;
+		this.powerAppliedSince = null;
+		this.powerRequestedSince = null;
+		this.compressorStoppedAt = null;
+		this.wasRunning = false;
+	}
+
 	private void stopPower() {
 		this.powerApplied = false;
 		this.powerAppliedSince = null;
