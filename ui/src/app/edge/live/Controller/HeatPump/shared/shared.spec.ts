@@ -162,14 +162,14 @@ describe("SharedControllerHeatPump", () => {
         });
 
         it("includes Kür channels only when the config switch is enabled", () => {
-            const withKuer = DummyConfig.from(
+            const withOptionalRegisters = DummyConfig.from(
                 DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0", "Wärmepumpe", {
                     readPressures: true,
                     readOperatingHours: true,
                     readFlowRate: true,
                 }),
             ).components["heatPump0"];
-            const channels = getModalChannelAddresses(withKuer).map((c) => c.toString());
+            const channels = getModalChannelAddresses(withOptionalRegisters).map((c) => c.toString());
             expect(channels).toContain("heatPump0/Pressure1");
             expect(channels).toContain("heatPump0/Pressure2");
             expect(channels).toContain("heatPump0/OperatingHours1");

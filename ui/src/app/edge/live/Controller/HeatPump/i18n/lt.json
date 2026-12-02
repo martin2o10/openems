@@ -23,7 +23,7 @@
             "THERMAL_HEATING": "Šiluminė energija - šildymas",
             "THERMAL_TOTAL": "Šiluminė energija - iš viso"
         },
-        "FAULT_LEVEL": {
+        "FAULT_STATE": {
             "FAULT": "Gedimas",
             "OK": "OK"
         },
@@ -33,21 +33,6 @@
             "COP": "COP",
             "POWER_AND_ENERGY": "Galia ir energija",
             "TEMPERATURES": "Temperatūros"
-        },
-        "KUER": {
-            "CONDENSATION_TEMPERATURE": "Kondensacijos temperatūra",
-            "EVAPORATION_TEMPERATURE": "Garavimo temperatūra",
-            "HOT_GAS_TEMPERATURE": "Karštų dujų temperatūra",
-            "OPERATING_HOURS_1": "Darbo valandos 1",
-            "OPERATING_HOURS_2": "Darbo valandos 2",
-            "PRESSURE_1": "Slėgis 1",
-            "PRESSURE_2": "Slėgis 2",
-            "PUMP_1_ACTIVE": "Siurblys 1 aktyvus",
-            "PUMP_2_ACTIVE": "Siurblys 2 aktyvus",
-            "SOURCE_FLOW_TEMPERATURE": "Šaltinio temperatūra - tiekimas",
-            "SOURCE_RETURN_TEMPERATURE": "Šaltinio temperatūra - grįžimas",
-            "SUCTION_GAS_TEMPERATURE": "Įsiurbiamų dujų temperatūra",
-            "VOLUME_FLOW": "Tūrinė srovė"
         },
         "OPERATING_MODE": "Veikimo režimas",
         "OPERATING_MODE_VALUES": {
@@ -73,6 +58,21 @@
             "OFF": "Išjungta",
             "SPACE_HEATING": "Šildymas",
             "UNDEFINED": "Nenurodyta"
+        },
+        "OPTIONAL_REGISTERS": {
+            "CONDENSATION_TEMPERATURE": "Kondensacijos temperatūra",
+            "EVAPORATION_TEMPERATURE": "Garavimo temperatūra",
+            "HOT_GAS_TEMPERATURE": "Karštų dujų temperatūra",
+            "OPERATING_HOURS_1": "Darbo valandos 1",
+            "OPERATING_HOURS_2": "Darbo valandos 2",
+            "PRESSURE_1": "Slėgis 1",
+            "PRESSURE_2": "Slėgis 2",
+            "PUMP_1_ACTIVE": "Siurblys 1 aktyvus",
+            "PUMP_2_ACTIVE": "Siurblys 2 aktyvus",
+            "SOURCE_FLOW_TEMPERATURE": "Šaltinio temperatūra - tiekimas",
+            "SOURCE_RETURN_TEMPERATURE": "Šaltinio temperatūra - grįžimas",
+            "SUCTION_GAS_TEMPERATURE": "Įsiurbiamų dujų temperatūra",
+            "VOLUME_FLOW": "Tūrinė srovė"
         },
         "OUTDOOR_TEMPERATURE": "Lauko temperatūra",
         "REMAINING_HEAT_ENERGY": "Likusioji šiluminė energija",

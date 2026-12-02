@@ -23,7 +23,7 @@
             "THERMAL_HEATING": "Energía térmica - calefacción",
             "THERMAL_TOTAL": "Energía térmica - total"
         },
-        "FAULT_LEVEL": {
+        "FAULT_STATE": {
             "FAULT": "Fallo",
             "OK": "OK"
         },
@@ -33,21 +33,6 @@
             "COP": "COP",
             "POWER_AND_ENERGY": "Potencia y energía",
             "TEMPERATURES": "Temperaturas"
-        },
-        "KUER": {
-            "CONDENSATION_TEMPERATURE": "Temperatura de condensación",
-            "EVAPORATION_TEMPERATURE": "Temperatura de evaporación",
-            "HOT_GAS_TEMPERATURE": "Temperatura de gas caliente",
-            "OPERATING_HOURS_1": "Horas de funcionamiento 1",
-            "OPERATING_HOURS_2": "Horas de funcionamiento 2",
-            "PRESSURE_1": "Presión 1",
-            "PRESSURE_2": "Presión 2",
-            "PUMP_1_ACTIVE": "Bomba 1 activa",
-            "PUMP_2_ACTIVE": "Bomba 2 activa",
-            "SOURCE_FLOW_TEMPERATURE": "Temperatura de fuente - ida",
-            "SOURCE_RETURN_TEMPERATURE": "Temperatura de fuente - retorno",
-            "SUCTION_GAS_TEMPERATURE": "Temperatura de gas de aspiración",
-            "VOLUME_FLOW": "Caudal volumétrico"
         },
         "OPERATING_MODE": "Modo de operación",
         "OPERATING_MODE_VALUES": {
@@ -73,6 +58,21 @@
             "OFF": "Apagado",
             "SPACE_HEATING": "Calefacción",
             "UNDEFINED": "No definido"
+        },
+        "OPTIONAL_REGISTERS": {
+            "CONDENSATION_TEMPERATURE": "Temperatura de condensación",
+            "EVAPORATION_TEMPERATURE": "Temperatura de evaporación",
+            "HOT_GAS_TEMPERATURE": "Temperatura de gas caliente",
+            "OPERATING_HOURS_1": "Horas de funcionamiento 1",
+            "OPERATING_HOURS_2": "Horas de funcionamiento 2",
+            "PRESSURE_1": "Presión 1",
+            "PRESSURE_2": "Presión 2",
+            "PUMP_1_ACTIVE": "Bomba 1 activa",
+            "PUMP_2_ACTIVE": "Bomba 2 activa",
+            "SOURCE_FLOW_TEMPERATURE": "Temperatura de fuente - ida",
+            "SOURCE_RETURN_TEMPERATURE": "Temperatura de fuente - retorno",
+            "SUCTION_GAS_TEMPERATURE": "Temperatura de gas de aspiración",
+            "VOLUME_FLOW": "Caudal volumétrico"
         },
         "OUTDOOR_TEMPERATURE": "Temperatura exterior",
         "REMAINING_HEAT_ENERGY": "Energía térmica restante",

@@ -28,35 +28,35 @@
       <oe-modal-line [name]="'HEAT_PUMP.ENERGY.ELECTRIC_DHWS' | translate" [channelAddress]="component.id + '/ElectricEnergyDhws'" [converter]="CONVERT_TO_KILO_WATTHOURS"></oe-modal-line>
       <oe-modal-line [name]="'HEAT_PUMP.ENERGY.THERMAL_TOTAL' | translate" [channelAddress]="component.id + '/ThermalEnergyTotal'" [converter]="CONVERT_TO_KILO_WATTHOURS"></oe-modal-line>
 
-      @if (isKuerEnabled("readPressures")) {
+      @if (isOptionalRegisterGroupEnabled("readPressures")) {
         <oe-modal-horizontal-line></oe-modal-horizontal-line>
-        <oe-modal-line [name]="'HEAT_PUMP.KUER.PRESSURE_1' | translate" [channelAddress]="component.id + '/Pressure1'" [converter]="Converter.TO_STRING"></oe-modal-line>
-        <oe-modal-line [name]="'HEAT_PUMP.KUER.PRESSURE_2' | translate" [channelAddress]="component.id + '/Pressure2'" [converter]="Converter.TO_STRING"></oe-modal-line>
+        <oe-modal-line [name]="'HEAT_PUMP.OPTIONAL_REGISTERS.PRESSURE_1' | translate" [channelAddress]="component.id + '/Pressure1'" [converter]="Converter.TO_STRING"></oe-modal-line>
+        <oe-modal-line [name]="'HEAT_PUMP.OPTIONAL_REGISTERS.PRESSURE_2' | translate" [channelAddress]="component.id + '/Pressure2'" [converter]="Converter.TO_STRING"></oe-modal-line>
       }
-      @if (isKuerEnabled("readSourceTemperatures")) {
+      @if (isOptionalRegisterGroupEnabled("readSourceTemperatures")) {
         <oe-modal-horizontal-line></oe-modal-horizontal-line>
-        <oe-modal-line [name]="'HEAT_PUMP.KUER.SOURCE_FLOW_TEMPERATURE' | translate" [channelAddress]="component.id + '/SourceFlowTemperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
-        <oe-modal-line [name]="'HEAT_PUMP.KUER.SOURCE_RETURN_TEMPERATURE' | translate" [channelAddress]="component.id + '/SourceReturnTemperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
+        <oe-modal-line [name]="'HEAT_PUMP.OPTIONAL_REGISTERS.SOURCE_FLOW_TEMPERATURE' | translate" [channelAddress]="component.id + '/SourceFlowTemperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
+        <oe-modal-line [name]="'HEAT_PUMP.OPTIONAL_REGISTERS.SOURCE_RETURN_TEMPERATURE' | translate" [channelAddress]="component.id + '/SourceReturnTemperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
       }
-      @if (isKuerEnabled("readRefrigerantTemperatures")) {
+      @if (isOptionalRegisterGroupEnabled("readRefrigerantTemperatures")) {
         <oe-modal-horizontal-line></oe-modal-horizontal-line>
-        <oe-modal-line [name]="'HEAT_PUMP.KUER.SUCTION_GAS_TEMPERATURE' | translate" [channelAddress]="component.id + '/SuctionGasTemperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
-        <oe-modal-line [name]="'HEAT_PUMP.KUER.EVAPORATION_TEMPERATURE' | translate" [channelAddress]="component.id + '/EvaporationTemperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
-        <oe-modal-line [name]="'HEAT_PUMP.KUER.CONDENSATION_TEMPERATURE' | translate" [channelAddress]="component.id + '/CondensationTemperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
-        <oe-modal-line [name]="'HEAT_PUMP.KUER.HOT_GAS_TEMPERATURE' | translate" [channelAddress]="component.id + '/HotGasTemperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
+        <oe-modal-line [name]="'HEAT_PUMP.OPTIONAL_REGISTERS.SUCTION_GAS_TEMPERATURE' | translate" [channelAddress]="component.id + '/SuctionGasTemperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
+        <oe-modal-line [name]="'HEAT_PUMP.OPTIONAL_REGISTERS.EVAPORATION_TEMPERATURE' | translate" [channelAddress]="component.id + '/EvaporationTemperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
+        <oe-modal-line [name]="'HEAT_PUMP.OPTIONAL_REGISTERS.CONDENSATION_TEMPERATURE' | translate" [channelAddress]="component.id + '/CondensationTemperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
+        <oe-modal-line [name]="'HEAT_PUMP.OPTIONAL_REGISTERS.HOT_GAS_TEMPERATURE' | translate" [channelAddress]="component.id + '/HotGasTemperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
       }
-      @if (isKuerEnabled("readPumpFlags")) {
+      @if (isOptionalRegisterGroupEnabled("readPumpFlags")) {
         <oe-modal-horizontal-line></oe-modal-horizontal-line>
-        <oe-modal-line [name]="'HEAT_PUMP.KUER.PUMP_1_ACTIVE' | translate" [channelAddress]="component.id + '/Pump1Active'" [converter]="CONVERT_BOOLEAN_TO_ON_OFF"></oe-modal-line>
-        <oe-modal-line [name]="'HEAT_PUMP.KUER.PUMP_2_ACTIVE' | translate" [channelAddress]="component.id + '/Pump2Active'" [converter]="CONVERT_BOOLEAN_TO_ON_OFF"></oe-modal-line>
+        <oe-modal-line [name]="'HEAT_PUMP.OPTIONAL_REGISTERS.PUMP_1_ACTIVE' | translate" [channelAddress]="component.id + '/Pump1Active'" [converter]="CONVERT_BOOLEAN_TO_ON_OFF"></oe-modal-line>
+        <oe-modal-line [name]="'HEAT_PUMP.OPTIONAL_REGISTERS.PUMP_2_ACTIVE' | translate" [channelAddress]="component.id + '/Pump2Active'" [converter]="CONVERT_BOOLEAN_TO_ON_OFF"></oe-modal-line>
       }
-      @if (isKuerEnabled("readFlowRate")) {
-        <oe-modal-line [name]="'HEAT_PUMP.KUER.VOLUME_FLOW' | translate" [channelAddress]="component.id + '/VolumeFlow'" [converter]="Converter.TO_STRING"></oe-modal-line>
+      @if (isOptionalRegisterGroupEnabled("readFlowRate")) {
+        <oe-modal-line [name]="'HEAT_PUMP.OPTIONAL_REGISTERS.VOLUME_FLOW' | translate" [channelAddress]="component.id + '/VolumeFlow'" [converter]="Converter.TO_STRING"></oe-modal-line>
       }
-      @if (isKuerEnabled("readOperatingHours")) {
+      @if (isOptionalRegisterGroupEnabled("readOperatingHours")) {
         <oe-modal-horizontal-line></oe-modal-horizontal-line>
-        <oe-modal-line [name]="'HEAT_PUMP.KUER.OPERATING_HOURS_1' | translate" [channelAddress]="component.id + '/OperatingHours1'" [converter]="Converter.CONVERT_TO_HOUR"></oe-modal-line>
-        <oe-modal-line [name]="'HEAT_PUMP.KUER.OPERATING_HOURS_2' | translate" [channelAddress]="component.id + '/OperatingHours2'" [converter]="Converter.CONVERT_TO_HOUR"></oe-modal-line>
+        <oe-modal-line [name]="'HEAT_PUMP.OPTIONAL_REGISTERS.OPERATING_HOURS_1' | translate" [channelAddress]="component.id + '/OperatingHours1'" [converter]="Converter.CONVERT_TO_HOUR"></oe-modal-line>
+        <oe-modal-line [name]="'HEAT_PUMP.OPTIONAL_REGISTERS.OPERATING_HOURS_2' | translate" [channelAddress]="component.id + '/OperatingHours2'" [converter]="Converter.CONVERT_TO_HOUR"></oe-modal-line>
       }
     }
   </oe-modal>

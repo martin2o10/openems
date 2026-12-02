@@ -94,13 +94,16 @@ describe("HeatPump history chart data", () => {
             expect(output[0].converter()).toEqual([30, null]);
         });
 
-        it("queries no energy split and shows no bars for non-Broetje heat pumps", () => {
+        it("falls back to the total consumption energy in bar mode for non-Broetje heat pumps", () => {
             const chartData = getPowerEnergyChartData(genericComponent, translate, "bar");
             expect(chartData.input.map((c) => c.powerChannel?.toString() ?? c.energyChannel?.toString())).toEqual([
                 "heatPump0/ActivePower",
                 "heatPump0/ThermalPower",
+                "heatPump0/ActiveConsumptionEnergy",
             ]);
-            expect(chartData.output({})).toEqual([]);
+            const output = chartData.output({ ActiveConsumptionEnergy: [1234] });
+            expect(output.map((d) => d.name)).toEqual(["Consumption energy"]);
+            expect(output[0].converter()).toEqual([1234]);
         });
     });
 

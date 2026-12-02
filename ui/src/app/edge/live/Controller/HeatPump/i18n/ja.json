@@ -23,7 +23,7 @@
             "THERMAL_HEATING": "熱エネルギー - 暖房",
             "THERMAL_TOTAL": "熱エネルギー - 合計"
         },
-        "FAULT_LEVEL": {
+        "FAULT_STATE": {
             "FAULT": "異常",
             "OK": "OK"
         },
@@ -33,21 +33,6 @@
             "COP": "COP",
             "POWER_AND_ENERGY": "電力とエネルギー",
             "TEMPERATURES": "温度"
-        },
-        "KUER": {
-            "CONDENSATION_TEMPERATURE": "凝縮温度",
-            "EVAPORATION_TEMPERATURE": "蒸発温度",
-            "HOT_GAS_TEMPERATURE": "ホットガス温度",
-            "OPERATING_HOURS_1": "運転時間 1",
-            "OPERATING_HOURS_2": "運転時間 2",
-            "PRESSURE_1": "圧力 1",
-            "PRESSURE_2": "圧力 2",
-            "PUMP_1_ACTIVE": "ポンプ1動作中",
-            "PUMP_2_ACTIVE": "ポンプ2動作中",
-            "SOURCE_FLOW_TEMPERATURE": "熱源温度 - 往き",
-            "SOURCE_RETURN_TEMPERATURE": "熱源温度 - 還り",
-            "SUCTION_GAS_TEMPERATURE": "吸入ガス温度",
-            "VOLUME_FLOW": "体積流量"
         },
         "OPERATING_MODE": "運転モード",
         "OPERATING_MODE_VALUES": {
@@ -73,6 +58,21 @@
             "OFF": "オフ",
             "SPACE_HEATING": "暖房",
             "UNDEFINED": "未定義"
+        },
+        "OPTIONAL_REGISTERS": {
+            "CONDENSATION_TEMPERATURE": "凝縮温度",
+            "EVAPORATION_TEMPERATURE": "蒸発温度",
+            "HOT_GAS_TEMPERATURE": "ホットガス温度",
+            "OPERATING_HOURS_1": "運転時間 1",
+            "OPERATING_HOURS_2": "運転時間 2",
+            "PRESSURE_1": "圧力 1",
+            "PRESSURE_2": "圧力 2",
+            "PUMP_1_ACTIVE": "ポンプ1動作中",
+            "PUMP_2_ACTIVE": "ポンプ2動作中",
+            "SOURCE_FLOW_TEMPERATURE": "熱源温度 - 往き",
+            "SOURCE_RETURN_TEMPERATURE": "熱源温度 - 還り",
+            "SUCTION_GAS_TEMPERATURE": "吸入ガス温度",
+            "VOLUME_FLOW": "体積流量"
         },
         "OUTDOOR_TEMPERATURE": "外気温度",
         "REMAINING_HEAT_ENERGY": "残り熱エネルギー",

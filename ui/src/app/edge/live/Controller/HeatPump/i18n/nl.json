@@ -23,7 +23,7 @@
             "THERMAL_HEATING": "Thermische energie - verwarmen",
             "THERMAL_TOTAL": "Thermische energie - totaal"
         },
-        "FAULT_LEVEL": {
+        "FAULT_STATE": {
             "FAULT": "Fout",
             "OK": "OK"
         },
@@ -33,21 +33,6 @@
             "COP": "COP",
             "POWER_AND_ENERGY": "Vermogen & energie",
             "TEMPERATURES": "Temperaturen"
-        },
-        "KUER": {
-            "CONDENSATION_TEMPERATURE": "Condensatietemperatuur",
-            "EVAPORATION_TEMPERATURE": "Verdampingstemperatuur",
-            "HOT_GAS_TEMPERATURE": "Heetgastemperatuur",
-            "OPERATING_HOURS_1": "Bedrijfsuren 1",
-            "OPERATING_HOURS_2": "Bedrijfsuren 2",
-            "PRESSURE_1": "Druk 1",
-            "PRESSURE_2": "Druk 2",
-            "PUMP_1_ACTIVE": "Pomp 1 actief",
-            "PUMP_2_ACTIVE": "Pomp 2 actief",
-            "SOURCE_FLOW_TEMPERATURE": "Brontemperatuur - aanvoer",
-            "SOURCE_RETURN_TEMPERATURE": "Brontemperatuur - retour",
-            "SUCTION_GAS_TEMPERATURE": "Zuiggastemperatuur",
-            "VOLUME_FLOW": "Volumestroom"
         },
         "OPERATING_MODE": "Bedrijfsmodus",
         "OPERATING_MODE_VALUES": {
@@ -73,6 +58,21 @@
             "OFF": "Uit",
             "SPACE_HEATING": "Verwarmen",
             "UNDEFINED": "Ongedefinieerd"
+        },
+        "OPTIONAL_REGISTERS": {
+            "CONDENSATION_TEMPERATURE": "Condensatietemperatuur",
+            "EVAPORATION_TEMPERATURE": "Verdampingstemperatuur",
+            "HOT_GAS_TEMPERATURE": "Heetgastemperatuur",
+            "OPERATING_HOURS_1": "Bedrijfsuren 1",
+            "OPERATING_HOURS_2": "Bedrijfsuren 2",
+            "PRESSURE_1": "Druk 1",
+            "PRESSURE_2": "Druk 2",
+            "PUMP_1_ACTIVE": "Pomp 1 actief",
+            "PUMP_2_ACTIVE": "Pomp 2 actief",
+            "SOURCE_FLOW_TEMPERATURE": "Brontemperatuur - aanvoer",
+            "SOURCE_RETURN_TEMPERATURE": "Brontemperatuur - retour",
+            "SUCTION_GAS_TEMPERATURE": "Zuiggastemperatuur",
+            "VOLUME_FLOW": "Volumestroom"
         },
         "OUTDOOR_TEMPERATURE": "Buitentemperatuur",
         "REMAINING_HEAT_ENERGY": "Resterende warmte-energie",

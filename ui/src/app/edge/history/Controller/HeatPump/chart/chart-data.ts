@@ -138,19 +138,41 @@ export function getPowerEnergyChartData(
               },
           ]
         : [];
+    // in bar mode, generic components fall back to the total consumption energy
+    const genericBar: HistoryUtils.InputChannel[] =
+        chartType === "bar" && !isHeatBroetjeNeo(component)
+            ? [
+                  {
+                      name: "ActiveConsumptionEnergy",
+                      energyChannel: new ChannelAddress(component.id, "ActiveConsumptionEnergy"),
+                  },
+              ]
+            : [];
     const input: HistoryUtils.InputChannel[] = [
         { name: "ActivePower", powerChannel: new ChannelAddress(component.id, "ActivePower") },
         { name: "ThermalPower", powerChannel: new ChannelAddress(component.id, "ThermalPower") },
         ...broetjeOnly,
+        ...genericBar,
     ];
 
     return {
         input: input,
         output: (data: HistoryUtils.ChannelData) => {
             if (chartType === "bar") {
-                // the energy split exists only on Heat.Broetje.Neo
+                // the energy split exists only on Heat.Broetje.Neo; generic
+                // components show the total consumption energy instead
                 if (!isHeatBroetjeNeo(component)) {
-                    return [];
+                    return [
+                        {
+                            name: translate.instant("HEAT_PUMP.CONSUMPTION_ENERGY"),
+                            nameSuffix: (energyValues: QueryHistoricTimeseriesEnergyResponse) =>
+                                energyValues?.result.data[component.id + "/ActiveConsumptionEnergy"] ?? null,
+                            converter: () => data["ActiveConsumptionEnergy"],
+                            color: ChartConstants.Colors.BLUE,
+                            yAxisId: ChartAxis.LEFT,
+                            stack: 0,
+                        },
+                    ];
                 }
                 return [
                     {

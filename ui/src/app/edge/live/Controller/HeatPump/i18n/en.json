@@ -23,7 +23,7 @@
             "THERMAL_HEATING": "Thermal energy - heating",
             "THERMAL_TOTAL": "Thermal energy - total"
         },
-        "FAULT_LEVEL": {
+        "FAULT_STATE": {
             "FAULT": "Fault",
             "OK": "Ok"
         },
@@ -33,21 +33,6 @@
             "COP": "COP",
             "POWER_AND_ENERGY": "Power & energy",
             "TEMPERATURES": "Temperatures"
-        },
-        "KUER": {
-            "CONDENSATION_TEMPERATURE": "Condensation temperature",
-            "EVAPORATION_TEMPERATURE": "Evaporation temperature",
-            "HOT_GAS_TEMPERATURE": "Hot gas temperature",
-            "OPERATING_HOURS_1": "Operating hours 1",
-            "OPERATING_HOURS_2": "Operating hours 2",
-            "PRESSURE_1": "Pressure 1",
-            "PRESSURE_2": "Pressure 2",
-            "PUMP_1_ACTIVE": "Pump 1 active",
-            "PUMP_2_ACTIVE": "Pump 2 active",
-            "SOURCE_FLOW_TEMPERATURE": "Source flow temperature",
-            "SOURCE_RETURN_TEMPERATURE": "Source return temperature",
-            "SUCTION_GAS_TEMPERATURE": "Suction gas temperature",
-            "VOLUME_FLOW": "Volume flow"
         },
         "OPERATING_MODE": "Operating mode",
         "OPERATING_MODE_VALUES": {
@@ -73,6 +58,21 @@
             "OFF": "Off",
             "SPACE_HEATING": "Space heating",
             "UNDEFINED": "Undefined"
+        },
+        "OPTIONAL_REGISTERS": {
+            "CONDENSATION_TEMPERATURE": "Condensation temperature",
+            "EVAPORATION_TEMPERATURE": "Evaporation temperature",
+            "HOT_GAS_TEMPERATURE": "Hot gas temperature",
+            "OPERATING_HOURS_1": "Operating hours 1",
+            "OPERATING_HOURS_2": "Operating hours 2",
+            "PRESSURE_1": "Pressure 1",
+            "PRESSURE_2": "Pressure 2",
+            "PUMP_1_ACTIVE": "Pump 1 active",
+            "PUMP_2_ACTIVE": "Pump 2 active",
+            "SOURCE_FLOW_TEMPERATURE": "Source flow temperature",
+            "SOURCE_RETURN_TEMPERATURE": "Source return temperature",
+            "SUCTION_GAS_TEMPERATURE": "Suction gas temperature",
+            "VOLUME_FLOW": "Volume flow"
         },
         "OUTDOOR_TEMPERATURE": "Outdoor temperature",
         "REMAINING_HEAT_ENERGY": "Remaining heat energy",

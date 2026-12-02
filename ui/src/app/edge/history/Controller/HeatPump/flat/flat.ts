@@ -20,7 +20,7 @@ export class ControllerHeatPumpHistoryFlatComponent extends AbstractFlatWidget i
     }
 
     protected override afterIsInitialized(): void {
-        this.updateConsumptionEnergy();
+        // historyPeriod is a BehaviorSubject and emits immediately on subscribe
         this.historyPeriodSubscription = this.service.historyPeriod.subscribe(() => this.updateConsumptionEnergy());
     }
 
