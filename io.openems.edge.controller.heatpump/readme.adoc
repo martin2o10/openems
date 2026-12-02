@@ -5,7 +5,9 @@ Controls heat pumps that implement the `ManagedHeatPump` nature, following the s
 - `Controller.HeatPump.Single`: one Controller per heat pump with Mode (`OWN_CONTROL`, `SURPLUS`, `FORCE`, `SMART`), anti-cycling protection and Energy Scheduler
 - `Controller.HeatPump.Cluster`: distributes surplus power to all single Controllers in the configured order
 
-The Controllers never override the own control of the heat pump; they only request additional consumption. Heat pumps in read-only mode are not controlled, but all decisions are visible in the Channels.
+The Controllers never override the own control of the heat pump; they only request additional consumption. Heat pumps in read-only mode are not controlled, but all decisions are visible in the Channels ("shadow operation"): in `SURPLUS` mode a read-only heat pump shows the power a writable heat pump would get at its position in the priority order (`RequestedPower`, `AntiCyclingState`). This shadow decision is never applied and does not reduce the surplus for writable heat pumps.
+
+The estimated COP of the Energy Scheduler is limited to at least 1.0 (configuration value 10); a heat pump never performs worse than a direct electric heater.
 
 In `SMART` mode the Energy Scheduler chooses per period between `SURPLUS` and `FORCE`, based on a simple storage model (volume between minimum and maximum temperature, constant average heat demand, estimated COP).
 
