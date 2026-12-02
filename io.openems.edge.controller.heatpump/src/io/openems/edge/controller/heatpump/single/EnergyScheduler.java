@@ -38,17 +38,36 @@ public class EnergyScheduler {
 	public static final double WATER_HEAT_CAPACITY = 1.163;
 
 	/**
+	 * Lowest coefficient of performance used in the simulation. A heat pump never
+	 * performs worse than a direct electric heater (COP 1); lower values, e.g. a
+	 * misconfigured estimated COP of 0, would cause a division by zero.
+	 */
+	public static final double MIN_COEFFICIENT_OF_PERFORMANCE = 1.0;
+
+	/**
+	 * Converts the configured estimated COP (times ten) to the coefficient of
+	 * performance used in the simulation, limited to at least
+	 * {@link #MIN_COEFFICIENT_OF_PERFORMANCE}.
+	 *
+	 * @param estimatedCop the estimated COP times ten, e.g. 35 for 3.5
+	 * @return the coefficient of performance
+	 */
+	public static double toCoefficientOfPerformance(int estimatedCop) {
+		return Math.max(MIN_COEFFICIENT_OF_PERFORMANCE, estimatedCop / 10.0);
+	}
+
+	/**
 	 * Serializable configuration snapshot for the energy schedule handler.
 	 *
-	 * @param mode                  the configured {@link Mode}
-	 * @param maxPower              the maximum electric power [W]
-	 * @param storageCapacity       the usable storage capacity [Wh]
-	 * @param initialStorageEnergy  the currently stored energy [Wh]
-	 * @param averageHeatDemand     the average heat demand [W]
+	 * @param mode                     the configured {@link Mode}
+	 * @param maxPower                 the maximum electric power [W]
+	 * @param storageCapacity          the usable storage capacity [Wh]
+	 * @param initialStorageEnergy     the currently stored energy [Wh]
+	 * @param averageHeatDemand        the average heat demand [W]
 	 * @param coefficientOfPerformance the estimated COP
 	 */
-	public record Config(Mode mode, int maxPower, int storageCapacity, int initialStorageEnergy,
-			int averageHeatDemand, double coefficientOfPerformance) {
+	public record Config(Mode mode, int maxPower, int storageCapacity, int initialStorageEnergy, int averageHeatDemand,
+			double coefficientOfPerformance) {
 
 		/**
 		 * Returns a {@link JsonSerializer} for a {@link Config}.
@@ -147,9 +166,9 @@ public class EnergyScheduler {
 							: ImmutableList.of(Mode.SURPLUS, Mode.FORCE);
 					return new SingleModes<>(//
 							new Modes.Channels(//
-									new ChannelAddress(parent.id(), ControllerHeatPumpSingle.ChannelId.ACTUAL_MODE.id()),
-									new ChannelAddress(heatPumpId,
-											ElectricityMeter.ChannelId.ACTIVE_POWER.id())),
+									new ChannelAddress(parent.id(),
+											ControllerHeatPumpSingle.ChannelId.ACTUAL_MODE.id()),
+									new ChannelAddress(heatPumpId, ElectricityMeter.ChannelId.ACTIVE_POWER.id())),
 							modes.stream() //
 									.map(mode -> new SingleModes.SingleMode<>(mode, modes.size() > 1, null)) //
 									.collect(ImmutableList.toImmutableList()));
@@ -165,7 +184,7 @@ public class EnergyScheduler {
 					if (coc == null) {
 						return mode;
 					}
-					var cop = coc.coefficientOfPerformance();
+					var cop = Math.max(MIN_COEFFICIENT_OF_PERFORMANCE, coc.coefficientOfPerformance());
 					var maxEnergy = period.duration().convertPowerToEnergy(coc.maxPower());
 					var demand = period.duration().convertPowerToEnergy(coc.averageHeatDemand());
 					var maxForStorage = (int) Math.max(0, (csc.getFreeCapacity() + demand) / cop);
