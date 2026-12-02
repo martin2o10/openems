@@ -15,7 +15,7 @@ import io.openems.edge.common.component.OpenemsComponent;
 public interface HeatBroetjeNeo extends OpenemsComponent {
 
 	public enum ChannelId implements io.openems.edge.common.channel.ChannelId {
-		// 5.2 Heat and driver channels (mandatory)
+		// Heat and driver Channels (always read)
 		/**
 		 * Outdoor temperature; register 10, INT16 x 0.1 °C.
 		 */
@@ -87,33 +87,38 @@ public interface HeatBroetjeNeo extends OpenemsComponent {
 		OPERATING_MODE(Doc.of(OperatingMode.values()) //
 				.persistencePriority(PersistencePriority.HIGH)), //
 
-		// 5.3 Energy (mandatory)
+		// Energy (always read)
 		/**
-		 * Thermal energy heating; register 60, UINT32, in kWh; channel is Wh (scaled x1000).
+		 * Thermal energy heating; register 60, UINT32, in kWh; channel is Wh (scaled
+		 * x1000).
 		 */
 		THERMAL_ENERGY_HEATING(Doc.of(OpenemsType.LONG) //
 				.unit(Unit.WATT_HOURS) //
 				.persistencePriority(PersistencePriority.HIGH)), //
 		/**
-		 * Electric energy heating; register 62, UINT32, in kWh; channel is Wh (scaled x1000).
+		 * Electric energy heating; register 62, UINT32, in kWh; channel is Wh (scaled
+		 * x1000).
 		 */
 		ELECTRIC_ENERGY_HEATING(Doc.of(OpenemsType.LONG) //
 				.unit(Unit.WATT_HOURS) //
 				.persistencePriority(PersistencePriority.HIGH)), //
 		/**
-		 * Thermal energy domestic hot water; register 64, UINT32, in kWh; channel is Wh (scaled x1000).
+		 * Thermal energy domestic hot water; register 64, UINT32, in kWh; channel is Wh
+		 * (scaled x1000).
 		 */
 		THERMAL_ENERGY_DHWS(Doc.of(OpenemsType.LONG) //
 				.unit(Unit.WATT_HOURS) //
 				.persistencePriority(PersistencePriority.HIGH)), //
 		/**
-		 * Electric energy domestic hot water; register 66, UINT32, in kWh; channel is Wh (scaled x1000).
+		 * Electric energy domestic hot water; register 66, UINT32, in kWh; channel is
+		 * Wh (scaled x1000).
 		 */
 		ELECTRIC_ENERGY_DHWS(Doc.of(OpenemsType.LONG) //
 				.unit(Unit.WATT_HOURS) //
 				.persistencePriority(PersistencePriority.HIGH)), //
 		/**
-		 * Total thermal energy; register 72, UINT32, in kWh; channel is Wh (scaled x1000).
+		 * Total thermal energy; register 72, UINT32, in kWh; channel is Wh (scaled
+		 * x1000).
 		 */
 		THERMAL_ENERGY_TOTAL(Doc.of(OpenemsType.LONG) //
 				.unit(Unit.WATT_HOURS) //
@@ -327,7 +332,7 @@ public interface HeatBroetjeNeo extends OpenemsComponent {
 		 */
 		SECOND_STAGE_148(Doc.of(OpenemsType.INTEGER) //
 				.persistencePriority(PersistencePriority.LOW)), //
-		// 5.5 Write channels; without a Modbus write task in read-only mode
+		// Write Channels; without a Modbus write task in read-only mode
 		/**
 		 * Electric power setpoint (register 125, demand profile 3). Written only in
 		 * non-read-only mode and only every write interval.

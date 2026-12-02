@@ -8,7 +8,7 @@ import com.ghgande.j2mod.modbus.slave.ModbusSlaveFactory;
 
 /**
  * Simulates the NEO-RKM Modbus register map of a Broetje BLW NEO heat pump, for
- * dry tests (Trockentest) of {@code Heat.Broetje.Neo} against a local Edge.
+ * dry tests of {@code Heat.Broetje.Neo} against a local Edge.
  *
  * <p>
  * Serves the complete NEO register map on TCP port 1502, Unit-ID 1: input
