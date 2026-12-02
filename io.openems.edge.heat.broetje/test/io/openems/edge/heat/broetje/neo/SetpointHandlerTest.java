@@ -130,9 +130,47 @@ class SetpointHandlerTest {
 		var sut = createHandler();
 
 		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000, false)));
+		sut.onWriteConfirmed(START);
 		assertNull(sut.apply(START.plusSeconds(5), new HeatPumpAction.Power(3000, false)));
 		assertNull(sut.apply(START.plusSeconds(9), HeatPumpAction.LOCK));
 		assertEquals(3000, sut.apply(START.plusSeconds(10), new HeatPumpAction.Power(3000, false)).powerSetpoint());
+	}
+
+	@Test
+	void writeIntervalIsAnchoredToConfirmedWrite() {
+		var sut = createHandler();
+
+		// calculated at 0 s, but the device confirms the write only at 30 s
+		// (e.g. after a communication failure): nothing is recalculated meanwhile
+		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000, false)));
+		assertTrue(sut.isPending());
+		assertNull(sut.apply(START.plusSeconds(10), new HeatPumpAction.Power(3000, false)));
+		assertNull(sut.apply(START.plusSeconds(20), new HeatPumpAction.Power(3000, false)));
+		sut.onWriteConfirmed(START.plusSeconds(30));
+		assertFalse(sut.isPending());
+
+		// no burst: the next write follows the full interval after the confirmation
+		assertNull(sut.apply(START.plusSeconds(31), new HeatPumpAction.Power(3000, false)));
+		assertNull(sut.apply(START.plusSeconds(39), new HeatPumpAction.Power(3000, false)));
+		assertNotNull(sut.apply(START.plusSeconds(40), new HeatPumpAction.Power(3000, false)));
+	}
+
+	@Test
+	void discardedWriteAllowsRecalculationAfterInterval() {
+		var sut = createHandler();
+
+		assertNotNull(sut.apply(START, HeatPumpAction.OWN_CONTROL));
+		sut.onWriteConfirmed(START);
+		assertNotNull(sut.apply(START.plusSeconds(10), new HeatPumpAction.Power(2000, false)));
+
+		// the pending write is discarded (communication failure): a fresh
+		// Result is calculated, still respecting the interval of the last
+		// confirmed write
+		sut.discardPending();
+		assertFalse(sut.isPending());
+		var ownControl = sut.apply(START.plusSeconds(11), HeatPumpAction.OWN_CONTROL);
+		assertEquals(0, ownControl.powerSetpoint());
+		assertNull(ownControl.gridOperatorReleaseValue());
 	}
 
 	@Test
