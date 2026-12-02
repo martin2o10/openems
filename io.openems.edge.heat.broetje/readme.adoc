@@ -48,6 +48,34 @@ This bundle integrates Broetje BLW NEO heat pumps (e.g. BLW NEO 12 B) with the N
 * `writeIntervalSeconds` (Integer): Write interval [s]; minimum 5 s enforced in code (default: 10)
 * `readPressures`, `readSourceTemperatures`, `readRefrigerantTemperatures`, `readPumpFlags`, `readFlowRate`, `readFreshWaterTemperature`, `readDelayedOutdoorTemperature`, `readMixerCircuitSetpoints`, `readExpansionValve`, `readOperatingHours`, `readHoldingRegisters`, `readSpeedSetpoint`, `readExternalRequest`, `readExternalSensorOverrides`, `readSecondStage` (Boolean): Poll optional register groups (default: false)
 
+=== Control Behavior
+
+* Read-only (default): no FC6 write task exists, so no Modbus write access happens at all. The abilities are still reported ("shadow operation"), Controller decisions stay visible in the Controller Channels.
+* Fallback: if no Controller applies an action in a Cycle, the driver falls back to the heat pump's own control (register 125 = 0, register 150 = 0).
+* Write interval: a new setpoint is only calculated after the previous write was confirmed by the device and the write interval (at least 5 s) since this confirmation has passed. Setpoints that could not be written are discarded, they are never sent in a burst after the communication is back.
+* Availability watchdog: the Modbus bridge sets `ModbusCommunicationFailed` only after ten debounced failures in a row and pauses a defective device with increasing waiting times; in tests against a simulator this took about two minutes after a refused connection and more than three minutes if the device silently disappeared. The driver therefore watches its mandatory Channels itself (register 25 compressor running, register 70 electric power):
+** while they are invalid, no setpoints are calculated and pending write values are discarded
+** if no valid read happened for 30 s, the heat pump is not available: `getHeatPumpAbilities()` returns null, so Controllers stop controlling it
+** once it is available again (and after start-up), the first write is the own-control fallback (register 125 = 0, register 150 = 0); Controller actions follow only after this write was confirmed
+
+=== Verified Device Behavior
+
+Measured on a BLW NEO 12 B with NEO-RKM in read-only mode (measurement window 10 minutes):
+
+* Modbus TCP is disabled on the NEO-RKM by factory default and has to be enabled on the device.
+* 13 polls over 69 Channels with 0 Modbus errors and 0 FC6 requests (read-only mode verified).
+* Energy registers are in kWh; the Channels are in Wh via `SCALE_FACTOR_3` (register 68 = 1221 kWh, matching 1221.9 kWh in the device web UI).
+* Register 70 is the total electric consumption of the heat pump, not only of the compressor (measured 3.62 kW, device web UI 3.63 kW).
+* Thermal power (registers 74/75) is read as doubleword without block errors (7.8 to 8.1 kW).
+* Temperature raw values of -500 and below mean "no sensor" and are suppressed; the device reported -1000 on register 31.
+* The device web UI stayed stable while the Edge was connected.
+* The NEO-RKM requires a write interval of at least 5 s.
+
+=== Known Limitations
+
+* Deactivating the Component does not write a final own-control setpoint (deactivation is synchronous).
+* The write path (power setpoint, grid operator lock) and the behavior of the device after a communication loss have not yet been verified on a real device.
+
 === Modbus Register Documentation
 
 * NEO-RKM installation manual 7734937, chapter 7.1, tables 4+5
