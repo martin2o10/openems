@@ -1,6 +1,7 @@
 package io.openems.edge.controller.heatpump.single;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,15 @@ class ControllerHeatPumpSingleImplTest {
 						.build()) //
 				.next(new TestCase("Heat pump unavailable: no action is written") //
 						.onAfterControllersCallbacks(() -> {
+							// getParams() == null resets the channels, so no stale
+							// values remain when the cluster skips this controller
 							assertNull(sut.getParams());
+							assertEquals(AntiCyclingState.UNDEFINED, sut
+									.channel(ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE).getNextValue()
+									.asEnum());
+							assertFalse(sut.channel(ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER)
+									.getNextValue().isDefined());
+
 							sut.apply(Mode.SMART, new HeatPumpAction.Power(2000, false));
 							// no write to the heat pump
 							assertNull(heatPump.getLastAction());
