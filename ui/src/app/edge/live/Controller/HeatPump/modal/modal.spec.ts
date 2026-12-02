@@ -11,9 +11,9 @@ describe("ControllerHeatPumpModalComponent", () => {
             .map((c: ChannelAddress) => c.toString());
     }
 
-    function callIsKuerEnabled(component: EdgeConfig.Component | null, property: string): boolean {
+    function callIsOptionalRegisterGroupEnabled(component: EdgeConfig.Component | null, property: string): boolean {
         const stub = { component } as ControllerHeatPumpModalComponent;
-        return (ControllerHeatPumpModalComponent.prototype as any).isKuerEnabled.call(stub, property);
+        return (ControllerHeatPumpModalComponent.prototype as any).isOptionalRegisterGroupEnabled.call(stub, property);
     }
 
     it("returns an empty list when component is null", () => {
@@ -51,18 +51,18 @@ describe("ControllerHeatPumpModalComponent", () => {
         expect(channels).not.toContain("heatPump0/OperatingHours1");
     });
 
-    describe("#isKuerEnabled()", () => {
+    describe("#isOptionalRegisterGroupEnabled()", () => {
         const component = DummyConfig.from(
             DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0", "Wärmepumpe", { readOperatingHours: true }),
         ).components["heatPump0"];
 
         it("is true only for explicitly enabled switches", () => {
-            expect(callIsKuerEnabled(component, "readOperatingHours")).toBeTrue();
-            expect(callIsKuerEnabled(component, "readPressures")).toBeFalse();
+            expect(callIsOptionalRegisterGroupEnabled(component, "readOperatingHours")).toBeTrue();
+            expect(callIsOptionalRegisterGroupEnabled(component, "readPressures")).toBeFalse();
         });
 
         it("is false when component is null", () => {
-            expect(callIsKuerEnabled(null, "readPressures")).toBeFalse();
+            expect(callIsOptionalRegisterGroupEnabled(null, "readPressures")).toBeFalse();
         });
     });
 });

@@ -40,7 +40,7 @@ export class ControllerHeatPumpModalComponent extends AbstractModal {
     }
 
     /** Whether the given optional Kür config switch of Heat.Broetje.Neo is enabled. */
-    protected isKuerEnabled(property: string): boolean {
+    protected isOptionalRegisterGroupEnabled(property: string): boolean {
         return this.component?.properties?.[property] === true;
     }
 

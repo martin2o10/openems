@@ -175,7 +175,7 @@ export const CONVERT_FAULT_TO_LABEL = (translate: TranslateService) => {
             return Converter.HIDE_VALUE(null);
         }
         return translate.instant(
-            value === true || value === 1 ? "HEAT_PUMP.FAULT_LEVEL.FAULT" : "HEAT_PUMP.FAULT_LEVEL.OK",
+            value === true || value === 1 ? "HEAT_PUMP.FAULT_STATE.FAULT" : "HEAT_PUMP.FAULT_STATE.OK",
         );
     };
 };

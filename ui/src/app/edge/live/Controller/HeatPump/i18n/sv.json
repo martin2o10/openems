@@ -23,7 +23,7 @@
             "THERMAL_HEATING": "Termisk energi - uppvärmning",
             "THERMAL_TOTAL": "Termisk energi - totalt"
         },
-        "FAULT_LEVEL": {
+        "FAULT_STATE": {
             "FAULT": "Fel",
             "OK": "OK"
         },
@@ -33,21 +33,6 @@
             "COP": "COP",
             "POWER_AND_ENERGY": "Effekt & energi",
             "TEMPERATURES": "Temperaturer"
-        },
-        "KUER": {
-            "CONDENSATION_TEMPERATURE": "Kondenseringstemperatur",
-            "EVAPORATION_TEMPERATURE": "Förångningstemperatur",
-            "HOT_GAS_TEMPERATURE": "Hetgastemperatur",
-            "OPERATING_HOURS_1": "Drifttimmar 1",
-            "OPERATING_HOURS_2": "Drifttimmar 2",
-            "PRESSURE_1": "Tryck 1",
-            "PRESSURE_2": "Tryck 2",
-            "PUMP_1_ACTIVE": "Pump 1 aktiv",
-            "PUMP_2_ACTIVE": "Pump 2 aktiv",
-            "SOURCE_FLOW_TEMPERATURE": "Källtemperatur - framledning",
-            "SOURCE_RETURN_TEMPERATURE": "Källtemperatur - retur",
-            "SUCTION_GAS_TEMPERATURE": "Suggasstemperatur",
-            "VOLUME_FLOW": "Volymflöde"
         },
         "OPERATING_MODE": "Driftläge",
         "OPERATING_MODE_VALUES": {
@@ -73,6 +58,21 @@
             "OFF": "Av",
             "SPACE_HEATING": "Uppvärmning",
             "UNDEFINED": "Odefinierad"
+        },
+        "OPTIONAL_REGISTERS": {
+            "CONDENSATION_TEMPERATURE": "Kondenseringstemperatur",
+            "EVAPORATION_TEMPERATURE": "Förångningstemperatur",
+            "HOT_GAS_TEMPERATURE": "Hetgastemperatur",
+            "OPERATING_HOURS_1": "Drifttimmar 1",
+            "OPERATING_HOURS_2": "Drifttimmar 2",
+            "PRESSURE_1": "Tryck 1",
+            "PRESSURE_2": "Tryck 2",
+            "PUMP_1_ACTIVE": "Pump 1 aktiv",
+            "PUMP_2_ACTIVE": "Pump 2 aktiv",
+            "SOURCE_FLOW_TEMPERATURE": "Källtemperatur - framledning",
+            "SOURCE_RETURN_TEMPERATURE": "Källtemperatur - retur",
+            "SUCTION_GAS_TEMPERATURE": "Suggasstemperatur",
+            "VOLUME_FLOW": "Volymflöde"
         },
         "OUTDOOR_TEMPERATURE": "Utomhustemperatur",
         "REMAINING_HEAT_ENERGY": "Återstående värmeenergi",
