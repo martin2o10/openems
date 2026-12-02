@@ -20,8 +20,7 @@ public record Params(String ctrlSingleId, Mode mode, Integer activePower, HeatPu
 	/**
 	 * Can this heat pump take surplus power?.
 	 *
-	 * @return true if the mode is {@link Mode#SURPLUS} and the power can be
-	 *         applied
+	 * @return true if the mode is {@link Mode#SURPLUS} and the power can be applied
 	 */
 	public boolean takesSurplus() {
 		return this.mode.isSurplus() && this.abilities != null && this.abilities.canApplyPower();
