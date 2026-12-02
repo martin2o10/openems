@@ -22,7 +22,7 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
  *
  * <p>
  * Register 125 is therefore always reset when the external request ends, so no
- * stale power setpoint remains active on the device (review finding B1).
+ * stale power setpoint remains active on the device.
  */
 public class SetpointHandler {
 
@@ -78,8 +78,8 @@ public class SetpointHandler {
 			return new Result(0, 0, 1);
 		}
 		if (action instanceof HeatPumpAction.Power p) {
-			// 'force' is request semantics (maintainer feedback 28.11.: "please run at
-			// maximum power; whether it does so remains up to its own control"); there is
+			// 'force' is request semantics ("please run at maximum power; whether it
+			// does so remains up to its own control"); there is
 			// no register equivalent on the Broetje - register 127 as a force mapping was
 			// considered and rejected; force remains request semantics
 			var clamped = Math.max(0, Math.min(p.power(), this.maxPower));

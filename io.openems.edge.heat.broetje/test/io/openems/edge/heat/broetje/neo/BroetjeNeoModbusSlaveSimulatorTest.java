@@ -43,7 +43,7 @@ class BroetjeNeoModbusSlaveSimulatorTest {
 		assertEquals(0, image.getInputRegister(44).getValue());
 		assertEquals(56, image.getInputRegister(45).getValue());
 
-		// optional holding registers ("Kür")
+		// optional holding registers
 		assertEquals(1010, image.getRegister(101).getValue());
 		assertEquals(1060, image.getRegister(106).getValue());
 		assertEquals(0, image.getRegister(117).getValue());

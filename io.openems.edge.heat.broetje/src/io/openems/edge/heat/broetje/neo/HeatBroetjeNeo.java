@@ -89,42 +89,37 @@ public interface HeatBroetjeNeo extends OpenemsComponent {
 
 		// 5.3 Energy (mandatory)
 		/**
-		 * Thermal energy heating; register 60, UINT32. Unit (Wh vs. kWh) to be
-		 * clarified on the device.
+		 * Thermal energy heating; register 60, UINT32, in kWh; channel is Wh (scaled x1000).
 		 */
 		THERMAL_ENERGY_HEATING(Doc.of(OpenemsType.LONG) //
 				.unit(Unit.WATT_HOURS) //
 				.persistencePriority(PersistencePriority.HIGH)), //
 		/**
-		 * Electric energy heating; register 62, UINT32. Unit (Wh vs. kWh) to be
-		 * clarified on the device.
+		 * Electric energy heating; register 62, UINT32, in kWh; channel is Wh (scaled x1000).
 		 */
 		ELECTRIC_ENERGY_HEATING(Doc.of(OpenemsType.LONG) //
 				.unit(Unit.WATT_HOURS) //
 				.persistencePriority(PersistencePriority.HIGH)), //
 		/**
-		 * Thermal energy domestic hot water; register 64, UINT32. Unit (Wh vs. kWh) to
-		 * be clarified on the device.
+		 * Thermal energy domestic hot water; register 64, UINT32, in kWh; channel is Wh (scaled x1000).
 		 */
 		THERMAL_ENERGY_DHWS(Doc.of(OpenemsType.LONG) //
 				.unit(Unit.WATT_HOURS) //
 				.persistencePriority(PersistencePriority.HIGH)), //
 		/**
-		 * Electric energy domestic hot water; register 66, UINT32. Unit (Wh vs. kWh) to
-		 * be clarified on the device.
+		 * Electric energy domestic hot water; register 66, UINT32, in kWh; channel is Wh (scaled x1000).
 		 */
 		ELECTRIC_ENERGY_DHWS(Doc.of(OpenemsType.LONG) //
 				.unit(Unit.WATT_HOURS) //
 				.persistencePriority(PersistencePriority.HIGH)), //
 		/**
-		 * Total thermal energy; register 72, UINT32. Unit (Wh vs. kWh) to be clarified
-		 * on the device.
+		 * Total thermal energy; register 72, UINT32, in kWh; channel is Wh (scaled x1000).
 		 */
 		THERMAL_ENERGY_TOTAL(Doc.of(OpenemsType.LONG) //
 				.unit(Unit.WATT_HOURS) //
 				.persistencePriority(PersistencePriority.HIGH)), //
 
-		// 5.4 Optional registers ("Kür"); each group is polled only if the
+		// Optional register groups; each group is polled only if the
 		// matching Config switch is enabled
 		/**
 		 * Source flow temperature; register 15, INT16 x 0.1 °C. Group:
