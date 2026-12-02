@@ -15,7 +15,12 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
 class PowerDistributionTest {
 
 	private static Params params(String id, Mode mode, Integer activePower, ApplyPower applyPower) {
-		return new Params(id, mode, activePower, new HeatPumpAbilities(applyPower, 1200, 600));
+		return params(id, mode, activePower, applyPower, false);
+	}
+
+	private static Params params(String id, Mode mode, Integer activePower, ApplyPower applyPower,
+			boolean readOnly) {
+		return new Params(id, mode, activePower, new HeatPumpAbilities(applyPower, 1200, 600), readOnly);
 	}
 
 	private static final ApplyPower CONTINUOUS = new ApplyPower.Continuous(800, 3500);
@@ -65,5 +70,22 @@ class PowerDistributionTest {
 		var result = PowerDistribution.calculate(List.of(params("0", Mode.FORCE, 0, CONTINUOUS)), 0, 0);
 
 		assertEquals(new HeatPumpAction.Power(3500, true), result.actions().get("0"));
+	}
+
+	@Test
+	void readOnlyHeatPumpDoesNotConsumeSurplus() {
+		// read-only heat pump 0 runs its own control at 2000 W; writable pump 1
+		var params = List.of(params("0", Mode.SURPLUS, 2000, CONTINUOUS, true),
+				params("1", Mode.SURPLUS, 0, CONTINUOUS));
+
+		// the own-control power of the read-only pump is not available surplus
+		assertEquals(0, SurplusDistribution.calculateSurplus(params, 500, 0));
+
+		// the read-only pump gets OwnControl and does not reduce the surplus
+		// for the writable pump
+		var result = PowerDistribution.calculate(params, -4500, 0);
+		assertEquals(4500, result.surplus());
+		assertEquals(HeatPumpAction.OWN_CONTROL, result.actions().get("0"));
+		assertEquals(new HeatPumpAction.Power(3500, false), result.actions().get("1"));
 	}
 }
