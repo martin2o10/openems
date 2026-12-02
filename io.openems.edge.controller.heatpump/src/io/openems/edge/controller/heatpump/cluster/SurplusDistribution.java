@@ -46,6 +46,12 @@ public final class SurplusDistribution {
 	/**
 	 * Distributes the surplus power and stores the resulting actions.
 	 *
+	 * <p>
+	 * Read-only heat pumps ("shadow operation") get the action a writable heat pump
+	 * would get at their position in the priority order, so the decision of the
+	 * Controller stays visible. The action is never applied to the device and does
+	 * not reduce the surplus for writable heat pumps.
+	 *
 	 * @param params  the {@link Params} of all heat pumps, in order of priority
 	 * @param surplus the available surplus power [W]
 	 * @param actions the map of actions per Controller-ID; updated in place
@@ -56,18 +62,12 @@ public final class SurplusDistribution {
 			if (!p.takesSurplus()) {
 				continue;
 			}
-			if (p.readOnly()) {
-				// shadow operation: the action is not applied and must not
-				// reduce the surplus for writable heat pumps
-				actions.put(p.ctrlSingleId(), HeatPumpAction.OWN_CONTROL);
-				continue;
-			}
 			var power = p.abilities().applyPower().fit(remaining);
-			if (power > 0) {
-				actions.put(p.ctrlSingleId(), new HeatPumpAction.Power(power, false));
+			actions.put(p.ctrlSingleId(), power > 0 //
+					? new HeatPumpAction.Power(power, false) //
+					: HeatPumpAction.OWN_CONTROL);
+			if (!p.readOnly()) {
 				remaining -= power;
-			} else {
-				actions.put(p.ctrlSingleId(), HeatPumpAction.OWN_CONTROL);
 			}
 		}
 	}

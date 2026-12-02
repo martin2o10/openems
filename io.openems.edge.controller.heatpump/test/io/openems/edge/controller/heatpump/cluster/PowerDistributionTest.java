@@ -18,8 +18,7 @@ class PowerDistributionTest {
 		return params(id, mode, activePower, applyPower, false);
 	}
 
-	private static Params params(String id, Mode mode, Integer activePower, ApplyPower applyPower,
-			boolean readOnly) {
+	private static Params params(String id, Mode mode, Integer activePower, ApplyPower applyPower, boolean readOnly) {
 		return new Params(id, mode, activePower, new HeatPumpAbilities(applyPower, 1200, 600), readOnly);
 	}
 
@@ -81,11 +80,30 @@ class PowerDistributionTest {
 		// the own-control power of the read-only pump is not available surplus
 		assertEquals(0, SurplusDistribution.calculateSurplus(params, 500, 0));
 
-		// the read-only pump gets OwnControl and does not reduce the surplus
-		// for the writable pump
+		// the read-only pump gets its shadow decision (never applied) and does
+		// not reduce the surplus for the writable pump
 		var result = PowerDistribution.calculate(params, -4500, 0);
 		assertEquals(4500, result.surplus());
-		assertEquals(HeatPumpAction.OWN_CONTROL, result.actions().get("0"));
+		assertEquals(new HeatPumpAction.Power(3500, false), result.actions().get("0"));
 		assertEquals(new HeatPumpAction.Power(3500, false), result.actions().get("1"));
+	}
+
+	@Test
+	void readOnlyHeatPumpShowsShadowDecisionAtItsPriority() {
+		// writable pump 0 takes the surplus first; read-only pump 1 shows what
+		// it would get from the remaining surplus
+		var params = List.of(params("0", Mode.SURPLUS, 0, CONTINUOUS), //
+				params("1", Mode.SURPLUS, 0, CONTINUOUS, true), //
+				params("2", Mode.SURPLUS, 0, CONTINUOUS));
+
+		var result = PowerDistribution.calculate(params, -4500, 0);
+		assertEquals(new HeatPumpAction.Power(3500, false), result.actions().get("0"));
+		assertEquals(new HeatPumpAction.Power(1000, false), result.actions().get("1"));
+		// the shadow decision of pump 1 did not consume the remaining 1000 W
+		assertEquals(new HeatPumpAction.Power(1000, false), result.actions().get("2"));
+
+		// below the minimum power the shadow decision is OwnControl
+		var low = PowerDistribution.calculate(params, -4000, 0);
+		assertEquals(HeatPumpAction.OWN_CONTROL, low.actions().get("1"));
 	}
 }
