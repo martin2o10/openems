@@ -36,11 +36,11 @@ class ControllerHeatPumpSingleImplTest {
 							// getParams() == null resets the channels, so no stale
 							// values remain when the cluster skips this controller
 							assertNull(sut.getParams());
-							assertEquals(AntiCyclingState.UNDEFINED, sut
-									.channel(ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE).getNextValue()
-									.asEnum());
-							assertFalse(sut.channel(ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER)
-									.getNextValue().isDefined());
+							assertEquals(AntiCyclingState.UNDEFINED,
+									sut.channel(ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE).getNextValue()
+											.asEnum());
+							assertFalse(sut.channel(ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER).getNextValue()
+									.isDefined());
 
 							sut.apply(Mode.SMART, new HeatPumpAction.Power(2000, false));
 							// no write to the heat pump
@@ -48,9 +48,9 @@ class ControllerHeatPumpSingleImplTest {
 							// channels reflect the request and the undefined state
 							assertEquals(2000, sut.channel(ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER)
 									.getNextValue().get());
-							assertEquals(AntiCyclingState.UNDEFINED, sut
-									.channel(ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE).getNextValue()
-									.asEnum());
+							assertEquals(AntiCyclingState.UNDEFINED,
+									sut.channel(ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE).getNextValue()
+											.asEnum());
 						}));
 	}
 }

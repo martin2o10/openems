@@ -56,19 +56,18 @@ public class AntiCycling {
 		this.trackCompressor(now, isRunning);
 
 		return switch (requested) {
-		case HeatPumpAction.Lock l -> {
+		case HeatPumpAction.Lock _ -> {
 			this.stopPower();
 			this.powerRequestedSince = null;
 			yield new Result(requested, AntiCyclingState.LOCKED);
 		}
 		case HeatPumpAction.Power p -> this.applyPower(now, p, isRunning, abilities);
-		case HeatPumpAction.OwnControl o -> this.applyOwnControl(now, abilities);
+		case HeatPumpAction.OwnControl _ -> this.applyOwnControl(now, abilities);
 		case null -> this.applyOwnControl(now, abilities);
 		};
 	}
 
-	private Result applyPower(Instant now, HeatPumpAction.Power power, boolean isRunning,
-			HeatPumpAbilities abilities) {
+	private Result applyPower(Instant now, HeatPumpAction.Power power, boolean isRunning, HeatPumpAbilities abilities) {
 		if (this.powerApplied) {
 			return new Result(power, AntiCyclingState.POWER);
 		}
@@ -100,8 +99,8 @@ public class AntiCycling {
 
 	/**
 	 * Resets the internal state, e.g. when the heat pump becomes unavailable
-	 * (communication failure); afterwards a new power request has to pass the
-	 * start delay and the minimum off time again.
+	 * (communication failure); afterwards a new power request has to pass the start
+	 * delay and the minimum off time again.
 	 */
 	public void reset() {
 		this.powerApplied = false;
