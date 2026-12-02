@@ -103,8 +103,8 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 	}
 
 	/**
-	 * Gets the actual {@link Mode}; for {@link Mode#SMART} the Mode of the
-	 * current Energy Scheduler period ({@link Mode#SURPLUS} as fallback).
+	 * Gets the actual {@link Mode}; for {@link Mode#SMART} the Mode of the current
+	 * Energy Scheduler period ({@link Mode#SURPLUS} as fallback).
 	 *
 	 * @return the actual {@link Mode}
 	 */
@@ -156,7 +156,8 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 		var energy = EnergyScheduler.calculateStorageEnergy(this.config.storageVolume(),
 				this.config.minStorageTemperature(), this.getStorageTemperature(), capacity);
 		return new EnergyScheduler.Config(this.config.mode(), maxPower, capacity, energy,
-				this.config.averageHeatDemand(), this.config.estimatedCop() / 10.0);
+				this.config.averageHeatDemand(),
+				EnergyScheduler.toCoefficientOfPerformance(this.config.estimatedCop()));
 	}
 
 	private Integer getStorageTemperature() {

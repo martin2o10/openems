@@ -35,7 +35,7 @@ import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 	@AttributeDefinition(name = "Average heat demand [W]", description = "Average thermal power taken from the storage (Smart mode)")
 	int averageHeatDemand() default 2000;
 
-	@AttributeDefinition(name = "Estimated COP [1/10]", description = "Estimated coefficient of performance times ten, e.g. 35 for 3.5 (Smart mode)")
+	@AttributeDefinition(name = "Estimated COP [1/10]", description = "Estimated coefficient of performance times ten, e.g. 35 for 3.5 (Smart mode); values below 10 are treated as 10 (COP 1.0)")
 	int estimatedCop() default 35;
 
 	String webconsole_configurationFactory_nameHint() default "Controller Heat Pump Single [{id}]";
