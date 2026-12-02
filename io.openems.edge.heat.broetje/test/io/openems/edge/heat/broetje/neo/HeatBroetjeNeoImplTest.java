@@ -91,9 +91,9 @@ class HeatBroetjeNeoImplTest {
 						.output(HeatBroetjeNeo.ChannelId.ELECTRIC_ENERGY_DHWS, 6_000L) //
 						.output(HeatBroetjeNeo.ChannelId.THERMAL_ENERGY_TOTAL, 7_000L) //
 						.output(ManagedHeatPump.ChannelId.THERMAL_POWER, 5200)) //
-				.next(new TestCase("Operating state is derived; status is active while running") //
+				.next(new TestCase("Operating state is derived; without power action status is standby") //
 						.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.SPACE_HEATING) //
-						.output(Heat.ChannelId.STATUS, Status.EXCESS)) //
+						.output(Heat.ChannelId.STATUS, Status.STANDBY)) //
 				.deactivate();
 
 		assertTrue(sut.isReadOnly());
@@ -228,11 +228,13 @@ class HeatBroetjeNeoImplTest {
 						.getNextWriteValue())));
 
 		// next Cycle without a new Controller apply: the fallback writes
-		// register 125 = 0 and 150 = 0; register 149 is not written by the
-		// fallback (null in the Result; see SetpointHandlerTest), asserted
-		// after BEFORE_WRITE and before the write is executed
+		// register 125 = 0 and 150 = 0 (register 149 is not written by the
+		// fallback - null in the Result; see SetpointHandlerTest) and reports
+		// OwnControl as ACTION; asserted after BEFORE_WRITE, before the write
+		// is executed
 		test.next(new TestCase("Fallback to own control") //
 				.timeleap(clock, 10, ChronoUnit.SECONDS) //
+				.output(Heat.ChannelId.STATUS, Status.EXCESS) // power action of the previous Cycle
 				.onExecuteWriteCallbacks(() -> {
 					assertEquals(Optional.of(0), sut
 							.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT)
@@ -240,6 +242,8 @@ class HeatBroetjeNeoImplTest {
 					assertEquals(Optional.of(0), sut
 							.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE)
 							.getNextWriteValue());
+					assertEquals(HeatPumpActionType.OWN_CONTROL, sut
+							.channel(ManagedHeatPump.ChannelId.ACTION).getNextValue().asEnum());
 				}));
 
 		sut.deactivate();

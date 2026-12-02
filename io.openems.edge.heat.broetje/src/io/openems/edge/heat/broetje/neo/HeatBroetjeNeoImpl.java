@@ -78,8 +78,8 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	/**
 	 * Raw values of -500 (= -50.0 °C) and below mean "sensor not connected"; they
 	 * must not be written to the channel. Besides -500, register 31 (fresh water
-	 * temperature) was observed reporting -1000 (= -100.0 °C) on a real device
-	 * (Stufe 4a, 2026-11-29). Temperature channels are in 0.1 °C, so the raw value
+	 * temperature) was observed reporting -1000 (= -100.0 °C) on a real device.
+	 * Temperature channels are in 0.1 °C, so the raw value
 	 * is passed through unchanged otherwise.
 	 */
 	private static final int TEMPERATURE_SENTINEL = -500;
@@ -217,8 +217,8 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 
 		// Write path: only active in non-read-only mode; in read-only mode no
 		// FC6 task exists, so no Modbus write access happens at all.
-		// Review finding B1: Lock and OwnControl also reset register 125 (power
-		// setpoint) - see SetpointHandler
+		// Lock and OwnControl also reset register 125 (power setpoint) - see
+		// SetpointHandler
 		if (!config.readOnly()) {
 			protocol.addTasks(//
 					new FC6WriteRegisterTask(125, //
@@ -318,8 +318,8 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		}
 		switch (event.getTopic()) {
 		case EdgeEventConstants.TOPIC_CYCLE_AFTER_PROCESS_IMAGE -> {
+			this.updateOperatingState(this.actionApplied);
 			this.actionApplied = false;
-			this.updateOperatingState();
 		}
 		case EdgeEventConstants.TOPIC_CYCLE_BEFORE_WRITE -> this.applyFallback();
 		}
@@ -327,12 +327,15 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 
 	/**
 	 * Updates {@link ManagedHeatPump.ChannelId#OPERATING_STATE} and derives
-	 * {@link Heat.ChannelId#STATUS} from it: running states are active
-	 * ({@link Status#EXCESS}), all other states inactive ({@link Status#STANDBY});
+	 * {@link Heat.ChannelId#STATUS} from it: {@link Status#EXCESS} only while a
+	 * power action was applied in this Cycle (running on external request), all
+	 * other states are inactive ({@link Status#STANDBY});
 	 * {@link HeatPumpOperatingState#FAULT} maps to {@link Status#ERROR} and
 	 * {@link HeatPumpOperatingState#BLOCKED} to {@link Status#CONTROL_NOT_ALLOWED}.
+	 *
+	 * @param powerActionApplied was a power action applied in this Cycle?
 	 */
-	private void updateOperatingState() {
+	private void updateOperatingState(boolean powerActionApplied) {
 		if (this.getModbusCommunicationFailedChannel().value().orElse(false)) {
 			// Modbus communication lost: channels are invalidated by the read
 			// tasks; report UNDEFINED explicitly
@@ -348,22 +351,24 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 				this.<Boolean>channelValue(HeatBroetjeNeo.ChannelId.DEFROST_VALVE_ACTIVE), //
 				this.channel(HeatBroetjeNeo.ChannelId.DEMAND).value().asEnum());
 		setValue(this, ManagedHeatPump.ChannelId.OPERATING_STATE, operatingState);
-		setValue(this, Heat.ChannelId.STATUS, mapStatus(operatingState));
+		setValue(this, Heat.ChannelId.STATUS, mapStatus(operatingState, powerActionApplied));
 	}
 
 	/**
 	 * Derives the {@link Status} from the {@link HeatPumpOperatingState}: running
-	 * states are active, all others inactive.
+	 * with an applied power request is {@link Status#EXCESS}, all other states
+	 * are inactive.
 	 *
-	 * @param operatingState the {@link HeatPumpOperatingState}
+	 * @param operatingState     the {@link HeatPumpOperatingState}
+	 * @param powerActionApplied was a power action applied in this Cycle?
 	 * @return the {@link Status}
 	 */
-	private static Status mapStatus(HeatPumpOperatingState operatingState) {
+	private static Status mapStatus(HeatPumpOperatingState operatingState, boolean powerActionApplied) {
 		return switch (operatingState) {
 			case UNDEFINED -> Status.UNDEFINED;
 			case FAULT -> Status.ERROR;
 			case BLOCKED -> Status.CONTROL_NOT_ALLOWED;
-			default -> operatingState.isRunning() ? Status.EXCESS : Status.STANDBY;
+			default -> powerActionApplied && operatingState.isRunning() ? Status.EXCESS : Status.STANDBY;
 		};
 	}
 
@@ -375,6 +380,8 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		if (this.config == null || this.config.readOnly() || this.actionApplied) {
 			return;
 		}
+		// report the fallback action, so ACTION does not keep a stale value
+		this._setAction(HeatPumpAction.OWN_CONTROL);
 		var result = this.setpointHandler.apply(Instant.now(this.componentManager.getClock()), null);
 		if (result != null) {
 			this.writeResult(result);
