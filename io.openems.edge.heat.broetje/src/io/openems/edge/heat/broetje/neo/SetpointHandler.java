@@ -54,7 +54,8 @@ public class SetpointHandler {
 	private final int maxPower;
 	private final Duration writeInterval;
 
-	private Instant lastWrite = null;
+	private Instant lastConfirmedWrite = null;
+	private boolean pending = false;
 
 	public SetpointHandler(int minPower, int maxPower, Duration writeInterval) {
 		this.minPower = minPower;
@@ -94,19 +95,56 @@ public class SetpointHandler {
 	}
 
 	/**
-	 * Calculates the register values, but only if the write interval has passed.
+	 * Calculates the register values, but only if no previous write is still
+	 * pending and the write interval since the last confirmed write has passed.
+	 *
+	 * <p>
+	 * The write interval is anchored to the last write that was confirmed by the
+	 * device ({@link #onWriteConfirmed(Instant)}), not to the time of the
+	 * calculation. Values that could not be written (e.g. during a communication
+	 * failure) therefore never pile up and are never sent in a burst.
 	 *
 	 * @param now    the current {@link Instant}
 	 * @param action the {@link HeatPumpAction}; null is treated as
 	 *               {@link HeatPumpAction.OwnControl}
 	 * @return the {@link Result} or null if nothing should be written now
 	 */
-	public Result apply(Instant now, HeatPumpAction action) {
-		if (this.lastWrite != null && now.isBefore(this.lastWrite.plus(this.writeInterval))) {
+	public synchronized Result apply(Instant now, HeatPumpAction action) {
+		if (this.pending) {
 			return null;
 		}
-		this.lastWrite = now;
+		if (this.lastConfirmedWrite != null && now.isBefore(this.lastConfirmedWrite.plus(this.writeInterval))) {
+			return null;
+		}
+		this.pending = true;
 		return this.calculate(action);
+	}
+
+	/**
+	 * A write to the device was confirmed; the write interval starts now.
+	 *
+	 * @param now the current {@link Instant}
+	 */
+	public synchronized void onWriteConfirmed(Instant now) {
+		this.lastConfirmedWrite = now;
+		this.pending = false;
+	}
+
+	/**
+	 * The pending write failed or was discarded; a new {@link Result} may be
+	 * calculated once the write interval since the last confirmed write has passed.
+	 */
+	public synchronized void discardPending() {
+		this.pending = false;
+	}
+
+	/**
+	 * Is a calculated {@link Result} still waiting for its confirmation?.
+	 *
+	 * @return true if pending
+	 */
+	public synchronized boolean isPending() {
+		return this.pending;
 	}
 
 	public Duration getWriteInterval() {

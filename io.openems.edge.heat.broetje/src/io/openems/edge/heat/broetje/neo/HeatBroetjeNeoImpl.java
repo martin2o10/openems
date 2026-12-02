@@ -1,5 +1,6 @@
 package io.openems.edge.heat.broetje.neo;
 
+import static io.openems.common.utils.FunctionUtils.doNothing;
 import static io.openems.edge.bridge.modbus.api.ElementToChannelConverters.SCALE_FACTOR_2;
 import static io.openems.edge.bridge.modbus.api.ElementToChannelConverters.SCALE_FACTOR_3;
 import static io.openems.edge.common.channel.ChannelUtils.setValue;
@@ -43,6 +44,7 @@ import io.openems.edge.bridge.modbus.api.element.UnsignedWordElement;
 import io.openems.edge.bridge.modbus.api.task.FC3ReadRegistersTask;
 import io.openems.edge.bridge.modbus.api.task.FC4ReadInputRegistersTask;
 import io.openems.edge.bridge.modbus.api.task.FC6WriteRegisterTask;
+import io.openems.edge.bridge.modbus.api.task.Task.ExecuteState;
 import io.openems.edge.common.channel.IntegerWriteChannel;
 import io.openems.edge.common.component.ComponentManager;
 import io.openems.edge.common.component.OpenemsComponent;
@@ -50,11 +52,11 @@ import io.openems.edge.common.event.EdgeEventConstants;
 import io.openems.edge.common.taskmanager.Priority;
 import io.openems.edge.heat.api.Heat;
 import io.openems.edge.heat.api.HeatPumpOperatingState;
-import io.openems.edge.heat.api.Status;
 import io.openems.edge.heat.api.HeatPumpProfile.ApplyPower;
 import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAbilities;
 import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
 import io.openems.edge.heat.api.ManagedHeatPump;
+import io.openems.edge.heat.api.Status;
 import io.openems.edge.meter.api.ElectricityMeter;
 import io.openems.edge.timedata.api.Timedata;
 import io.openems.edge.timedata.api.TimedataProvider;
@@ -79,8 +81,8 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	 * Raw values of -500 (= -50.0 °C) and below mean "sensor not connected"; they
 	 * must not be written to the channel. Besides -500, register 31 (fresh water
 	 * temperature) was observed reporting -1000 (= -100.0 °C) on a real device.
-	 * Temperature channels are in 0.1 °C, so the raw value
-	 * is passed through unchanged otherwise.
+	 * Temperature channels are in 0.1 °C, so the raw value is passed through
+	 * unchanged otherwise.
 	 */
 	private static final int TEMPERATURE_SENTINEL = -500;
 
@@ -88,7 +90,9 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	private static final ElementToChannelConverter FLAG = new ElementToChannelConverter(
 			value -> value == null ? null : ((Number) value).intValue() > 0);
 
-	/** Temperature converter that suppresses sentinel values (raw value &lt;= -500). */
+	/**
+	 * Temperature converter that suppresses sentinel values (raw value &lt;= -500).
+	 */
 	private static final ElementToChannelConverter TEMPERATURE = new ElementToChannelConverter(
 			value -> value instanceof Number n && n.intValue() <= TEMPERATURE_SENTINEL ? null : value);
 
@@ -111,10 +115,24 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		super.setModbus(modbus);
 	}
 
+	private final AvailabilityWatchdog watchdog = new AvailabilityWatchdog();
+
 	private volatile Config config;
 	private SetpointHandler setpointHandler;
 	/** True if a Controller applied an action in the current Cycle. */
 	private volatile boolean actionApplied = false;
+	/** True if a power action was applied in the current Cycle. */
+	private volatile boolean powerActionApplied = false;
+	/** True if the mandatory Channels are valid in the current Cycle. */
+	private volatile boolean valid = false;
+	/** True if the {@link AvailabilityWatchdog} reports the heat pump available. */
+	private volatile boolean available = false;
+	/**
+	 * True after the heat pump became available again, until the OwnControl
+	 * fallback was confirmed by the device.
+	 */
+	private volatile boolean recoveryPending = false;
+	private HeatPumpOperatingState operatingState = HeatPumpOperatingState.UNDEFINED;
 
 	public HeatBroetjeNeoImpl() {
 		super(//
@@ -218,14 +236,15 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		// Write path: only active in non-read-only mode; in read-only mode no
 		// FC6 task exists, so no Modbus write access happens at all.
 		// Lock and OwnControl also reset register 125 (power setpoint) - see
-		// SetpointHandler
+		// SetpointHandler. Every executed write reports its result, so the
+		// write interval is anchored to confirmed writes.
 		if (!config.readOnly()) {
 			protocol.addTasks(//
-					new FC6WriteRegisterTask(125, //
+					new FC6WriteRegisterTask(this::onWriteExecuted, 125, //
 							m(HeatBroetjeNeo.ChannelId.POWER_SETPOINT, new UnsignedWordElement(125))), //
-					new FC6WriteRegisterTask(149, //
+					new FC6WriteRegisterTask(this::onWriteExecuted, 149, //
 							m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE, new UnsignedWordElement(149))), //
-					new FC6WriteRegisterTask(150, //
+					new FC6WriteRegisterTask(this::onWriteExecuted, 150, //
 							m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE, new UnsignedWordElement(150))));
 		}
 		return protocol;
@@ -317,47 +336,70 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 			return;
 		}
 		switch (event.getTopic()) {
-		case EdgeEventConstants.TOPIC_CYCLE_AFTER_PROCESS_IMAGE -> {
-			this.updateOperatingState(this.actionApplied);
-			this.actionApplied = false;
-		}
-		case EdgeEventConstants.TOPIC_CYCLE_BEFORE_WRITE -> this.applyFallback();
+		case EdgeEventConstants.TOPIC_CYCLE_AFTER_PROCESS_IMAGE -> this.onAfterProcessImage();
+		case EdgeEventConstants.TOPIC_CYCLE_BEFORE_WRITE -> this.onBeforeWrite();
 		}
 	}
 
 	/**
-	 * Updates {@link ManagedHeatPump.ChannelId#OPERATING_STATE} and derives
-	 * {@link Heat.ChannelId#STATUS} from it: {@link Status#EXCESS} only while a
-	 * power action was applied in this Cycle (running on external request), all
-	 * other states are inactive ({@link Status#STANDBY});
-	 * {@link HeatPumpOperatingState#FAULT} maps to {@link Status#ERROR} and
-	 * {@link HeatPumpOperatingState#BLOCKED} to {@link Status#CONTROL_NOT_ALLOWED}.
-	 *
-	 * @param powerActionApplied was a power action applied in this Cycle?
+	 * Evaluates the validity of the mandatory Channels, updates the
+	 * {@link AvailabilityWatchdog} and
+	 * {@link ManagedHeatPump.ChannelId#OPERATING_STATE}.
 	 */
-	private void updateOperatingState(boolean powerActionApplied) {
-		if (this.getModbusCommunicationFailedChannel().value().orElse(false)) {
-			// Modbus communication lost: channels are invalidated by the read
-			// tasks; report UNDEFINED explicitly
-			setValue(this, ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.UNDEFINED);
-			setValue(this, Heat.ChannelId.STATUS, Status.UNDEFINED);
-			return;
+	private void onAfterProcessImage() {
+		var now = Instant.now(this.componentManager.getClock());
+		var communicationFailed = this.getModbusCommunicationFailedChannel().value().orElse(false);
+		// Register 25 (compressor running) and register 70 (electric power) are
+		// read in every Cycle; the bridge invalidates them after a failed read
+		var valid = !communicationFailed //
+				&& this.channel(HeatBroetjeNeo.ChannelId.COMPRESSOR_RUNNING).value().isDefined() //
+				&& this.getActivePower().isDefined();
+		this.watchdog.update(now, valid);
+		var available = !communicationFailed && this.watchdog.isAvailable(now);
+
+		if (!valid) {
+			// nothing can be written now; drop values that would otherwise be
+			// sent with a delay once the communication is back
+			this.discardPendingWrites();
 		}
-		var operatingState = OperatingStateMapper.map(//
-				this.<Boolean>channelValue(HeatBroetjeNeo.ChannelId.DEVICE_FAULT), //
-				this.<Boolean>channelValue(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE), //
-				this.channel(HeatBroetjeNeo.ChannelId.OPERATING_MODE).value().asEnum(), //
-				this.<Boolean>channelValue(HeatBroetjeNeo.ChannelId.COMPRESSOR_RUNNING), //
-				this.<Boolean>channelValue(HeatBroetjeNeo.ChannelId.DEFROST_VALVE_ACTIVE), //
-				this.channel(HeatBroetjeNeo.ChannelId.DEMAND).value().asEnum());
-		setValue(this, ManagedHeatPump.ChannelId.OPERATING_STATE, operatingState);
-		setValue(this, Heat.ChannelId.STATUS, mapStatus(operatingState, powerActionApplied));
+		if (available && !this.available) {
+			// available (again): the first write is the OwnControl fallback
+			this.recoveryPending = true;
+		}
+		this.valid = valid;
+		this.available = available;
+
+		this.operatingState = communicationFailed //
+				? HeatPumpOperatingState.UNDEFINED //
+				: OperatingStateMapper.map(//
+						this.<Boolean>channelValue(HeatBroetjeNeo.ChannelId.DEVICE_FAULT), //
+						this.<Boolean>channelValue(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE), //
+						this.channel(HeatBroetjeNeo.ChannelId.OPERATING_MODE).value().asEnum(), //
+						this.<Boolean>channelValue(HeatBroetjeNeo.ChannelId.COMPRESSOR_RUNNING), //
+						this.<Boolean>channelValue(HeatBroetjeNeo.ChannelId.DEFROST_VALVE_ACTIVE), //
+						this.channel(HeatBroetjeNeo.ChannelId.DEMAND).value().asEnum());
+		setValue(this, ManagedHeatPump.ChannelId.OPERATING_STATE, this.operatingState);
+	}
+
+	/**
+	 * Applies the OwnControl fallback if no Controller applied an action, derives
+	 * {@link Heat.ChannelId#STATUS} from the actions of this Cycle and resets the
+	 * per-Cycle flags.
+	 */
+	private void onBeforeWrite() {
+		var config = this.config;
+		if (config != null && !config.readOnly() && !this.actionApplied) {
+			this.applyToDevice(HeatPumpAction.OWN_CONTROL);
+		}
+		setValue(this, Heat.ChannelId.STATUS, mapStatus(this.operatingState, this.powerActionApplied));
+		this.actionApplied = false;
+		this.powerActionApplied = false;
 	}
 
 	/**
 	 * Derives the {@link Status} from the {@link HeatPumpOperatingState}: running
-	 * with an applied power request is {@link Status#EXCESS}, all other states
-	 * are inactive.
+	 * with a power action applied in this Cycle is {@link Status#EXCESS}, all other
+	 * states are inactive.
 	 *
 	 * @param operatingState     the {@link HeatPumpOperatingState}
 	 * @param powerActionApplied was a power action applied in this Cycle?
@@ -365,27 +407,11 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	 */
 	private static Status mapStatus(HeatPumpOperatingState operatingState, boolean powerActionApplied) {
 		return switch (operatingState) {
-			case UNDEFINED -> Status.UNDEFINED;
-			case FAULT -> Status.ERROR;
-			case BLOCKED -> Status.CONTROL_NOT_ALLOWED;
-			default -> powerActionApplied && operatingState.isRunning() ? Status.EXCESS : Status.STANDBY;
+		case UNDEFINED -> Status.UNDEFINED;
+		case FAULT -> Status.ERROR;
+		case BLOCKED -> Status.CONTROL_NOT_ALLOWED;
+		default -> powerActionApplied && operatingState.isRunning() ? Status.EXCESS : Status.STANDBY;
 		};
-	}
-
-	/**
-	 * If no Controller applied an action in this Cycle, fall back to the heat
-	 * pump's own control (OwnControl).
-	 */
-	private void applyFallback() {
-		if (this.config == null || this.config.readOnly() || this.actionApplied) {
-			return;
-		}
-		// report the fallback action, so ACTION does not keep a stale value
-		this._setAction(HeatPumpAction.OWN_CONTROL);
-		var result = this.setpointHandler.apply(Instant.now(this.componentManager.getClock()), null);
-		if (result != null) {
-			this.writeResult(result);
-		}
 	}
 
 	@SuppressWarnings("unchecked")
@@ -396,7 +422,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	@Override
 	public HeatPumpAbilities getHeatPumpAbilities() {
 		var config = this.config;
-		if (config == null || this.getModbusCommunicationFailedChannel().value().orElse(false)) {
+		if (config == null || !this.available) {
 			return null;
 		}
 		// Abilities are also reported in read-only mode ("shadow operation"):
@@ -413,28 +439,82 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 			// action that was not applied
 			return;
 		}
-		this._setAction(action);
 		this.actionApplied = true;
-		var result = this.setpointHandler.apply(Instant.now(this.componentManager.getClock()), action);
+		this.applyToDevice(action);
+	}
+
+	/**
+	 * Applies the action to the device, if it is available and the
+	 * {@link SetpointHandler} allows a write. After the heat pump became available
+	 * again, the OwnControl fallback is written first.
+	 *
+	 * @param action the {@link HeatPumpAction}; null is treated as OwnControl
+	 */
+	private void applyToDevice(HeatPumpAction action) {
+		if (!this.valid || !this.available) {
+			// no setpoints while the device is not reachable
+			this._setAction(null);
+			return;
+		}
+		var effective = this.recoveryPending ? HeatPumpAction.OWN_CONTROL : action;
+		if (effective == null) {
+			effective = HeatPumpAction.OWN_CONTROL;
+		}
+		this._setAction(effective);
+		this.powerActionApplied = effective instanceof HeatPumpAction.Power;
+		var result = this.setpointHandler.apply(Instant.now(this.componentManager.getClock()), effective);
 		if (result != null) {
 			this.writeResult(result);
 		}
 	}
 
+	/**
+	 * Called by the Modbus bridge after a write task was executed.
+	 *
+	 * @param state the {@link ExecuteState}
+	 */
+	void onWriteExecuted(ExecuteState state) {
+		var setpointHandler = this.setpointHandler;
+		if (setpointHandler == null) {
+			return;
+		}
+		switch (state) {
+		case ExecuteState.Ok _ -> {
+			setpointHandler.onWriteConfirmed(Instant.now(this.componentManager.getClock()));
+			this.recoveryPending = false;
+		}
+		case ExecuteState.Error _ -> setpointHandler.discardPending();
+		case ExecuteState.NoOp _ -> doNothing();
+		}
+	}
+
+	/**
+	 * Drops all write values that were not yet sent to the device.
+	 */
+	private void discardPendingWrites() {
+		var setpointHandler = this.setpointHandler;
+		if (setpointHandler == null || !setpointHandler.isPending()) {
+			return;
+		}
+		setpointHandler.discardPending();
+		this.writeResult(new SetpointHandler.Result(null, null, null));
+	}
+
+	/**
+	 * Sets the write values of the {@link SetpointHandler.Result}; registers that
+	 * are not part of the Result are reset, so no value of a previous Result is
+	 * written.
+	 *
+	 * @param result the {@link SetpointHandler.Result}
+	 */
 	private void writeResult(SetpointHandler.Result result) {
 		try {
-			if (result.powerSetpoint() != null) {
-				this.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT)
-						.setNextWriteValue(result.powerSetpoint());
-			}
-			if (result.gridOperatorReleaseValue() != null) {
-				this.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE)
-						.setNextWriteValue(result.gridOperatorReleaseValue());
-			}
-			if (result.gridOperatorReleaseActivate() != null) {
-				this.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE)
-						.setNextWriteValue(result.gridOperatorReleaseActivate());
-			}
+			this.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT)
+					.setNextWriteValue(result.powerSetpoint());
+			this.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE)
+					.setNextWriteValue(result.gridOperatorReleaseValue());
+			this.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE)
+					.setNextWriteValue(result.gridOperatorReleaseActivate());
 		} catch (OpenemsNamedException e) {
 			this.logError(this.log, "Unable to write setpoints: " + e.getMessage());
 		}
@@ -457,6 +537,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 				.append("|T:").append(this.getThermalPower().asString()) //
 				.append("|").append(this.getOperatingState().getName()) //
 				.append(this.isReadOnly() ? "|ReadOnly" : "") //
+				.append(this.available ? "" : "|Unavailable") //
 				.toString();
 	}
 }

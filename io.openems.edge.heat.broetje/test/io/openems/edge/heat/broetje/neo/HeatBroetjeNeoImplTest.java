@@ -3,6 +3,7 @@ package io.openems.edge.heat.broetje.neo;
 import static io.openems.edge.common.test.TestUtils.withValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import io.openems.common.test.TimeLeapClock;
 import io.openems.edge.bridge.modbus.api.ModbusComponent;
+import io.openems.edge.bridge.modbus.api.task.Task.ExecuteState;
 import io.openems.edge.bridge.modbus.test.DummyModbusBridge;
 import io.openems.edge.common.channel.IntegerWriteChannel;
 import io.openems.edge.common.test.AbstractComponentTest.TestCase;
@@ -23,13 +25,15 @@ import io.openems.edge.common.test.DummyComponentManager;
 import io.openems.edge.heat.api.Heat;
 import io.openems.edge.heat.api.HeatPumpActionType;
 import io.openems.edge.heat.api.HeatPumpOperatingState;
-import io.openems.edge.heat.api.Status;
 import io.openems.edge.heat.api.HeatPumpProfile.ApplyPower;
 import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
 import io.openems.edge.heat.api.ManagedHeatPump;
+import io.openems.edge.heat.api.Status;
 import io.openems.edge.meter.api.ElectricityMeter;
 
 class HeatBroetjeNeoImplTest {
+
+	private static final Instant START = Instant.parse("2026-11-06T12:00:00Z");
 
 	private static DummyModbusBridge createBridge() {
 		return new DummyModbusBridge("modbus0") //
@@ -55,6 +59,49 @@ class HeatBroetjeNeoImplTest {
 						0, 7, // total thermal energy [kWh]
 						0, 52) // thermal power [0.1 kW]
 				.withRegister(100, 1); // operating mode: automatic
+	}
+
+	private static ComponentTest createWritable(HeatBroetjeNeoImpl sut, TimeLeapClock clock) throws Exception {
+		return new ComponentTest(sut) //
+				.addReference("componentManager", new DummyComponentManager(clock)) //
+				.addReference("setModbus", createBridge().withClock(clock)) //
+				.activate(MyConfig.create() //
+						.setId("heatPump0") //
+						.setModbusId("modbus0") //
+						.setReadOnly(false) //
+						.build());
+	}
+
+	/**
+	 * Mandatory Channels are invalidated by the Modbus bridge after a failed read.
+	 *
+	 * @param testCase the {@link TestCase}
+	 * @return the {@link TestCase}
+	 */
+	private static TestCase invalid(TestCase testCase) {
+		return testCase //
+				.input(HeatBroetjeNeo.ChannelId.COMPRESSOR_RUNNING, null) //
+				.input(ElectricityMeter.ChannelId.ACTIVE_POWER, null);
+	}
+
+	private static Optional<Integer> writeValue(HeatBroetjeNeoImpl sut, HeatBroetjeNeo.ChannelId channelId) {
+		return sut.<IntegerWriteChannel>channel(channelId).getNextWriteValue();
+	}
+
+	private static HeatPumpActionType action(HeatBroetjeNeoImpl sut) {
+		return sut.channel(ManagedHeatPump.ChannelId.ACTION).getNextValue().asEnum();
+	}
+
+	/**
+	 * Runs a Cycle in which the device confirms the pending writes.
+	 *
+	 * @param test the {@link ComponentTest}
+	 * @param sut  the {@link HeatBroetjeNeoImpl}
+	 * @throws Exception on error
+	 */
+	private static void confirmWrites(ComponentTest test, HeatBroetjeNeoImpl sut) throws Exception {
+		test.next(new TestCase() //
+				.onExecuteWriteCallbacks(() -> sut.onWriteExecuted(ExecuteState.OK)));
 	}
 
 	@Test
@@ -148,103 +195,102 @@ class HeatBroetjeNeoImplTest {
 						.setId("heatPump0") //
 						.setModbusId("modbus0") //
 						.build()) //
+				.next(new TestCase()) //
 				.next(new TestCase());
 
 		sut.apply(new HeatPumpAction.Power(2000, false));
 
 		// no unapplied action is reported in read-only mode: ACTION stays UNDEFINED ...
-		assertEquals(HeatPumpActionType.UNDEFINED,
-				sut.channel(ManagedHeatPump.ChannelId.ACTION).getNextValue().asEnum());
+		assertEquals(HeatPumpActionType.UNDEFINED, action(sut));
 		assertFalse(sut.channel(ManagedHeatPump.ChannelId.ACTION_POWER).getNextValue().isDefined());
 		// ... and no Modbus write value is queued in read-only mode
-		assertEquals(Optional.empty(),
-				sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT).getNextWriteValue());
-		assertEquals(Optional.empty(),
-				sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE)
-						.getNextWriteValue());
-		assertEquals(Optional.empty(),
-				sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE)
-						.getNextWriteValue());
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE));
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
 
 		sut.deactivate();
 	}
 
 	@Test
 	void testApplyWritesPowerSetpointWhenWritable() throws Exception {
-		var clock = new TimeLeapClock(Instant.parse("2026-11-06T12:00:00Z"), ZoneOffset.UTC);
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
 		var sut = new HeatBroetjeNeoImpl();
-		new ComponentTest(sut) //
-				.addReference("componentManager", new DummyComponentManager(clock)) //
-				.addReference("setModbus", createBridge().withClock(clock)) //
-				.activate(MyConfig.create() //
-						.setId("heatPump0") //
-						.setModbusId("modbus0") //
-						.setReadOnly(false) //
-						.build()) //
-				.next(new TestCase());
+		var test = createWritable(sut, clock);
+		// first valid read: available; the OwnControl fallback is written first
+		test.next(new TestCase());
+		confirmWrites(test, sut);
 
 		var abilities = sut.getHeatPumpAbilities();
 		assertEquals(new ApplyPower.Continuous(800, 3500), abilities.applyPower());
 		assertEquals(1200, abilities.minRunTime());
 		assertEquals(600, abilities.minOffTime());
 
-		// first cycle already wrote the OwnControl fallback; leap past the
-		// write interval so the next apply() is not rate-limited
 		clock.leap(10, ChronoUnit.SECONDS);
 		sut.apply(new HeatPumpAction.Power(2000, false));
-		assertEquals(Optional.of(2000),
-				sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT).getNextWriteValue());
+		assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		sut.onWriteExecuted(ExecuteState.OK);
 
 		clock.leap(10, ChronoUnit.SECONDS);
 		sut.apply(HeatPumpAction.LOCK);
-		assertEquals(Optional.of(0),
-				sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE)
-						.getNextWriteValue());
-		assertEquals(Optional.of(1),
-				sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE)
-						.getNextWriteValue());
+		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE));
+		assertEquals(Optional.of(1), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
 
 		sut.deactivate();
 	}
 
 	@Test
 	void testFallbackWritesOwnControlWhenNoActionApplied() throws Exception {
-		var clock = new TimeLeapClock(Instant.parse("2026-11-06T12:00:00Z"), ZoneOffset.UTC);
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
 		var sut = new HeatBroetjeNeoImpl();
-		var test = new ComponentTest(sut) //
-				.addReference("componentManager", new DummyComponentManager(clock)) //
-				.addReference("setModbus", createBridge().withClock(clock)) //
-				.activate(MyConfig.create() //
-						.setId("heatPump0") //
-						.setModbusId("modbus0") //
-						.setReadOnly(false) //
-						.build());
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+
 		// a Controller applies a Power action during the Cycle
-		test.next(new TestCase("Power action is written") //
+		test.next(new TestCase("Power action is written; status is EXCESS in the same Cycle") //
 				.timeleap(clock, 10, ChronoUnit.SECONDS) //
 				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(2000, false))) //
-				.onExecuteWriteCallbacks(() -> assertEquals(Optional.of(2000), sut //
-						.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT)
-						.getNextWriteValue())));
+				.onExecuteWriteCallbacks(() -> {
+					assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+					sut.onWriteExecuted(ExecuteState.OK);
+				}) //
+				.output(Heat.ChannelId.STATUS, Status.EXCESS));
 
 		// next Cycle without a new Controller apply: the fallback writes
-		// register 125 = 0 and 150 = 0 (register 149 is not written by the
-		// fallback - null in the Result; see SetpointHandlerTest) and reports
-		// OwnControl as ACTION; asserted after BEFORE_WRITE, before the write
-		// is executed
+		// register 125 = 0 and 150 = 0; register 149 is not part of the
+		// OwnControl Result and its previous value is reset
 		test.next(new TestCase("Fallback to own control") //
 				.timeleap(clock, 10, ChronoUnit.SECONDS) //
-				.output(Heat.ChannelId.STATUS, Status.EXCESS) // power action of the previous Cycle
 				.onExecuteWriteCallbacks(() -> {
-					assertEquals(Optional.of(0), sut
-							.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT)
-							.getNextWriteValue());
-					assertEquals(Optional.of(0), sut
-							.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE)
-							.getNextWriteValue());
-					assertEquals(HeatPumpActionType.OWN_CONTROL, sut
-							.channel(ManagedHeatPump.ChannelId.ACTION).getNextValue().asEnum());
-				}));
+					assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+					assertEquals(Optional.empty(),
+							writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE));
+					assertEquals(Optional.of(0),
+							writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
+					assertEquals(HeatPumpActionType.OWN_CONTROL, action(sut));
+				}) //
+				.output(Heat.ChannelId.STATUS, Status.STANDBY));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testStatusIsStandbyWhenControllerAppliesOwnControl() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+
+		test.next(new TestCase("OwnControl by the Controller is not EXCESS") //
+				.timeleap(clock, 10, ChronoUnit.SECONDS) //
+				.onAfterControllersCallbacks(() -> sut.apply(HeatPumpAction.OWN_CONTROL)) //
+				.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.SPACE_HEATING) //
+				.output(Heat.ChannelId.STATUS, Status.STANDBY));
+		test.next(new TestCase("Lock by the Controller is not EXCESS") //
+				.timeleap(clock, 10, ChronoUnit.SECONDS) //
+				.onAfterControllersCallbacks(() -> sut.apply(HeatPumpAction.LOCK)) //
+				.output(Heat.ChannelId.STATUS, Status.STANDBY));
 
 		sut.deactivate();
 	}
@@ -260,6 +306,7 @@ class HeatBroetjeNeoImplTest {
 						.setModbusId("modbus0") //
 						.build());
 		test.next(new TestCase());
+		assertNotNull(sut.getHeatPumpAbilities());
 
 		withValue(sut, ModbusComponent.ChannelId.MODBUS_COMMUNICATION_FAILED, true);
 		test.next(new TestCase("Communication failure: UNDEFINED state and status") //
@@ -272,40 +319,201 @@ class HeatBroetjeNeoImplTest {
 	}
 
 	@Test
-	void testApplyLockThenPowerReleasesLock() throws Exception {
-		var clock = new TimeLeapClock(Instant.parse("2026-11-06T12:00:00Z"), ZoneOffset.UTC);
+	void testNotAvailableBeforeFirstValidRead() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
 		var sut = new HeatBroetjeNeoImpl();
-		new ComponentTest(sut) //
-				.addReference("componentManager", new DummyComponentManager(clock)) //
-				.addReference("setModbus", createBridge().withClock(clock)) //
-				.activate(MyConfig.create() //
-						.setId("heatPump0") //
-						.setModbusId("modbus0") //
-						.setReadOnly(false) //
-						.build()) //
-				.next(new TestCase());
+		var test = createWritable(sut, clock);
+		test.next(invalid(new TestCase("No valid read yet") //
+				.onAfterControllersCallbacks(() -> assertNull(sut.getHeatPumpAbilities()))));
+
+		// no setpoint is calculated without a valid read
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(HeatPumpActionType.UNDEFINED, action(sut));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testWatchdogConnectionRefused() throws Exception {
+		// Failure mode D: the connection is refused, the bridge invalidates the
+		// mandatory Channels right after the first failed read
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+		test.next(new TestCase("Last valid read; Power is calculated") //
+				.timeleap(clock, 10, ChronoUnit.SECONDS) //
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
+		assertEquals(Optional.of(3500), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+
+		// the write can not be executed anymore: the pending values are
+		// discarded in the first Cycle with invalid Channels
+		test.next(invalid(new TestCase("Channels invalid, within the watchdog timeout") //
+				.timeleap(clock, 1, ChronoUnit.SECONDS) //
+				.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.UNDEFINED)));
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE));
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
+		// tolerated briefly: abilities are still reported
+		assertNotNull(sut.getHeatPumpAbilities());
+
+		// a Controller applying an action while the Channels are invalid
+		// does not queue a write
+		sut.apply(new HeatPumpAction.Power(3500, true));
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+
+		test.next(invalid(new TestCase("29 s after the last valid read: still available") //
+				.timeleap(clock, 28, ChronoUnit.SECONDS)));
+		assertNotNull(sut.getHeatPumpAbilities());
+
+		test.next(invalid(new TestCase("31 s after the last valid read: not available") //
+				.timeleap(clock, 2, ChronoUnit.SECONDS) //
+				.output(Heat.ChannelId.STATUS, Status.UNDEFINED)));
+		assertNull(sut.getHeatPumpAbilities());
+		// the bridge flag is not needed for this
+		assertFalse(sut.getModbusCommunicationFailedChannel().getNextValue().orElse(false));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testWatchdogSilentDisappearance() throws Exception {
+		// Failure mode E: the device silently disappears; requests time out, the
+		// last values stay valid for some seconds before they are invalidated
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+
+		test.next(new TestCase("Power is calculated, but never confirmed") //
+				.timeleap(clock, 10, ChronoUnit.SECONDS) //
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(2000, false))));
+		assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+
+		// values stay valid for 20 s, the write is still unconfirmed: no new
+		// Result is calculated, so nothing piles up
+		for (var i = 0; i < 4; i++) {
+			test.next(new TestCase() //
+					.timeleap(clock, 5, ChronoUnit.SECONDS) //
+					.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3000, false))));
+			assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		}
+
+		// then the Channels are invalidated; the watchdog counts from the last
+		// valid read
+		test.next(invalid(new TestCase().timeleap(clock, 5, ChronoUnit.SECONDS)));
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertNotNull(sut.getHeatPumpAbilities());
+		test.next(invalid(new TestCase().timeleap(clock, 26, ChronoUnit.SECONDS)));
+		assertNull(sut.getHeatPumpAbilities());
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testRecoveryWritesOwnControlFirst() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+		clock.leap(10, ChronoUnit.SECONDS);
+		sut.apply(new HeatPumpAction.Power(3500, true));
+		sut.onWriteExecuted(ExecuteState.OK);
+
+		test.next(invalid(new TestCase().timeleap(clock, 1, ChronoUnit.SECONDS)));
+		test.next(invalid(new TestCase().timeleap(clock, 60, ChronoUnit.SECONDS)));
+		assertNull(sut.getHeatPumpAbilities());
+
+		// communication is back; the Controller immediately applies Power
+		test.next(new TestCase("Recovery: OwnControl is written first") //
+				.timeleap(clock, 1, ChronoUnit.SECONDS) //
+				.onAfterControllersCallbacks(() -> {
+					assertNotNull(sut.getHeatPumpAbilities());
+					sut.apply(new HeatPumpAction.Power(3500, true));
+				}) //
+				.onExecuteWriteCallbacks(() -> {
+					assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+					// no stale 149/150 values from before the communication loss
+					assertEquals(Optional.empty(),
+							writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE));
+					assertEquals(Optional.of(0),
+							writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
+					assertEquals(HeatPumpActionType.OWN_CONTROL, action(sut));
+				}) //
+				.output(Heat.ChannelId.STATUS, Status.STANDBY));
+
+		// not yet confirmed: the Controller action is still not written
+		test.next(new TestCase() //
+				.timeleap(clock, 10, ChronoUnit.SECONDS) //
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
+		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+
+		// confirmed: after the write interval the Controller action is written
+		sut.onWriteExecuted(ExecuteState.OK);
+		test.next(new TestCase() //
+				.timeleap(clock, 5, ChronoUnit.SECONDS) //
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
+		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		test.next(new TestCase() //
+				.timeleap(clock, 5, ChronoUnit.SECONDS) //
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
+		assertEquals(Optional.of(3500), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testNoBurstAfterFailedWrite() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+
+		clock.leap(10, ChronoUnit.SECONDS);
+		sut.apply(new HeatPumpAction.Power(2000, false));
+		sut.onWriteExecuted(ExecuteState.OK);
+
+		// the next write fails; a fresh Result follows only after the
+		// interval of the last confirmed write
+		clock.leap(10, ChronoUnit.SECONDS);
+		sut.apply(new HeatPumpAction.Power(2500, false));
+		sut.onWriteExecuted(new ExecuteState.Error(new Exception("timeout")));
+		sut.apply(new HeatPumpAction.Power(3000, false));
+		assertEquals(Optional.of(3000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		sut.onWriteExecuted(ExecuteState.OK);
+
+		clock.leap(5, ChronoUnit.SECONDS);
+		sut.apply(new HeatPumpAction.Power(3500, false));
+		assertEquals(Optional.of(3000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testApplyLockThenPowerReleasesLock() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
 
 		// Lock: registers 149 = 0, 150 = 1
 		clock.leap(10, ChronoUnit.SECONDS);
 		sut.apply(HeatPumpAction.LOCK);
-		assertEquals(Optional.of(0),
-				sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE)
-						.getNextWriteValue());
-		assertEquals(Optional.of(1),
-				sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE)
-						.getNextWriteValue());
+		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE));
+		assertEquals(Optional.of(1), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
+		sut.onWriteExecuted(ExecuteState.OK);
 
 		// Power after Lock must explicitly release the lock: (power, 1, 0)
 		clock.leap(10, ChronoUnit.SECONDS);
 		sut.apply(new HeatPumpAction.Power(2000, false));
-		assertEquals(Optional.of(2000),
-				sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT).getNextWriteValue());
-		assertEquals(Optional.of(1),
-				sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE)
-						.getNextWriteValue());
-		assertEquals(Optional.of(0),
-				sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE)
-						.getNextWriteValue());
+		assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(Optional.of(1), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE));
+		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
 
 		sut.deactivate();
 	}
