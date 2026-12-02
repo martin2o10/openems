@@ -33,8 +33,11 @@ public final class SurplusDistribution {
 	 * @return the surplus power [W]; never negative
 	 */
 	public static int calculateSurplus(List<Params> params, int gridActivePower, int essDischargePower) {
+		// read-only heat pumps ("shadow operation") run their own control; their
+		// power is neither controllable nor available as surplus
 		var heatPumpPower = params.stream() //
 				.filter(Params::takesSurplus) //
+				.filter(p -> !p.readOnly()) //
 				.mapToInt(p -> p.activePower() == null ? 0 : p.activePower()) //
 				.sum();
 		return Math.max(0, heatPumpPower - gridActivePower - essDischargePower);
@@ -51,6 +54,12 @@ public final class SurplusDistribution {
 		var remaining = surplus;
 		for (var p : params) {
 			if (!p.takesSurplus()) {
+				continue;
+			}
+			if (p.readOnly()) {
+				// shadow operation: the action is not applied and must not
+				// reduce the surplus for writable heat pumps
+				actions.put(p.ctrlSingleId(), HeatPumpAction.OWN_CONTROL);
 				continue;
 			}
 			var power = p.abilities().applyPower().fit(remaining);

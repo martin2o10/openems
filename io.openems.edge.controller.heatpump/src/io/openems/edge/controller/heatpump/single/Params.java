@@ -11,8 +11,11 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAbilities;
  *                     Mode of the current Energy Scheduler period
  * @param activePower  the measured electric power [W]; possibly null
  * @param abilities    the {@link HeatPumpAbilities}
+ * @param readOnly     true if the heat pump is in read-only mode ("shadow
+ *                     operation"): actions are not applied
  */
-public record Params(String ctrlSingleId, Mode mode, Integer activePower, HeatPumpAbilities abilities) {
+public record Params(String ctrlSingleId, Mode mode, Integer activePower, HeatPumpAbilities abilities,
+		boolean readOnly) {
 
 	/**
 	 * Can this heat pump take surplus power?.
