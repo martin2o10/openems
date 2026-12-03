@@ -1,8 +1,8 @@
 package io.openems.edge.heat.api;
 
 /**
- * Declares what a {@link ManagedHeatPump} can do ({@link HeatPumpAbilities}) and
- * what a Controller wants it to do ({@link HeatPumpAction}).
+ * Declares what a {@link ManagedHeatPump} can do ({@link HeatPumpAbilities})
+ * and what a Controller wants it to do ({@link HeatPumpAction}).
  *
  * <p>
  * The structure follows the EVSE Profile of Charge-Points: the device only
