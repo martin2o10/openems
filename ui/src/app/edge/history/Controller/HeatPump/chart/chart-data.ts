@@ -138,21 +138,22 @@ export function getPowerEnergyChartData(
               },
           ]
         : [];
-    // in bar mode, generic components fall back to the total consumption energy
-    const genericBar: HistoryUtils.InputChannel[] =
-        chartType === "bar" && !isHeatBroetjeNeo(component)
-            ? [
-                  {
-                      name: "ActiveConsumptionEnergy",
-                      energyChannel: new ChannelAddress(component.id, "ActiveConsumptionEnergy"),
-                  },
-              ]
-            : [];
+    // generic components always expose the total consumption energy as energy
+    // channel, independent of the chart type, so that the energy query is sent
+    // even when the channel list is built before switching to bar mode
+    const genericEnergy: HistoryUtils.InputChannel[] = !isHeatBroetjeNeo(component)
+        ? [
+              {
+                  name: "ActiveConsumptionEnergy",
+                  energyChannel: new ChannelAddress(component.id, "ActiveConsumptionEnergy"),
+              },
+          ]
+        : [];
     const input: HistoryUtils.InputChannel[] = [
         { name: "ActivePower", powerChannel: new ChannelAddress(component.id, "ActivePower") },
         { name: "ThermalPower", powerChannel: new ChannelAddress(component.id, "ThermalPower") },
         ...broetjeOnly,
-        ...genericBar,
+        ...genericEnergy,
     ];
 
     return {
@@ -174,6 +175,8 @@ export function getPowerEnergyChartData(
                         },
                     ];
                 }
+                // thermal and electric energy are separate stacks, so they are
+                // shown as separate bars instead of one summed bar
                 return [
                     {
                         name: translate.instant("HEAT_PUMP.ENERGY.THERMAL_HEATING"),
@@ -191,7 +194,7 @@ export function getPowerEnergyChartData(
                         converter: () => data["ElectricEnergyHeating"],
                         color: ChartConstants.Colors.ORANGE,
                         yAxisId: ChartAxis.LEFT,
-                        stack: 0,
+                        stack: 1,
                     },
                     {
                         name: translate.instant("HEAT_PUMP.ENERGY.THERMAL_DHWS"),
@@ -209,7 +212,7 @@ export function getPowerEnergyChartData(
                         converter: () => data["ElectricEnergyDhws"],
                         color: ChartConstants.Colors.YELLOW,
                         yAxisId: ChartAxis.LEFT,
-                        stack: 0,
+                        stack: 1,
                     },
                 ];
             }
