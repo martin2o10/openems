@@ -149,7 +149,7 @@ describe("SharedControllerHeatPump", () => {
             expect(channels).not.toContain("heatPump0/Pressure1");
         });
 
-        it("includes the Broetje base channels but no Kür channels by default", () => {
+        it("includes the Broetje base channels but no optional registers by default", () => {
             const channels = getModalChannelAddresses(broetje).map((c) => c.toString());
             expect(channels).toContain("heatPump0/CoefficientOfPerformance");
             expect(channels).toContain("heatPump0/CompressorSpeed");
@@ -161,7 +161,7 @@ describe("SharedControllerHeatPump", () => {
             expect(channels).not.toContain("heatPump0/VolumeFlow");
         });
 
-        it("includes Kür channels only when the config switch is enabled", () => {
+        it("includes optional registers only when the config switch is enabled", () => {
             const withOptionalRegisters = DummyConfig.from(
                 DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0", "Wärmepumpe", {
                     readPressures: true,

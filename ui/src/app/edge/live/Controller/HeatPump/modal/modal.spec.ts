@@ -38,7 +38,7 @@ describe("ControllerHeatPumpModalComponent", () => {
         expect(channels).toContain("heatPump0/ElectricEnergyDhws");
     });
 
-    it("includes Kür channels only for enabled config switches", () => {
+    it("includes optional registers only for enabled config switches", () => {
         const component = DummyConfig.from(
             DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0", "Wärmepumpe", {
                 readPressures: true,
