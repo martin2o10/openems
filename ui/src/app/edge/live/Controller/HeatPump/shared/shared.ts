@@ -225,7 +225,7 @@ export function getFlatChannelAddresses(component: EdgeConfig.Component): Channe
 }
 
 /**
- * Gets the ChannelAddresses shown in the modal. Optional Kür channels of Heat.Broetje.Neo are only included if the
+ * Gets the ChannelAddresses shown in the modal. Optional registers of Heat.Broetje.Neo are only included if the
  * corresponding config switch is enabled.
  *
  * @param component The heat pump component
