@@ -12,7 +12,8 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
  * <ul>
  * <li>A requested {@link HeatPumpAction.Power} is only applied after a start
  * delay (to ignore short surplus peaks, e.g. from clouds) and after the minimum
- * off time of the compressor.
+ * off time of the compressor. Force requests skip the start delay, but not
+ * after {@link #reset()}, e.g. a communication failure.
  * <li>Once applied, the power is held at least at minimum power until the
  * minimum run time is over.
  * <li>A {@link HeatPumpAction.Lock} is always applied immediately.
@@ -42,6 +43,11 @@ public class AntiCycling {
 	private Instant powerRequestedSince = null;
 	private Instant compressorStoppedAt = null;
 	private boolean wasRunning = false;
+	/**
+	 * Whether the next power request has to pass the start delay, even a force
+	 * request.
+	 */
+	private boolean startDelayRequired = false;
 
 	/**
 	 * Calculates the effective {@link HeatPumpAction}.
@@ -78,9 +84,11 @@ public class AntiCycling {
 		if (this.powerRequestedSince == null) {
 			this.powerRequestedSince = now;
 		}
-		if (!power.force() && now.isBefore(this.powerRequestedSince.plus(START_DELAY))) {
+		if ((this.startDelayRequired || !power.force())
+				&& now.isBefore(this.powerRequestedSince.plus(START_DELAY))) {
 			return new Result(HeatPumpAction.OWN_CONTROL, AntiCyclingState.START_DELAY);
 		}
+		this.startDelayRequired = false;
 		this.powerApplied = true;
 		this.powerAppliedSince = now;
 		return new Result(power, AntiCyclingState.POWER);
@@ -100,7 +108,7 @@ public class AntiCycling {
 	/**
 	 * Resets the internal state, e.g. when the heat pump becomes unavailable
 	 * (communication failure); afterwards a new power request has to pass the start
-	 * delay and the minimum off time again.
+	 * delay (even for force requests) and the minimum off time again.
 	 */
 	public void reset() {
 		this.powerApplied = false;
@@ -108,6 +116,7 @@ public class AntiCycling {
 		this.powerRequestedSince = null;
 		this.compressorStoppedAt = null;
 		this.wasRunning = false;
+		this.startDelayRequired = true;
 	}
 
 	private void stopPower() {
