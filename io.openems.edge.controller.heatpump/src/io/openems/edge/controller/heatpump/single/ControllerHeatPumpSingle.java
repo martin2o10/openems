@@ -10,14 +10,14 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
 public interface ControllerHeatPumpSingle extends OpenemsComponent {
 
 	public enum ChannelId implements io.openems.edge.common.channel.ChannelId {
-		ACTUAL_MODE(Doc.of(Mode.values()) //
+		ACTUAL_MODE(Doc.of(Mode.values())//
 				.persistencePriority(PersistencePriority.HIGH)), //
-		ANTI_CYCLING_STATE(Doc.of(AntiCyclingState.values()) //
-				.text("Current state of the anti-cycling protection") //
+		ANTI_CYCLING_STATE(Doc.of(AntiCyclingState.values())//
+				.text("Current state of the anti-cycling protection")//
 				.persistencePriority(PersistencePriority.HIGH)), //
-		REQUESTED_POWER(Doc.of(OpenemsType.INTEGER) //
-				.unit(Unit.WATT) //
-				.text("Power requested by the Cluster before anti-cycling protection") //
+		REQUESTED_POWER(Doc.of(OpenemsType.INTEGER)//
+				.unit(Unit.WATT)//
+				.text("Power requested by the Cluster before anti-cycling protection")//
 				.persistencePriority(PersistencePriority.HIGH)), //
 		;
 

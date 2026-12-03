@@ -9,9 +9,9 @@ import io.openems.edge.common.component.OpenemsComponent;
 public interface ControllerHeatPumpCluster extends OpenemsComponent {
 
 	public enum ChannelId implements io.openems.edge.common.channel.ChannelId {
-		SURPLUS_POWER(Doc.of(OpenemsType.INTEGER) //
-				.unit(Unit.WATT) //
-				.text("Surplus power available for heat pumps") //
+		SURPLUS_POWER(Doc.of(OpenemsType.INTEGER)//
+				.unit(Unit.WATT)//
+				.text("Surplus power available for heat pumps")//
 				.persistencePriority(PersistencePriority.HIGH)), //
 		;
 

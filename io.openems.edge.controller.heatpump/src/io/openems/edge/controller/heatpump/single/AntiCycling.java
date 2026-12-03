@@ -84,8 +84,7 @@ public class AntiCycling {
 		if (this.powerRequestedSince == null) {
 			this.powerRequestedSince = now;
 		}
-		if ((this.startDelayRequired || !power.force())
-				&& now.isBefore(this.powerRequestedSince.plus(START_DELAY))) {
+		if ((this.startDelayRequired || !power.force()) && now.isBefore(this.powerRequestedSince.plus(START_DELAY))) {
 			return new Result(HeatPumpAction.OWN_CONTROL, AntiCyclingState.START_DELAY);
 		}
 		this.startDelayRequired = false;
