@@ -71,8 +71,8 @@ public interface ManagedHeatPump extends ElectricityMeter, OpenemsComponent {
 				.persistencePriority(PersistencePriority.HIGH)), //
 
 		/**
-		 * Electric power of the last applied
-		 * {@link HeatPumpAction.Power}; null for other actions.
+		 * Electric power of the last applied {@link HeatPumpAction.Power}; null for
+		 * other actions.
 		 *
 		 * <ul>
 		 * <li>Interface: ManagedHeatPump

@@ -125,8 +125,8 @@ public class SimulatorHeatPumpImpl extends AbstractOpenemsComponent implements S
 	}
 
 	/**
-	 * Takes over the action of a Controller. Like for a real device, the action
-	 * is only valid for the next simulation step.
+	 * Takes over the action of a Controller. Like for a real device, the action is
+	 * only valid for the next simulation step.
 	 */
 	@Override
 	public void apply(HeatPumpAction action) {
@@ -147,9 +147,9 @@ public class SimulatorHeatPumpImpl extends AbstractOpenemsComponent implements S
 		Integer limit = null;
 		boolean force = false;
 		switch (action) {
-		case HeatPumpAction.OwnControl o -> {
+		case HeatPumpAction.OwnControl _ -> {
 		}
-		case HeatPumpAction.Lock l -> limit = 0;
+		case HeatPumpAction.Lock _ -> limit = 0;
 		case HeatPumpAction.Power p -> {
 			target = p.power();
 			force = p.force();
@@ -172,8 +172,9 @@ public class SimulatorHeatPumpImpl extends AbstractOpenemsComponent implements S
 
 		var temperature = (int) Math.round(this.model.getStorageTemperature() * 10);
 		setValue(this, Heat.ChannelId.TEMPERATURE, temperature);
-		setValue(this, Heat.ChannelId.REMAINING_HEAT_ENERGY, RemainingHeatEnergyCalculator
-				.calculate(this.config.storageVolume(), temperature, this.config.targetTemperature()));
+		setValue(this, Heat.ChannelId.REMAINING_HEAT_ENERGY,
+				RemainingHeatEnergyCalculator.calculate(this.config.storageVolume(), temperature,
+						this.config.targetTemperature()));
 
 		setValue(this, SimulatorHeatPump.ChannelId.COEFFICIENT_OF_PERFORMANCE, this.model.getCop());
 		setValue(this, SimulatorHeatPump.ChannelId.STARTS, this.model.getStarts());

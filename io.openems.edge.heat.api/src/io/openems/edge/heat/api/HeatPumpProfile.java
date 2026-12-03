@@ -1,8 +1,8 @@
 package io.openems.edge.heat.api;
 
 /**
- * Declares what a {@link ManagedHeatPump} can do ({@link HeatPumpAbilities})
- * and what a Controller wants it to do ({@link HeatPumpAction}).
+ * Declares what a {@link ManagedHeatPump} can do ({@link HeatPumpAbilities}) and
+ * what a Controller wants it to do ({@link HeatPumpAction}).
  *
  * <p>
  * The structure follows the EVSE Profile of Charge-Points: the device only
@@ -15,8 +15,7 @@ public final class HeatPumpProfile {
 	}
 
 	/**
-	 * Describes how the electric power consumption of a heat pump can be
-	 * increased.
+	 * Describes how the electric power consumption of a heat pump can be increased.
 	 */
 	public sealed interface ApplyPower {
 
@@ -38,8 +37,8 @@ public final class HeatPumpProfile {
 		 * Fits the given available power to the abilities of the heat pump.
 		 *
 		 * @param availablePower the available power [W]
-		 * @return the power [W] that can be requested; 0 if the available power is
-		 *         not sufficient
+		 * @return the power [W] that can be requested; 0 if the available power is not
+		 *         sufficient
 		 */
 		public int fit(int availablePower);
 
@@ -61,13 +60,13 @@ public final class HeatPumpProfile {
 		}
 
 		/**
-		 * The heat pump is controlled via SG-Ready states. The electric power per
-		 * state is only an estimate.
+		 * The heat pump is controlled via SG-Ready states. The electric power per state
+		 * is only an estimate.
 		 *
-		 * @param recommendationPower the expected electric power [W] in SG-Ready
-		 *                            state 3 (switch-on recommendation)
-		 * @param forcePower          the expected electric power [W] in SG-Ready
-		 *                            state 4 (switch-on command)
+		 * @param recommendationPower the expected electric power [W] in SG-Ready state
+		 *                            3 (switch-on recommendation)
+		 * @param forcePower          the expected electric power [W] in SG-Ready state
+		 *                            4 (switch-on command)
 		 */
 		public static record SgReady(int recommendationPower, int forcePower) implements ApplyPower {
 
@@ -121,8 +120,7 @@ public final class HeatPumpProfile {
 		public HeatPumpActionType type();
 
 		/**
-		 * The heat pump follows its own control; no intervention (SG-Ready state
-		 * 2).
+		 * The heat pump follows its own control; no intervention (SG-Ready state 2).
 		 */
 		public static record OwnControl() implements HeatPumpAction {
 
@@ -151,9 +149,8 @@ public final class HeatPumpProfile {
 		 * (recommendation) or 4 (command, if {@code force} is set).
 		 *
 		 * @param power the requested electric power [W]
-		 * @param force true to request the power even if the own control of the
-		 *              heat pump would not heat (up to its maximum storage
-		 *              temperature)
+		 * @param force true to request the power even if the own control of the heat
+		 *              pump would not heat (up to its maximum storage temperature)
 		 */
 		public static record Power(int power, boolean force) implements HeatPumpAction {
 
