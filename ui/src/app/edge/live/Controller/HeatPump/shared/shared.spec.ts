@@ -1,8 +1,10 @@
+import { formatNumber } from "@angular/common";
 import { TranslateService } from "@ngx-translate/core";
 import { ChartConstants } from "src/app/shared/components/chart/chart.constants";
 import { DummyConfig } from "src/app/shared/components/edge/edgeconfig.spec";
 import { TestingUtils } from "src/app/shared/components/shared/testing/utils.spec";
 import { ChannelAddress, EdgeConfig } from "src/app/shared/shared";
+import { Language } from "src/app/shared/type/language";
 import heatPumpEn from "../i18n/en.json";
 import { CONVERT_BOOLEAN_TO_ON_OFF, CONVERT_COP, CONVERT_DEMAND_TO_LABEL, CONVERT_FAULT_TO_LABEL, CONVERT_OPERATING_MODE_TO_LABEL, CONVERT_OPERATING_STATE_TO_LABEL, CONVERT_THOUSANDTH_TO_PERCENT, Demand, FACTORY_ID_HEAT_BROETJE_NEO, getFlatChannelAddresses, getModalChannelAddresses, getOperatingStateColor, HeatPumpOperatingState, isHeatBroetjeNeo, OperatingMode, } from "./shared";
 
@@ -111,10 +113,13 @@ describe("SharedControllerHeatPump", () => {
             expect(CONVERT_THOUSANDTH_TO_PERCENT(null)).toBe("-");
         });
 
-        it("CONVERT_COP formats the already-scaled COP value", () => {
-            expect(CONVERT_COP(3.5)).toBe("3.5");
-            expect(CONVERT_COP(3.47)).toBe("3.5");
+        it("CONVERT_COP formats the already-scaled COP value locale-aware", () => {
+            const locale = Language.getCurrentLanguage().i18nLocaleKey;
+            expect(CONVERT_COP(3.5)).toBe(formatNumber(3.5, locale, "1.0-1"));
+            expect(CONVERT_COP(3.47)).toBe(formatNumber(3.47, locale, "1.0-1"));
             expect(CONVERT_COP(null)).toBe("-");
+            // e.g. German uses a comma as decimal separator
+            expect(formatNumber(3.5, "de", "1.0-1")).toBe("3,5");
         });
     });
 

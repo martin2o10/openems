@@ -15,6 +15,7 @@ export class ControllerHeatPumpComponent extends AbstractFlatWidget {
     protected modalComponent: Modal | null = null;
     protected operatingState: HeatPumpOperatingState | null = null;
     protected stateColor: string = getOperatingStateColor(null);
+    protected channelValues: Record<string, number | boolean | null> = {};
 
     protected readonly FACTORY_ID_HEAT_BROETJE_NEO = FACTORY_ID_HEAT_BROETJE_NEO;
     protected readonly CONVERT_WATT_TO_KILOWATT = Utils.CONVERT_WATT_TO_KILOWATT;
@@ -46,5 +47,16 @@ export class ControllerHeatPumpComponent extends AbstractFlatWidget {
         const state = currentData.allComponents[this.component.id + "/OperatingState"];
         this.operatingState = state == null ? null : (state as HeatPumpOperatingState);
         this.stateColor = getOperatingStateColor(this.operatingState);
+        // track the displayed channel values to hide lines whose channel is unavailable
+        this.channelValues = {};
+        for (const channel of getFlatChannelAddresses(this.component).map((c) => c.channelId)) {
+            this.channelValues[channel] = (currentData.allComponents[this.component.id + "/" + channel] ?? null) as
+                number | boolean | null;
+        }
+    }
+
+    /** Whether the given channel currently has a value; unavailable channels are hidden on the flat card. */
+    protected hasChannelValue(channel: string): boolean {
+        return this.channelValues[channel] != null;
     }
 }

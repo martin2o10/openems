@@ -1,7 +1,9 @@
+import { formatNumber } from "@angular/common";
 import { TranslateService } from "@ngx-translate/core";
 import { ChartConstants } from "src/app/shared/components/chart/chart.constants";
 import { Converter } from "src/app/shared/components/shared/converter";
 import { ChannelAddress, EdgeConfig } from "src/app/shared/shared";
+import { Language } from "src/app/shared/type/language";
 
 /** FactoryId of the Brötje BLW Neo driver ({@code Heat.Broetje.Neo}). */
 export const FACTORY_ID_HEAT_BROETJE_NEO = "Heat.Broetje.Neo";
@@ -192,9 +194,9 @@ export const CONVERT_THOUSANDTH_TO_PERCENT: Converter = (value): string => {
     return Converter.IF_NUMBER(value, (v) => `${v / 10} %`);
 };
 
-/** Formats the COEFFICIENT_OF_PERFORMANCE channel value (already scaled by the driver). */
+/** Formats the COEFFICIENT_OF_PERFORMANCE channel value (already scaled by the driver), locale-aware. */
 export const CONVERT_COP: Converter = (value): string => {
-    return Converter.IF_NUMBER(value, (v) => v.toFixed(1));
+    return Converter.IF_NUMBER(value, (v) => formatNumber(v, Language.getCurrentLanguage().i18nLocaleKey, "1.0-1"));
 };
 
 /**

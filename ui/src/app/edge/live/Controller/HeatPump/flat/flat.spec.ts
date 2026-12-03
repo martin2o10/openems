@@ -82,4 +82,37 @@ describe("ControllerHeatPumpComponent", () => {
             expect(stub.operatingState).toBeUndefined();
         });
     });
+
+    describe("#hasChannelValue()", () => {
+        const component = DummyConfig.from(DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0")).components["heatPump0"];
+
+        function callOnCurrentDataWithValues(values: CurrentData["allComponents"]): any {
+            const stub: any = Object.create(ControllerHeatPumpComponent.prototype);
+            stub.component = component;
+            stub.operatingState = null;
+            stub.stateColor = "";
+            stub.channelValues = {};
+            (ControllerHeatPumpComponent.prototype as any).onCurrentData.call(stub, {
+                allComponents: values,
+            } as CurrentData);
+            return stub;
+        }
+
+        it("tracks which flat channels have a value, so unavailable lines are hidden", () => {
+            const stub = callOnCurrentDataWithValues({
+                "heatPump0/OperatingState": HeatPumpOperatingState.SPACE_HEATING,
+                "heatPump0/ThermalPower": 5200,
+            });
+            expect(stub.hasChannelValue("OperatingState")).toBeTrue();
+            expect(stub.hasChannelValue("ThermalPower")).toBeTrue();
+            expect(stub.hasChannelValue("ActivePower")).toBeFalse();
+            expect(stub.hasChannelValue("CoefficientOfPerformance")).toBeFalse();
+        });
+
+        it("hides all value lines when no channel data arrived", () => {
+            const stub = callOnCurrentDataWithValues({});
+            expect(stub.hasChannelValue("OperatingState")).toBeFalse();
+            expect(stub.hasChannelValue("ThermalPower")).toBeFalse();
+        });
+    });
 });
