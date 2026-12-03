@@ -45,8 +45,8 @@ import io.openems.edge.timedata.api.utils.CalculateEnergyFromPower;
 		EdgeEventConstants.TOPIC_CYCLE_BEFORE_PROCESS_IMAGE, //
 		EdgeEventConstants.TOPIC_CYCLE_AFTER_PROCESS_IMAGE //
 })
-public class SimulatorHeatPumpImpl extends AbstractOpenemsComponent implements SimulatorHeatPump, ManagedHeatPump,
-		Heat, ElectricityMeter, OpenemsComponent, TimedataProvider, EventHandler {
+public class SimulatorHeatPumpImpl extends AbstractOpenemsComponent implements SimulatorHeatPump, ManagedHeatPump, Heat,
+		ElectricityMeter, OpenemsComponent, TimedataProvider, EventHandler {
 
 	private final CalculateEnergyFromPower calculateConsumptionEnergy = new CalculateEnergyFromPower(this,
 			ElectricityMeter.ChannelId.ACTIVE_CONSUMPTION_ENERGY);
@@ -88,11 +88,10 @@ public class SimulatorHeatPumpImpl extends AbstractOpenemsComponent implements S
 	private void applyConfig(Config config) {
 		this.config = config;
 		this.model = new HeatPumpModel(new HeatPumpModel.Parameters(//
-				config.minPower(), config.maxPower(), config.minRunTime(), config.minOffTime(),
-				config.storageVolume(), config.targetTemperature() / 10.0, config.hysteresis() / 10.0,
-				config.maxStorageTemperature() / 10.0, config.outdoorTemperature() / 10.0,
-				config.roomTemperature() / 10.0, config.heatLossCoefficient(), config.carnotEfficiency() / 100.0),
-				config.initialStorageTemperature() / 10.0);
+				config.minPower(), config.maxPower(), config.minRunTime(), config.minOffTime(), config.storageVolume(),
+				config.targetTemperature() / 10.0, config.hysteresis() / 10.0, config.maxStorageTemperature() / 10.0,
+				config.outdoorTemperature() / 10.0, config.roomTemperature() / 10.0, config.heatLossCoefficient(),
+				config.carnotEfficiency() / 100.0), config.initialStorageTemperature() / 10.0);
 		this.lastStep = Instant.now(this.componentManager.getClock());
 
 		this.abilities = new HeatPumpAbilities(new ApplyPower.Continuous(config.minPower(), config.maxPower()),
@@ -172,9 +171,8 @@ public class SimulatorHeatPumpImpl extends AbstractOpenemsComponent implements S
 
 		var temperature = (int) Math.round(this.model.getStorageTemperature() * 10);
 		setValue(this, Heat.ChannelId.TEMPERATURE, temperature);
-		setValue(this, Heat.ChannelId.REMAINING_HEAT_ENERGY,
-				RemainingHeatEnergyCalculator.calculate(this.config.storageVolume(), temperature,
-						this.config.targetTemperature()));
+		setValue(this, Heat.ChannelId.REMAINING_HEAT_ENERGY, RemainingHeatEnergyCalculator
+				.calculate(this.config.storageVolume(), temperature, this.config.targetTemperature()));
 
 		setValue(this, SimulatorHeatPump.ChannelId.COEFFICIENT_OF_PERFORMANCE, this.model.getCop());
 		setValue(this, SimulatorHeatPump.ChannelId.STARTS, this.model.getStarts());
