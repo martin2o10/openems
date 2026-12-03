@@ -50,6 +50,21 @@ class AntiCyclingTest {
 	}
 
 	@Test
+	void forceAfterResetWaitsTheStartDelay() {
+		var sut = new AntiCycling();
+
+		// e.g. the heat pump was unavailable in between: reset
+		sut.reset();
+
+		var force = new HeatPumpAction.Power(3500, true);
+		assertEquals(AntiCyclingState.START_DELAY, apply(sut, 0, force, false).state());
+		assertEquals(HeatPumpAction.OWN_CONTROL, apply(sut, 59, force, false).action());
+		var result = apply(sut, 60, force, false);
+		assertEquals(AntiCyclingState.POWER, result.state());
+		assertEquals(force, result.action());
+	}
+
+	@Test
 	void minRunTimeHoldsMinPower() {
 		var sut = new AntiCycling();
 
