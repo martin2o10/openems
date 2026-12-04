@@ -215,7 +215,10 @@ export class NavigationService {
      */
     private static hasWritableHeatComponents(config: EdgeConfig): boolean {
         const heatComponents = Object.values(config.components).filter(
-            (component) => component.factoryId === "Heat.Askoma" || component.factoryId === "Heat.MyPv",
+            (component) =>
+                component.factoryId === "Heat.Askoma" ||
+                component.factoryId === "Heat.MyPv" ||
+                component.factoryId === "Heat.Broetje.Neo",
         );
 
         return heatComponents.some((component) => {
