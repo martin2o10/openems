@@ -127,8 +127,8 @@ describe("SharedControllerHeatPump", () => {
         it("returns the nature-generic channels for any ManagedHeatPump", () => {
             expect(getFlatChannelAddresses(generic)).toEqual([
                 new ChannelAddress("heatPump0", "OperatingState"),
-                new ChannelAddress("heatPump0", "ThermalPower"),
                 new ChannelAddress("heatPump0", "ActivePower"),
+                new ChannelAddress("heatPump0", "ThermalPower"),
                 new ChannelAddress("heatPump0", "Temperature"),
             ]);
         });

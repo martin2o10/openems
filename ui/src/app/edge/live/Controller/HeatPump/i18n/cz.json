@@ -29,6 +29,7 @@
         },
         "FLOW_TEMPERATURE": "Teplota přívodu",
         "GRID_OPERATOR_RELEASE": "Uvolnění provozovatelem sítě",
+        "HEATING_WATER_TEMPERATURE": "Teplota topné vody",
         "HISTORY": {
             "COP": "COP",
             "POWER_AND_ENERGY": "Výkon & energie",

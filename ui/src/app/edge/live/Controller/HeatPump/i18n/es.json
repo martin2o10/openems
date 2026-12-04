@@ -29,6 +29,7 @@
         },
         "FLOW_TEMPERATURE": "Temperatura de ida",
         "GRID_OPERATOR_RELEASE": "Autorización del operador de red",
+        "HEATING_WATER_TEMPERATURE": "Temperatura del agua de calefacción",
         "HISTORY": {
             "COP": "COP",
             "POWER_AND_ENERGY": "Potencia y energía",

@@ -29,6 +29,7 @@
         },
         "FLOW_TEMPERATURE": "Température de départ",
         "GRID_OPERATOR_RELEASE": "Autorisation de l'exploitant du réseau",
+        "HEATING_WATER_TEMPERATURE": "Température de l'eau de chauffage",
         "HISTORY": {
             "COP": "COP",
             "POWER_AND_ENERGY": "Puissance et énergie",

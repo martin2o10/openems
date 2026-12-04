@@ -207,19 +207,19 @@ export const CONVERT_COP: Converter = (value): string => {
 export function getFlatChannelAddresses(component: EdgeConfig.Component): ChannelAddress[] {
     const channels: ChannelAddress[] = [
         new ChannelAddress(component.id, "OperatingState"),
-        new ChannelAddress(component.id, "ThermalPower"),
         new ChannelAddress(component.id, "ActivePower"),
+        new ChannelAddress(component.id, "ThermalPower"),
         new ChannelAddress(component.id, "Temperature"),
     ];
 
     if (isHeatBroetjeNeo(component)) {
         channels.push(
+            new ChannelAddress(component.id, "OperatingMode"),
             new ChannelAddress(component.id, "CoefficientOfPerformance"),
+            new ChannelAddress(component.id, "DomesticHotWaterTemperature"),
             new ChannelAddress(component.id, "OutdoorTemperature"),
             new ChannelAddress(component.id, "FlowTemperature"),
             new ChannelAddress(component.id, "ReturnTemperature"),
-            new ChannelAddress(component.id, "DomesticHotWaterTemperature"),
-            new ChannelAddress(component.id, "OperatingMode"),
         );
     }
 

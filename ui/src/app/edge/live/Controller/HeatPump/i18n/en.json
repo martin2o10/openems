@@ -29,6 +29,7 @@
         },
         "FLOW_TEMPERATURE": "Flow temperature",
         "GRID_OPERATOR_RELEASE": "Grid operator release",
+        "HEATING_WATER_TEMPERATURE": "Heating water temperature",
         "HISTORY": {
             "COP": "COP",
             "POWER_AND_ENERGY": "Power & energy",

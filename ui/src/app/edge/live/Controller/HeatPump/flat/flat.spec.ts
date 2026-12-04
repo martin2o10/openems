@@ -36,8 +36,8 @@ describe("ControllerHeatPumpComponent", () => {
             const component = new EdgeConfig.Component("heatPump0", "HeatPump", true, false, "Heat.Generic", {});
             expect(callGetChannelAddresses(component)).toEqual([
                 new ChannelAddress("heatPump0", "OperatingState"),
-                new ChannelAddress("heatPump0", "ThermalPower"),
                 new ChannelAddress("heatPump0", "ActivePower"),
+                new ChannelAddress("heatPump0", "ThermalPower"),
                 new ChannelAddress("heatPump0", "Temperature"),
             ]);
         });

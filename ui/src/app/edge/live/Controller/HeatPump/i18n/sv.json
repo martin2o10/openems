@@ -29,6 +29,7 @@
         },
         "FLOW_TEMPERATURE": "Framledningstemperatur",
         "GRID_OPERATOR_RELEASE": "Nätoperatörens frigivning",
+        "HEATING_WATER_TEMPERATURE": "Värmevattentemperatur",
         "HISTORY": {
             "COP": "COP",
             "POWER_AND_ENERGY": "Effekt & energi",

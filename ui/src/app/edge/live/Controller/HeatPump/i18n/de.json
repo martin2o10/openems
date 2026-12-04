@@ -29,6 +29,7 @@
         },
         "FLOW_TEMPERATURE": "Vorlauftemperatur",
         "GRID_OPERATOR_RELEASE": "EVU-Freigabe",
+        "HEATING_WATER_TEMPERATURE": "Heizungswassertemperatur",
         "HISTORY": {
             "COP": "COP",
             "POWER_AND_ENERGY": "Leistung & Energie",

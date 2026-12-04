@@ -29,6 +29,7 @@
         },
         "FLOW_TEMPERATURE": "Tiekimo temperatūra",
         "GRID_OPERATOR_RELEASE": "Tinklo operatoriaus leidimas",
+        "HEATING_WATER_TEMPERATURE": "Šildymo vandens temperatūra",
         "HISTORY": {
             "COP": "COP",
             "POWER_AND_ENERGY": "Galia ir energija",

@@ -91,7 +91,7 @@ describe("HeatPump history chart data", () => {
             const chartData = getTemperaturesChartData(genericComponent, translate);
             expect(chartData.input.map((c) => c.powerChannel?.toString())).toEqual(["heatPump0/Temperature"]);
             const output = chartData.output({ Temperature: [0.3, null] });
-            expect(output.map((d) => d.name)).toEqual(["Current temperature"]);
+            expect(output.map((d) => d.name)).toEqual(["Heating water temperature"]);
             expect(output[0].converter()).toEqual([30, null]);
         });
 

@@ -78,7 +78,7 @@ export function getTemperaturesChartData(
                     order: 4,
                 },
                 {
-                    name: translate.instant("EDGE.INDEX.WIDGETS.HEAT.TEMPERATURE"),
+                    name: translate.instant("HEAT_PUMP.HEATING_WATER_TEMPERATURE"),
                     converter: () => toDegrees(data["Temperature"]),
                     color: ChartConstants.Colors.GREEN,
                     yAxisId: ChartAxis.LEFT,
@@ -97,6 +97,10 @@ export function getTemperaturesChartData(
                 unit: YAxisType.TEMPERATURE,
                 position: "left",
                 yAxisId: ChartAxis.LEFT,
+                // keep a stable scale headroom above typical heat pump temperatures
+                // (flow max ~65 °C, domestic hot water max ~60 °C) so the highest
+                // curve does not touch the top grid line
+                suggestedMax: 80,
             },
         ],
     };

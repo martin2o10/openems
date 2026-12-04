@@ -4,7 +4,7 @@
     <oe-modal-line [name]="'HEAT_PUMP.THERMAL_POWER' | translate" [channelAddress]="component.id + '/ThermalPower'" [converter]="CONVERT_WATT_TO_KILOWATT"></oe-modal-line>
     <oe-modal-line [name]="'HEAT_PUMP.ELECTRIC_POWER' | translate" [channelAddress]="component.id + '/ActivePower'" [converter]="CONVERT_WATT_TO_KILOWATT"></oe-modal-line>
     <oe-modal-line [name]="'HEAT_PUMP.CONSUMPTION_ENERGY' | translate" [channelAddress]="component.id + '/ActiveConsumptionEnergy'" [converter]="CONVERT_TO_KILO_WATTHOURS"></oe-modal-line>
-    <oe-modal-line [name]="'EDGE.INDEX.WIDGETS.HEAT.TEMPERATURE' | translate" [channelAddress]="component.id + '/Temperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
+    <oe-modal-line [name]="'HEAT_PUMP.HEATING_WATER_TEMPERATURE' | translate" [channelAddress]="component.id + '/Temperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
     <oe-modal-line [name]="'HEAT_PUMP.TARGET_TEMPERATURE' | translate" [channelAddress]="component.id + '/TargetTemperature'" [converter]="Converter.DEZIDEGREE_CELSIUS_TO_DEGREE_CELSIUS"></oe-modal-line>
     @if (hasRemainingHeatEnergy()) {
       <oe-modal-line [name]="'HEAT_PUMP.REMAINING_HEAT_ENERGY' | translate" [channelAddress]="component.id + '/RemainingHeatEnergy'" [converter]="CONVERT_TO_WATTHOURS"></oe-modal-line>

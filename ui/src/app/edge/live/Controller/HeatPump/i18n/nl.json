@@ -29,6 +29,7 @@
         },
         "FLOW_TEMPERATURE": "Aanvoertemperatuur",
         "GRID_OPERATOR_RELEASE": "Vrijgave netbeheerder",
+        "HEATING_WATER_TEMPERATURE": "Verwarmingswatertemperatuur",
         "HISTORY": {
             "COP": "COP",
             "POWER_AND_ENERGY": "Vermogen & energie",

@@ -29,6 +29,7 @@
         },
         "FLOW_TEMPERATURE": "往き温度",
         "GRID_OPERATOR_RELEASE": "電力会社の許可",
+        "HEATING_WATER_TEMPERATURE": "暖房水温",
         "HISTORY": {
             "COP": "COP",
             "POWER_AND_ENERGY": "電力とエネルギー",
