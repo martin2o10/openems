@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { TranslateService } from "@ngx-translate/core";
+import { ChronoUnit } from "src/app/edge/history/shared";
 import { AbstractHistoryChart } from "src/app/shared/components/chart/abstracthistorychart";
 import { EdgeConfig } from "src/app/shared/shared";
 import { AssertionUtils } from "src/app/shared/utils/assertions/assertions.utils";
@@ -32,5 +33,14 @@ export class TemperaturesChartComponent extends AbstractHistoryChart {
         AssertionUtils.assertIsDefined(component);
 
         return TemperaturesChartComponent.getChartData(component, this.translate);
+    }
+
+    /**
+     * Month/year view: temperatures have no energy channels, so the energy-per-period query of the base implementation
+     * would stay empty. Delegate to the timeline data path instead, which delivers daily/monthly averages (rrd4j
+     * AVERAGE consolidation) rendered as bars.
+     */
+    protected override loadBarChart(unit: ChronoUnit.Type): Promise<void> {
+        return this.loadTimeLineChart(unit);
     }
 }

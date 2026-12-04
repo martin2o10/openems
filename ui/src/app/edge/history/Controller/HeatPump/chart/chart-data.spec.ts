@@ -52,6 +52,12 @@ describe("HeatPump history chart data", () => {
             expect(outputNames(chartData, {})).toContain("Outdoor temperature");
             expect(chartData.yAxes[0].unit).toBeDefined();
         });
+
+        it("uses a distinct stack per temperature series so month/year average bars are side by side", () => {
+            const chartData = getTemperaturesChartData(component, translate);
+            const output = chartData.output({});
+            expect(output.map((d) => d.stack)).toEqual([0, 1, 2, 3, 4]);
+        });
     });
 
     describe("getPowerEnergyChartData", () => {

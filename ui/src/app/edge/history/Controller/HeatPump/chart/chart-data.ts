@@ -44,6 +44,8 @@ export function getTemperaturesChartData(
             const toDegrees = (values: (number | null)[] | undefined) =>
                 values?.map((value) => (value == null ? null : NumberUtils.multiplySafely(value, 100)));
 
+            // distinct stacks per series: in the bar chart (month/year view with daily/monthly
+            // averages) the bars are shown side by side instead of stacked into one bar
             const series = [
                 {
                     name: translate.instant("HEAT_PUMP.OUTDOOR_TEMPERATURE"),
@@ -58,7 +60,7 @@ export function getTemperaturesChartData(
                     converter: () => toDegrees(data["FlowTemperature"]),
                     color: ChartConstants.Colors.RED,
                     yAxisId: ChartAxis.LEFT,
-                    stack: 0,
+                    stack: 1,
                     order: 2,
                 },
                 {
@@ -66,7 +68,7 @@ export function getTemperaturesChartData(
                     converter: () => toDegrees(data["ReturnTemperature"]),
                     color: ChartConstants.Colors.ORANGE,
                     yAxisId: ChartAxis.LEFT,
-                    stack: 0,
+                    stack: 2,
                     order: 3,
                 },
                 {
@@ -74,7 +76,7 @@ export function getTemperaturesChartData(
                     converter: () => toDegrees(data["DomesticHotWaterTemperature"]),
                     color: ChartConstants.Colors.TURQUOISE,
                     yAxisId: ChartAxis.LEFT,
-                    stack: 0,
+                    stack: 3,
                     order: 4,
                 },
                 {
@@ -82,7 +84,7 @@ export function getTemperaturesChartData(
                     converter: () => toDegrees(data["Temperature"]),
                     color: ChartConstants.Colors.GREEN,
                     yAxisId: ChartAxis.LEFT,
-                    stack: 0,
+                    stack: 4,
                     order: 5,
                 },
             ];
