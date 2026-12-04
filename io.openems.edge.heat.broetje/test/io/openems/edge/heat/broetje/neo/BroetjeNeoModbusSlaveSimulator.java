@@ -2,6 +2,7 @@ package io.openems.edge.heat.broetje.neo;
 
 import com.ghgande.j2mod.modbus.ModbusException;
 import com.ghgande.j2mod.modbus.procimg.ProcessImage;
+import com.ghgande.j2mod.modbus.procimg.Register;
 import com.ghgande.j2mod.modbus.procimg.SimpleProcessImage;
 import com.ghgande.j2mod.modbus.procimg.SimpleRegister;
 import com.ghgande.j2mod.modbus.slave.ModbusSlaveFactory;
@@ -19,12 +20,30 @@ import com.ghgande.j2mod.modbus.slave.ModbusSlaveFactory;
  * <p>
  * Start via {@link #main(String[])}; see
  * https://openems.github.io/openems.io/openems/latest/edge/implement.html
+ *
+ * <p>
+ * In {@link #main(String[])} the operating hours and energy counters are
+ * incremented continuously, consistent with the simulated power and COP;
+ * {@link #createProcessImage()} keeps static start values for tests.
  */
 public class BroetjeNeoModbusSlaveSimulator {
 
 	public static final int PORT = 1502;
 	private static final int UNIT_ID = 1;
 	private static final int CONCURRENT_CONNECTIONS = 5;
+	private static final int COUNTER_UPDATE_INTERVAL_MS = 5000;
+	/** Simulated electric power [W] (input registers 70/71). */
+	private static final int ELECTRIC_POWER_W = 1500;
+	/**
+	 * Simulated COP (input register 30 = 35, i.e. 3.5); thermal energy = COP x
+	 * electric energy.
+	 */
+	private static final double COP = 3.5;
+	/**
+	 * Share of the electric energy going to space heating; the rest is DHWS
+	 * (matches the start values 10/6 kWh).
+	 */
+	private static final double ELECTRIC_HEATING_SHARE = 10.0 / 16.0;
 
 	/**
 	 * Start the {@link BroetjeNeoModbusSlaveSimulator}.
@@ -40,6 +59,9 @@ public class BroetjeNeoModbusSlaveSimulator {
 		slave.open();
 
 		System.out.println("Broetje NEO Modbus slave simulator started. Port [" + PORT + "] Unit-ID [" + UNIT_ID + "]");
+
+		// Continuously advance operating hours and energy counters
+		startCounterUpdater(image);
 
 		// Stop Modbus/TCP slave on shutdown
 		Runtime.getRuntime().addShutdownHook(new Thread() {
@@ -114,21 +136,24 @@ public class BroetjeNeoModbusSlaveSimulator {
 		image.addInputRegister(44, new SimpleRegister(0)); // operating hours 2 high word
 		image.addInputRegister(45, new SimpleRegister(56)); // ... low word [h]
 
-		// Input registers 60-75: energies as UINT32 doublewords, power, thermal power
+		// Input registers 60-75: energies as UINT32 doublewords, power, thermal power.
+		// Start values are consistent: thermal = COP 3.5 x electric and totals = sum of
+		// the splits
+		// (electric 10 + 6 = 16 kWh, thermal 35 + 21 = 56 kWh)
 		image.addInputRegister(60, new SimpleRegister(0)); // thermal energy heating [kWh] high word
-		image.addInputRegister(61, new SimpleRegister(10)); // ... low word
+		image.addInputRegister(61, new SimpleRegister(35)); // ... low word
 		image.addInputRegister(62, new SimpleRegister(0)); // electric energy heating high word
-		image.addInputRegister(63, new SimpleRegister(20)); // ... low word
+		image.addInputRegister(63, new SimpleRegister(10)); // ... low word
 		image.addInputRegister(64, new SimpleRegister(0)); // thermal energy DHWS high word
-		image.addInputRegister(65, new SimpleRegister(5)); // ... low word
+		image.addInputRegister(65, new SimpleRegister(21)); // ... low word
 		image.addInputRegister(66, new SimpleRegister(0)); // electric energy DHWS high word
 		image.addInputRegister(67, new SimpleRegister(6)); // ... low word
 		image.addInputRegister(68, new SimpleRegister(0)); // total electric energy high word
-		image.addInputRegister(69, new SimpleRegister(1234)); // ... low word [kWh]
+		image.addInputRegister(69, new SimpleRegister(16)); // ... low word [kWh]
 		image.addInputRegister(70, new SimpleRegister(0)); // electric power [W] high word
-		image.addInputRegister(71, new SimpleRegister(1500)); // ... low word
+		image.addInputRegister(71, new SimpleRegister(ELECTRIC_POWER_W)); // ... low word
 		image.addInputRegister(72, new SimpleRegister(0)); // total thermal energy high word
-		image.addInputRegister(73, new SimpleRegister(7)); // ... low word [kWh]
+		image.addInputRegister(73, new SimpleRegister(56)); // ... low word [kWh]
 		image.addInputRegister(74, new SimpleRegister(0)); // thermal power [0.1 kW] high word
 		image.addInputRegister(75, new SimpleRegister(52)); // ... low word = 5.2 kW
 
@@ -155,6 +180,103 @@ public class BroetjeNeoModbusSlaveSimulator {
 		image.addRegister(147, new SimpleRegister(0));
 		image.addRegister(148, new SimpleRegister(0));
 		return image;
+	}
+
+	/**
+	 * Starts a daemon thread that continuously increments the operating hours and
+	 * the energy counters of the given image: every
+	 * {@link #COUNTER_UPDATE_INTERVAL_MS} ms the energies advance by
+	 * {@code E += P x dt} with the simulated electric power, thermal energy =
+	 * {@link #COP} x electric energy and totals = sum of the splits. Only used in
+	 * {@link #main(String[])}; {@link #createProcessImage()} keeps static start
+	 * values for tests.
+	 *
+	 * @param image the {@link ProcessImage} to update
+	 */
+	private static void startCounterUpdater(ProcessImage image) {
+		// held references to the UINT32 doubleword registers
+		var hours1High = (SimpleRegister) image.getInputRegister(42);
+		var hours1Low = (SimpleRegister) image.getInputRegister(43);
+		var hours2High = (SimpleRegister) image.getInputRegister(44);
+		var hours2Low = (SimpleRegister) image.getInputRegister(45);
+		var thermalHeatingHigh = (SimpleRegister) image.getInputRegister(60);
+		var thermalHeatingLow = (SimpleRegister) image.getInputRegister(61);
+		var electricHeatingHigh = (SimpleRegister) image.getInputRegister(62);
+		var electricHeatingLow = (SimpleRegister) image.getInputRegister(63);
+		var thermalDhwsHigh = (SimpleRegister) image.getInputRegister(64);
+		var thermalDhwsLow = (SimpleRegister) image.getInputRegister(65);
+		var electricDhwsHigh = (SimpleRegister) image.getInputRegister(66);
+		var electricDhwsLow = (SimpleRegister) image.getInputRegister(67);
+		var electricTotalHigh = (SimpleRegister) image.getInputRegister(68);
+		var electricTotalLow = (SimpleRegister) image.getInputRegister(69);
+		var thermalTotalHigh = (SimpleRegister) image.getInputRegister(72);
+		var thermalTotalLow = (SimpleRegister) image.getInputRegister(73);
+
+		var updater = new Thread(() -> {
+			var hours1 = readUint32(hours1High, hours1Low);
+			var hours2 = readUint32(hours2High, hours2Low);
+			var electricHeatingKwh = readUint32(electricHeatingHigh, electricHeatingLow);
+			var electricDhwsKwh = readUint32(electricDhwsHigh, electricDhwsLow);
+			long lastNanos = System.nanoTime();
+			while (!Thread.currentThread().isInterrupted()) {
+				try {
+					Thread.sleep(COUNTER_UPDATE_INTERVAL_MS);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					break;
+				}
+				var now = System.nanoTime();
+				var dtSeconds = (now - lastNanos) / 1_000_000_000.0;
+				lastNanos = now;
+
+				// operating hours [h] advance with the runtime
+				hours1 += dtSeconds / 3600.0;
+				hours2 += dtSeconds / 3600.0;
+
+				// energies [kWh] advance with the simulated power; thermal = COP x electric
+				var deltaElectricKwh = ELECTRIC_POWER_W * dtSeconds / 3_600_000.0;
+				electricHeatingKwh += deltaElectricKwh * ELECTRIC_HEATING_SHARE;
+				electricDhwsKwh += deltaElectricKwh * (1.0 - ELECTRIC_HEATING_SHARE);
+
+				writeUint32(hours1High, hours1Low, hours1);
+				writeUint32(hours2High, hours2Low, hours2);
+				var thermalHeatingKwh = COP * electricHeatingKwh;
+				writeUint32(thermalHeatingHigh, thermalHeatingLow, thermalHeatingKwh);
+				writeUint32(electricHeatingHigh, electricHeatingLow, electricHeatingKwh);
+				var thermalDhwsKwh = COP * electricDhwsKwh;
+				writeUint32(thermalDhwsHigh, thermalDhwsLow, thermalDhwsKwh);
+				writeUint32(electricDhwsHigh, electricDhwsLow, electricDhwsKwh);
+				writeUint32(electricTotalHigh, electricTotalLow, electricHeatingKwh + electricDhwsKwh);
+				writeUint32(thermalTotalHigh, thermalTotalLow, thermalHeatingKwh + thermalDhwsKwh);
+			}
+		}, "broetje-neo-simulator-counters");
+		updater.setDaemon(true);
+		updater.start();
+	}
+
+	/**
+	 * Reads a UINT32 doubleword (high word, low word) as an unsigned value.
+	 *
+	 * @param high the high word register
+	 * @param low  the low word register
+	 * @return the unsigned 32 bit value
+	 */
+	private static double readUint32(Register high, Register low) {
+		return ((high.getValue() & 0xFFFFL) << 16) | (low.getValue() & 0xFFFFL);
+	}
+
+	/**
+	 * Writes a value as a UINT32 doubleword (high word, low word), with wraparound
+	 * at 2^32.
+	 *
+	 * @param high  the high word register
+	 * @param low   the low word register
+	 * @param value the value to write
+	 */
+	private static void writeUint32(Register high, Register low, double value) {
+		var v = (long) value & 0xFFFFFFFFL;
+		high.setValue((int) ((v >>> 16) & 0xFFFF));
+		low.setValue((int) (v & 0xFFFF));
 	}
 
 	private BroetjeNeoModbusSlaveSimulator() {
