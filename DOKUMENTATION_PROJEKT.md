@@ -1,0 +1,455 @@
+# DOKUMENTATION_PROJEKT.md
+
+**Technische Projektdokumentation: Wärmepumpen-Integration für OpenEMS**
+
+Projekt: Wärmepumpen-Ökosystem für OpenEMS (Nature `ManagedHeatPump`, Simulator, Controller, Brötje BLW NEO-Treiber via NEO-RKM, Angular-UI). Repository: Fork `martin2o10/openems`.
+
+**Quellenbasis:** Codebestand und Git-Historie des Forks, Stand der Branch-Heads vom 2026-12-05 (`pr/heatpump-nature` = 6312e53ad0, `pr/heatpump-controller` = 51542a980a, `pr/heatpump-driver` = e8a3687a2a, `feature/heatpump-ui` = c160645746), inklusive PR-Metadaten (#6, #7, #9, #10). Nicht in Git belegbare Angaben sind als `[TODO / In Git nicht eindeutig belegt]` markiert. Ergänzendes, nicht in Git befindliches Projekt-Wissen (ECHTTEST-Protokolle, Vibe-Code-Auftragsberichte in `.vibe-reports/`, lokal uncommittet) ist ausdrücklich als solches gekennzeichnet. Diese Datei wurde außerhalb des Repositories erstellt, am 2026-12-05 in das Repository-Wurzelverzeichnis kopiert (Frontmatter entfernt) und am 2026-12-06 um die danach liegenden Ereignisse ergänzt (Batch-5-Verifikation, Detailseite in der neuen Navigation, geparkter Status-/Bedarf-Chart, Kommunikation); die ergänzte Fassung muss erneut ins Repository übernommen werden.
+
+---
+
+## 1. Systemübersicht & Architektur
+
+### 1.1 Repository, Branches und Pull Requests
+
+Das Projekt ist als gestapelter Branch-Stack im Fork `martin2o10/openems` organisiert. Basis ist der Upstream-`develop`-Stand: der Branch `ci-base-develop` (b68bde5f93, "DateTimeUtils: strict mode plus safer timestamp handling (#4018)", Stand 2026-11-07) und als Fork-Basis der Commit 591a1eb0a5 ("FEMS Backports 2026-11-26 (#4146)").
+
+| Branch | Head (Stand 2026-12-05) | Inhalt | PR | Base |
+|---|---|---|---|---|
+| `pr/heatpump-nature` | 6312e53ad0 | Nature `heat.api` + `Simulator.HeatPump` | #6 `[CI] PR (a) Nature + Simulator` | `ci-base-develop` |
+| `pr/heatpump-controller` | 51542a980a | `Controller.HeatPump.Single` + `.Cluster` | #7 `[CI] PR (b) Controller` | `pr/heatpump-nature` |
+| `pr/heatpump-driver` | e8a3687a2a | `Heat.Broetje.Neo` Treiber | #9 `[CI] PR (c) Driver` | `pr/heatpump-controller` |
+| `feature/heatpump-ui` | c160645746 | UI Live-Widget + History-Modul | #10 `[CI] PR (d) UI` | `pr/heatpump-driver` |
+
+PR-Größen laut GitHub: #6 +17257/−6774, #7 +1766, #9 +3037/−3 (27 Dateien), #10 +2645/−4. PR #8 (`[Edge] EVSE Charge-Point ABL eM4 (CI only)`) gehört nicht zu diesem Projekt. Tags existieren im Fork keine. Zusätzlich existieren Sicherungsbranches `backup/2026-12-03/*`. Ein Merge in den Upstream hat noch nicht stattgefunden; die Übergabe ist zunächst intern (FEMS-Gitea) geplant (Projekt-Wissen, nicht in Git belegt). Die Commits werden ausschließlich als Appends gepusht (kein Force-Push, Projekt-Konvention).
+
+### 1.2 Komponentenübersicht
+
+Die Integration folgt dem OpenEMS-IPO-Modell (Input, Process, Output) auf dem Edge. Datenfluss und Zuständigkeiten:
+
+```
+Brötje BLW NEO (NEO-RKM, Modbus TCP)
+        │  FC4/FC3 liest, FC6 schreibt (nur readOnly=false)
+        ▼
+Heat.Broetje.Neo (Treiber, io.openems.edge.heat.broetje)
+        │  implementiert Nature ManagedHeatPump (+ Heat, ElectricityMeter)
+        │  Channels: Temperaturen, Zustände, Leistungen, Energien, COP
+        ▼
+Controller.HeatPump.Single (je Wärmepumpe)
+        │  Mode: OWN_CONTROL / SURPLUS / FORCE / SMART
+        │  Params + AntiCycling-Guard, EnergyScheduler (SMART)
+        ▼
+Controller.HeatPump.Cluster (einzelner Cluster-Controller)
+        │  Sum(GridActivePower, EssDischargePower)
+        │  PowerDistribution / SurplusDistribution
+        │  HeatPumpAction je Single-Controller in Prioritätsreihenfolge
+        ▼
+HeatPumpAction → Heat.Broetje.Neo.apply()
+        │  Power(power, force) → Register 125 (Leistungssollwert, FC6)
+        │  Lock → Register 149/150 (EVU-Sperre, FC6)
+        │  OwnControl → Register 125=0, 150=0
+        ▼
+OpenEMS-UI: Live-Widget (Kanalkarte), History-Modul (3 Chart-Tabs)
+```
+
+### 1.3 Erstellte bzw. geänderte OpenEMS-Komponenten
+
+**Neue Bundles:**
+
+| Bundle | Zweck | Key-Dateien |
+|---|---|---|
+| `io.openems.edge.heat.api` | Generische Nature `ManagedHeatPump` + Heat-Schnittstellen | `src/io/openems/edge/heat/api/ManagedHeatPump.java`, `HeatPumpProfile.java`, `HeatPumpOperatingState.java`, `HeatPumpActionType.java`, `Heat.java` |
+| `io.openems.edge.controller.heatpump` | Single- und Cluster-Controller | `src/.../single/{ControllerHeatPumpSingleImpl,Config,Mode,Params,EnergyScheduler,AntiCycling,AntiCyclingState}.java`, `src/.../cluster/{ControllerHeatPumpClusterImpl,Config,PowerDistribution,SurplusDistribution}.java` |
+| `io.openems.edge.heat.broetje` | Gerätemodul für Brötje BLW NEO via NEO-RKM (Modbus TCP) | `src/io/openems/edge/heat/broetje/neo/{HeatBroetjeNeo,HeatBroetjeNeoImpl,Config,Demand,OperatingMode,OperatingStateMapper,SetpointHandler,AvailabilityWatchdog,package-info}.java` |
+
+**Geänderte Bestandsmodule:**
+
+| Modul | Änderung |
+|---|---|
+| `io.openems.edge.simulator` | Neues Unterpaket `simulator/heatpump`: `SimulatorHeatPumpImpl.java`, `HeatPumpModel.java`, `Config.java` |
+| `io.openems.edge.application` | `EdgeApp.bndrun`: Registrierung des Bundles `io.openems.edge.heat.broetje` (Commit 6fa2dd6eb5) |
+| `ui/src/app/edge/live/Controller/HeatPump/` | Neues Live-Modul: `HeatPump.ts`, `flat/` (flat.html, flat.ts), `shared/` (shared.ts), `modal/` (modal.html, modal.ts), `i18n/` in 9 Sprachen (cz, de, en, es, fr, ja, lt, nl, sv) |
+| `ui/src/app/edge/history/Controller/HeatPump/` | Neues History-Modul: `overview/`, `flat/`, `chart/` (chart-data.ts, temperatures-chart.ts, cop-chart.ts, power-energy-chart.ts + Specs), `heatpump.module.ts` |
+| `ui/src/app/shared/components/navigation/service/navigation.service.ts` | `hasWritableHeatComponents` um `Heat.Broetje.Neo` erweitert: erzwingt die neue Navigation, sobald eine schreibbare (readOnly=false) Brötje-Komponente existiert (4a644d4cec); Javadoc nennt "Askoma, Heat.MyPv or Heat.Broetje.Neo" |
+| `ui/src/app/shared/type/widget.ts` | Neue `WidgetNature` `io.openems.edge.heat.api.ManagedHeatPump` |
+| `ui/src/app/shared/utils/utils.ts` | `suggestedMax` in `HistoryUtils.yAxes` |
+| `ui/src/app/shared/components/chart/chart.constants.ts` | Chart-Konstanten für Achskopf (80 °C) |
+| `ui/src/app/app-routing.module.ts`, `edge/history/Controller/controller.module.ts`, `edge/history/history.component.html`, `edge/live/live.component.html`, `edge/live/live.module.ts` | Routing- und Modulregistrierung des neuen HeatPump-Moduls |
+| `AGENTS.md` (Repo-Wurzel) | Integrationsleitfaden Wärmepumpe/Heizstab (4a160e5d17, 7594c6b3db, aa21ed095f, 8c2b38d416) |
+
+**Protokolle:** Modbus TCP (FC3 Read Holding Registers, FC4 Read Input Registers, FC6 Write Single Register). Keine HTTP-, MQTT- oder CAN-Integration in diesem Projekt.
+
+### 1.4 Abhängigkeiten und Build
+
+- Java/OSGi-Bundles im bnd-Layout des OpenEMS-Main-Repo (Gradle-Build des Upstream, im Projektverlauf genutzt: `gradlew` mit `build` und Bündel-Tests).
+- Angular-UI im Verzeichnis `ui/` (TypeScript, Karma-Testrunner, Prettier, ESLint, `tsc`).
+- Abhängige Framework-Klassen: `io.openems.edge.common.component.OpenemsComponent`, `io.openems.edge.bridge.modbus.api.task.{FC3ReadRegistersTask,FC4ReadInputRegistersTask,FC6WriteRegisterTask}`, `io.openems.edge.common.sum.Sum`, `io.openems.edge.controller.api.Controller`, `io.openems.edge.ess.api.*` (indirekt über Sum), `io.openems.edge.meter.api.ElectricityMeter`.
+- Externe Dokumentation: NEO-RKM-Installationshandbuch 7734937, Kapitel 7.1, Tabellen 4+5; referenziert wird außerdem die externe Home-Assistant-Integration `ha-broetje-neo` (readme.adoc).
+
+---
+
+## 2. Umsetzung im Detail
+
+### 2.1 Nature `heat.api` (ManagedHeatPump)
+
+`ManagedHeatPump` (Interface, erbt `ElectricityMeter` + `OpenemsComponent`) definiert die geräteunabhängige Schnittstelle:
+
+- **Channels** (PersistencePriority überwiegend HIGH):
+  - `OPERATING_STATE` (`HeatPumpOperatingState`): Betriebszustand.
+  - `THERMAL_POWER` (W): thermische Leistung.
+  - `ACTION` (`HeatPumpActionType`): aktuell angewandte Aktion.
+  - `ACTION_POWER` (W): aktuell angeforderte elektrische Leistung.
+- **Methoden:**
+  - `getHeatPumpAbilities()`: liefert `ApplyPower`-Profil und Mindestlauf-/Sperrzeiten oder `null`, wenn das Gerät nicht verfügbar ist (Controller stellen die Steuerung daraufhin ein).
+  - `apply(HeatPumpAction)`: Aktion ausführen.
+  - `isReadOnly()`: Schreibschutz-Flag des Treibers.
+
+`HeatPumpProfile` enthält:
+
+- `ApplyPower` (sealed interface) mit den Profilen `Continuous(minPower, maxPower, fit)` und `SgReady(recommendationPower, forcePower)`. Damit unterstützt die Nature sowohl stufenlos geregelte Verdichter (Brötje NEO) als auch SG-Ready-artige Geräte.
+- `HeatPumpAbilities(applyPower, minRunTime, minOffTime, canApplyPower())`.
+- `HeatPumpAction` (sealed): `OWN_CONTROL` (Gerät eigene Regelung), `LOCK` (EVU-Sperre), `Power(power, force)` mit den Aktionstypen `POWER` bzw. `FORCE_POWER`.
+
+`HeatPumpOperatingState`: `UNDEFINED`, `OFF`, `SPACE_HEATING`, `DOMESTIC_HOT_WATER`, `COOLING`, `DEFROST`, `BLOCKED`, `FAULT`, mit `isRunning()`.
+
+Zusätzlich stellt das Bundle die generische `Heat`-Nature bereit (`STATUS` mit Status-Enum, `TEMPERATURE`, `TARGET_TEMPERATURE`, `REMAINING_HEAT_ENERGY` mit `RemainingHeatEnergyCalculator`) sowie `HeatPumpActionType`, `Status` und das Test-Dummy `DummyManagedHeatPump`.
+
+### 2.2 Simulator.HeatPump
+
+Unterpaket in `io.openems.edge.simulator`:
+
+- `SimulatorHeatPumpImpl` (Factory-PID `Simulator.HeatPump`): implementiert `ManagedHeatPump`; akzeptiert `HeatPumpAction`s und setzt sie im Modell um.
+- `HeatPumpModel`: Speichermodell mit Gebäudelast, Carnot-basiertem COP (Konfiguration `carnotEfficiency` in Prozent, intern /100), Hysterese um Soll-Speichertemperatur (in Zehntel-K), Mindestlauf- und Mindestsperrzeiten.
+- Verhalten: `LOCK` führt zu `BLOCKED` (Meldebild, Commit c1ec93f57e); nicht erzwungene Leistungsvorgaben (`force=false`) werden bei fehlender Freigabe nicht umgesetzt ("honor non-forced power requests", c1ec93f57e).
+- Tests: `HeatPumpModelTest`, `SimulatorHeatPumpImplTest`, `MyConfig`.
+
+### 2.3 Controller.HeatPump.Single
+
+OSGi-Factory `Controller.HeatPump.Single`, eine Instanz je Wärmepumpe. **Konfiguration** (`single/Config.java`):
+
+| Parameter | Typ | Default | Bedeutung |
+|---|---|---|---|
+| `id`, `alias`, `enabled` | Standard | `heatPump0` bzw. leer/true | Component-Kennung |
+| `mode` | Enum `Mode` | [TODO / In Git nicht eindeutig belegt] | `OWN_CONTROL`, `SURPLUS`, `FORCE`, `SMART` |
+| `heatPump_id` | String | [TODO / In Git nicht eindeutig belegt] | ID der Wärmepumpe (ManagedHeatPump) |
+| `storageVolume` | int | 500 l | Speichervolumen für das Energieplanungsmodell |
+| `minStorageTemperature` | int | 35 °C | untere Hysterese-Grenze |
+| `maxStorageTemperature` | int | 55 °C | obere Hysterese-Grenze |
+| `averageHeatDemand` | int | 2000 W | mittlerer Wärmebedarf |
+| `estimatedCop` | int | 35 (→ 3,5) | geschätzter COP in Zehnteln, Minimum 10 (= COP 1,0), Commit f1e17cc337 |
+
+**Implementierung** (`ControllerHeatPumpSingleImpl`):
+
+- `run()` ist leer. Die eigentliche Steuerlogik liegt bewusst im Cluster-Controller (siehe ADR-5); der Single-Controller liefert nur seine Parameter und führt die Aktion aus.
+- `getParams()`: liefert `Params` (Mode, Abilities, ctrlSingleId); wenn die Wärmepumpe nicht verfügbar ist (Abilities = null), wird der AntiCycling-Zustand zurückgesetzt und die Controller-Channels werden auf null gesetzt (Commits 1990fde87f, 7e4f222cd5).
+- `apply(mode, action)`: führt die Cluster-Entscheidung aus, mit `AntiCycling`-Guard. Bei `readOnly`-Wärmepumpen wird die Aktion nur "im Schatten" angezeigt, nicht an das Gerät gegeben (Schattenbetrieb; dokumentiert in 0e1d17b653).
+- `AntiCycling`: Schutzkurve gegen Kurzzyklen, States `IDLE`, `POWER`, `START_DELAY` (60 s), `MIN_OFF_TIME`. Nach Wiederkehr der Verfügbarkeit wird die Startverzögerung auch für erzwungene Anfragen erneut aktiviert (b56f5ee249, "arm the start delay after unavailability, even for force").
+- `EnergyScheduler`: Nur im Mode `SMART` aktiv. Berechnet je Planungsperiode (Framework-Typ `EshWithDifferentModes`), ob `SURPLUS` oder `FORCE` günstiger ist, anhand eines einfachen Speichermodells: Kapazität = `storageVolume` × ΔT × `WATER_HEAT_CAPACITY` (1,163 Wh/(l·K)). Der geschätzte COP wird auf mindestens `MIN_COEFFICIENT_OF_PERFORMANCE` 1.0 begrenzt (f1e17cc337). Der Channelname des Energy Schedulers leitet sich von der `heatPump_id` ab (34c846510f).
+
+### 2.4 Controller.HeatPump.Cluster
+
+OSGi-Factory `Controller.HeatPump.Cluster`, genau ein Cluster-Controller pro System. **Konfiguration** (`cluster/Config.java`): nur `ctrl_ids` (String[]), die Reihenfolge definiert die Priorität der Surplus-Zuteilung.
+
+**Implementierung** (`ControllerHeatPumpClusterImpl`):
+
+- Referenzen: `Sum` (für `GridActivePower`, `EssDischargePower`) und dynamische `@Reference(name="ctrls", cardinality=MULTIPLE, policy=DYNAMIC, policyOption=GREEDY, target="(&(id=${config.ctrl_ids})(enabled=true))")` auf alle Single-Controller; die Reihenfolge von `ctrl_ids` wird per `Comparator` wiederhergestellt.
+- `run()` (jeder Cycle): 1. `getParams()` aller Controller einsammeln (null-Einträge herausgefiltert), 2. `PowerDistribution.calculate(params, gridActivePower, essDischargePower)`, 3. Ergebnis-Surplus in den Channel `SURPLUS_POWER` schreiben, 4. je Controller `apply(mode, action)` aufrufen.
+- `PowerDistribution` (record `actions`, `surplus`): Basiseinordnung je Mode: `FORCE` → `Power(maxPower, force=true)`, falls `canApplyPower()`, sonst `OWN_CONTROL`; `OWN_CONTROL`, `SURPLUS`, `SMART` → `OWN_CONTROL`. Danach Surplus-Verteilung über `SurplusDistribution`.
+- `SurplusDistribution`:
+  - `calculateSurplus`: Summe der Leistungsfähigkeiten der SURPLUS-Wärmepumpen minus `gridActivePower` (Zukauf positiv) minus `essDischargePower` (Entladung positiv; negatives Vorzeichen = Batterieladung konsumiert Überschuss), untere Grenze 0. Das entspricht bewusst der EVSE-Surplus-Logik; die Konkurrenz mit der Batterieladung ist in 0159f2601c dokumentiert.
+  - `distribute`: Zuteilung des Surplus per `fit()` in der Prioritätsreihenfolge von `ctrl_ids`.
+  - Read-only-Wärmepumpen erhalten nie Surplus (230732b43d), ihre theoretische Entscheidung ("Schatten-Entscheidung") wird aber angezeigt (ce87ae9c84).
+
+### 2.5 Treiber Heat.Broetje.Neo
+
+Bundle `io.openems.edge.heat.broetje`, Factory-PID `Heat.Broetje.Neo`. Implementiert `HeatBroetjeNeo`, `ManagedHeatPump`, `Heat`, `ElectricityMeter`, `ModbusComponent`, `OpenemsComponent`, `TimedataProvider`, `EventHandler`.
+
+**Konfiguration** (`neo/Config.java`):
+
+| Parameter | Typ | Default | Bedeutung |
+|---|---|---|---|
+| `id`, `alias`, `enabled` | Standard | `heatPump0` | Component-Kennung |
+| `modbus_id` | String | `modbus0` | Modbus-Bridge |
+| `modbusUnitId` | int | 1 | Unit-ID des NEO-RKM |
+| `readOnly` | boolean | **true** | Nur-Lesen-Modus: es existiert dann überhaupt kein FC6-Task (kein Schreibzugriff) |
+| `minPower` / `maxPower` | int | 800 / 3500 W | elektrischer Verdichterbereich, als Abilities gemeldet |
+| `minRunTimeSeconds` / `minOffTimeSeconds` | int | 1200 / 600 s | Mindestlauf-/sperrzeit, als Abilities gemeldet |
+| `writeIntervalSeconds` | int | 10 | Schreibintervall, Code-Minimum 5 s (NEO-RKM-Anforderung) |
+| 16 × `read*` Schalter | boolean | false | Optionale Registergruppen (siehe unten) |
+
+**Modbus-Protokoll** (`HeatBroetjeNeoImpl.defineModbusProtocol()`):
+
+| Task | FC | Startregister | Priority | Umfang |
+|---|---|---|---|---|
+| Temperaturen + Zustände | FC4 | 10 | HIGH | Pflichtgruppe (u. a. Reg 10-13, 25-33, 41) |
+| Energie + Leistung | FC4 | 60 | HIGH | Pflichtgruppe (Reg 60-75: Energien, ActivePower 70/71, ThermalPower 74/75, Reg 68 gesamt el. Energie) |
+| Betriebsart | FC3 | 100 | LOW | Reg 100 OperatingMode |
+| Betriebsstunden (optional) | FC4 | 42 | LOW | Reg 42-45 (WW 42-43, HZG 44-45) |
+| Holding (optional) | FC3 | 101 | LOW | Reg 101-106 |
+| Externe Anforderung (optional) | FC3 | 117, 127 | LOW | Flags |
+| Drehzahlsollwert (optional) | FC3 | 126 | LOW | Reg 126 |
+| Sensor-Overrides (optional) | FC3 | 129 | LOW | Reg 129-134 |
+| Zweite Stufe (optional) | FC3 | 147 | LOW | Reg 147-148 |
+| Schreiben | FC6 | 125, 149, 150 | (nur readOnly=false) | Leistungssollwert, EVU-Sperre Wert/Aktivierung |
+
+**Kanal-Register-Mapping** (`HeatBroetjeNeo.ChannelId`, Auszug der Pflichtkanäle):
+
+| Channel | Register | Typ/Skalierung |
+|---|---|---|
+| `OUTDOOR_TEMPERATURE` | 10 | INT16 × 0,1 °C |
+| `DOMESTIC_HOT_WATER_TEMPERATURE` | 11 | INT16 × 0,1 °C |
+| `FLOW_TEMPERATURE` | 12 | INT16 × 0,1 °C |
+| `RETURN_TEMPERATURE` | 13 | INT16 × 0,1 °C |
+| `COMPRESSOR_RUNNING` | 25 | Flag (>0) |
+| `DEVICE_FAULT` | 26 | Flag (>0), Level FAULT |
+| `DEFROST_VALVE_ACTIVE` | 27 | Flag (>0) |
+| `COMPRESSOR_SPEED` | 29 | Promille |
+| `COEFFICIENT_OF_PERFORMANCE` | 30 | × 0,1 |
+| `GRID_OPERATOR_RELEASE` | 32 | Flag (>0) |
+| `DEMAND` | 41 | Enum `Demand`: NONE(0), COOLING(10), SPACE_HEATING(20), DOMESTIC_HOT_WATER(30) |
+| `OPERATING_MODE` | 100 (FC3) | Enum `OperatingMode`: OFF(0), AUTOMATIC(1), COOLING(2), SUMMER(3), CONTINUOUS(4), SETBACK(5), HOLIDAY(6), PARTY(7), SCREED_DRYING(8), GRID_OPERATOR_LOCK(9), MAIN_SWITCH_OFF(10) |
+| `THERMAL_ENERGY_HEATING` | 60 | UINT32 kWh → Wh via SCALE_FACTOR_3 |
+| `ELECTRIC_ENERGY_HEATING` | 62 | UINT32 kWh → Wh via SCALE_FACTOR_3 |
+| `THERMAL_ENERGY_DHWS` | 64 | UINT32 kWh → Wh via SCALE_FACTOR_3 |
+| `ELECTRIC_ENERGY_DHWS` | 66 | UINT32 kWh → Wh via SCALE_FACTOR_3 |
+| `THERMAL_ENERGY_TOTAL` | 72 | UINT32 kWh → Wh via SCALE_FACTOR_3 |
+| `ACTIVE_POWER` (aus ElectricityMeter) | 70/71 | Gesamtelektrische Leistung (nicht nur Verdichter, geräteverifiziert) |
+| `THERMAL_POWER` (aus ManagedHeatPump) | 74/75 | Doubleword, thermische Leistung |
+| `POWER_SETPOINT` (WRITE_ONLY) | 125 | W, Bedarfsprofil 3 |
+| `GRID_OPERATOR_RELEASE_VALUE` (WRITE_ONLY) | 149 | 0 = Sperre |
+| `GRID_OPERATOR_RELEASE_ACTIVATE` (WRITE_ONLY) | 150 | Aktiviert 149 |
+
+**Optionale Registergruppen** (je ein `read*`-Konfigurationsschalter, alle nur bei aktivem Schalter im Polling, Prioritäten LOW/MEDIUM): Drücke 21/22 (`readPressures`; Bezeichnung/Einheit am Gerät offen), Quellentemperaturen 15/16 (`readSourceTemperatures`), Kältekreistemperaturen 17-20 Ansaug/Verdampfung/Kondensation/Heißgas (`readRefrigerantTemperatures`), Pumpen 23/24 (`readPumpFlags`), Volumenstrom 28 (`readFlowRate`; Einheit offen), Frischwassertemperatur 31 (`readFreshWaterTemperature`), verzögerte Außentemperatur 33 (`readDelayedOutdoorTemperature`), Mischer-Sollwerte 35/36 (`readMixerCircuitSetpoints`), Expansionsventil 40 (`readExpansionValve`), Betriebsstunden 42-45 (`readOperatingHours`, Reg 42-43 = WW-Betrieb, SP 171; Reg 44-45 = HZG-Betrieb, SP 172; NEO-RKM-Handbuch 7734937 Tab. 4), Holding 101-106 (`readHoldingRegisters`), Drehzahlsollwert 126 (`readSpeedSetpoint`), externe Anforderung 117/127 (`readExternalRequest`), Sensor-Simulationen 129-134 (`readExternalSensorOverrides`), zweite Stufe 147/148 (`readSecondStage`).
+
+**Steuer- und Robustheitslogik:**
+
+- **Read-only-Modus (Default):** Ohne FC6-Task finden keinerlei Modbus-Schreibzugriffe statt. `getHeatPumpAbilities()` meldet das Profil trotzdem ("Schattenbetrieb", fb81d6757e), Controller-Entscheidungen bleiben in den Controller-Channels sichtbar; `apply()` ignoriert Aktionen; nie werden Aktionen gemeldet, die nicht angewandt wurden.
+- **Fallback:** Wenn in einem Cycle kein Controller handelt, fällt der Treiber auf die Geräte-Eigenregelung zurück (Register 125 = 0, Register 150 = 0), ebenso bei `OwnControl` und `Lock` (4036f7d783).
+- **SetpointHandler:** `MIN_WRITE_INTERVAL` 5 s. Ein neuer Sollwert wird erst berechnet, nachdem der vorherige Schreibvorgang vom Gerät bestätigt wurde (Callback `onWriteExecuted` an allen drei FC6-Tasks) und seit dieser Bestätigung das Intervall vergangen ist. Nicht schreibbare Sollwerte werden verworfen (kein Burst nach Kommunikationsrückkehr). Eine `Power`-Aktion hebt eine vorherige Sperre explizit auf (80c5fac1b0).
+- **AvailabilityWatchdog:** Die Modbus-Bridge meldet `ModbusCommunicationFailed` erst nach zehn entprellten Fehlern mit wachsenden Pausen (im Simulatorversuch ca. 2 Minuten nach Verbindungsverweigerung, über 3 Minuten bei stiller Nicht-Erreichbarkeit). Der Treiber beobachtet daher selbst seine Pflichtkanäle (Register 25 `COMPRESSOR_RUNNING` und Register 70 `ACTIVE_POWER`): Solange sie ungültig sind, werden keine Sollwerte berechnet und pendent Werte verworfen; nach 30 s ohne gültige Lektüre gilt die Wärmepumpe als nicht verfügbar (`getHeatPumpAbilities()` = null). Nach Wiederkehr (und nach Edge-Start) wird als erster Schreibvorgang der Eigenregelungs-Fallback gesetzt; Controller-Aktionen folgen erst nach dessen Bestätigung (`recoveryPending`-Mechanismus).
+- **OperatingStateMapper:** Abbildung der Geräte-Signale auf `HeatPumpOperatingState`: Register 26 > 0 → FAULT; gesperrt (Reg 32/100) → BLOCKED; `Demand`-Auswertung mit `DEFROST_VALVE_ACTIVE` (nur wenn nicht Kühlen) → DEFROST; `Demand` SPACE_HEATING/DOMESTIC_HOT_WATER/COOLING direkt; NONE/UNDEFINED mit laufendem Verdichter → SPACE_HEATING, sonst OFF; fehlende Signale → UNDEFINED.
+- **Status-Ableitung (`mapStatus`):** Der Heat-Nature-Status EXCESS wird nur gemeldet, wenn eine Power-Aktion angewandt wurde und der Verdichter läuft (8dd8dea149, c0ecc0994f); sonst RUNNING/OFF je Zustand (748903c19a).
+- **Sentinel-Werte:** Temperaturrohwerte ≤ −500 (0,1 °C) bedeuten "kein Sensor" und werden unterdrückt (ca08352598; am Gerät wurde −1000 auf Register 31 beobachtet).
+
+**Verifizierte Gerätefakten** (readme.adoc, gemessen an BLW NEO 12 B mit NEO-RKM, Messfenster 10 Minuten; diese Messung ist als lokal dokumentiertes Projekt-Wissen im Repo eingecheckt):
+
+- Modbus TCP ist ab Werk deaktiviert und muss am NEO-RKM aktiviert werden.
+- 13 Polls über 69 Channels mit 0 Modbus-Fehlern und 0 FC6-Requests im Read-only-Betrieb.
+- Energieregister in kWh, Kanäle in Wh via SCALE_FACTOR_3 (Register 68 = 1221 kWh, Geräte-Web-UI 1221,9 kWh).
+- Register 70 ist die gesamte elektrische Leistung (3,62 kW gemessen, Web-UI 3,63 kW), nicht nur der Verdichter.
+- Thermische Leistung (74/75) blockfehlerfrei als Doubleword lesbar (7,8 bis 8,1 kW).
+- Betriebsstunden: Reg 42-43 WW (SP 171), Reg 44-45 HZG (SP 172), Einheit h.
+- Die Geräte-Web-UI blieb während der Edge-Verbindung stabil.
+- Das NEO-RKM verlangt ein Schreibintervall von mindestens 5 s.
+
+**Bekannte Grenzen** (readme.adoc "Known Limitations"):
+
+- Beim Deaktivieren der Komponente wird kein finaler Eigenregelungs-Sollwert geschrieben (Deaktivierung ist synchron).
+- Der Schreibpfad (Leistungssollwert, EVU-Sperre) wurde noch nicht am echten Gerät verifiziert.
+
+### 2.6 UI
+
+**Live-Modul** (`ui/src/app/edge/live/Controller/HeatPump/`):
+
+- `shared/shared.ts`: `FACTORY_ID_HEAT_BROETJE_NEO = "Heat.Broetje.Neo"`, `isHeatBroetjeNeo(component)` (Factory-Gate für alle Broetje-spezifischen UI-Elemente), UI-Enums `HeatPumpOperatingState`, `OperatingMode`, `Demand`, Label- und Farb-Konverter (`CONVERT_OPERATING_STATE_TO_LABEL`, `getOperatingStateColor`, `CONVERT_OPERATING_MODE_TO_LABEL`, `CONVERT_DEMAND_TO_LABEL`, `CONVERT_FAULT_TO_LABEL`, `CONVERT_BOOLEAN_TO_ON_OFF`, `CONVERT_THOUSANDTH_TO_PERCENT`), locale-bewusster `CONVERT_COP` (formatiert 1,0-2 Dezimalstellen, deutsch "3,5"), `getFlatChannelAddresses` (Reihenfolge: OperatingState, ActivePower, ThermalPower, Temperature, bei Brötje zusätzlich OperatingMode, COP, WW-Temperatur, Außentemperatur, Vorlauf, Rücklauf) und `getModalChannelAddresses` (inkl. aller aktivierten optionalen Registergruppen). Nicht verfügbare Kanäle werden auf der Karte ausgeblendet (3a0315ba08, 76aed5f09a, `hasChannelValue`).
+- `HeatPump.ts` (+ flat/, modal/): Live-Karten-Logik; Widget-Registrierung über `WidgetNature io.openems.edge.heat.api.ManagedHeatPump` (widget.ts), damit taucht jede ManagedHeatPump-Komponente automatisch auf.
+- `i18n/` in 9 Sprachen: Labels für Betriebszustände, Betriebsarten, Bedarf, Energie (Heizen/Warmwasser thermisch/elektrisch/gesamt), COP ("Leistungszahl (COP)"), Betriebsstunden ("Betriebsstunden Warmwasser/Heizen", ab16eff56c), optionale Register (Namespace OPTIONALE_REGISTERS, 57f6a23feb), Fehlerzustände.
+
+**History-Modul** (`ui/src/app/edge/history/Controller/HeatPump/`), drei Tabs:
+
+1. **Temperaturen** (`chart-data.ts: getTemperaturesChartData`, `temperatures-chart.ts`): 5 Serien (Außentemp BLAU, Vorlauf ROT, Rücklauf ORANGE, WW TÜRKIS, Heißwasser GREEN; Brötje-gated, sonst nur die generische Heat-Nature-Temperatur). Zehntel-°C-Historiedaten werden ×100 zu °C. Separate Stacks 0-4, sodass die Tages-/Monatsbalken im Balkenmodus nebeneinander stehen; `suggestedMax: 80` als Achskopf (Kämmung für Vorlauf max. ca. 65 °C). `temperatures-chart.ts` delegiert `loadBarChart` an `loadTimeLineChart`: Monatsansicht = Tagesmittel, Jahresansicht = Monatsmittel (236026bfb3, Konsolidierung mit ConsolFun.AVERAGE in rrd4j).
+2. **Leistung & Energie** (`getPowerEnergyChartData`, `power-energy-chart.ts`): Tagesansicht als Linie (ActivePower BLAU, ThermalPower GREEN). Balkenmodus (Monat/Jahr): Brötje zeigt den Energiesplit (ThermalEnergyHeating ROT, ElectricEnergyHeating ORANGE, ThermalEnergyDhws TÜRKIS, ElectricEnergyDhws GELB; thermische und elektrische Energie in getrennten Stacks 0/1); generische Komponenten zeigen stattdessen ActiveConsumptionEnergy als einzigen Balken. Der generische Fallback-Energiekanal wird immer mitabgefragt, auch im Liniemodus, damit die Energie-Anfrage beim Umschalten nicht fehlt (16231ae32b).
+3. **COP** (`getCopChartData`, `cop-chart.ts`, Stand c160645746): Eingänge: `CoefficientOfPerformance` als Power-Kanal, bei Brötje zusätzlich `ThermalEnergyTotal` und `ActiveConsumptionEnergy` als Energiekanäle. Der Output-Converter zweigt: In der Tagesansicht (Linie) wird der COP-Kanal ×1000 dargestellt; im Balkenmodus (Monat/Jahr) wird der Bucket-COP als Energieverhältnis ΔThermal/ΔElectric berechnet (dimensionslos, kein ×1000), energetisch gewichteter "COP im Betrieb" ohne Stillstands-Nullen; ein Bucket ohne elektrische Energie (null oder 0, z. B. komplett gesperrter Tag) erhält keinen Balken statt eines falschen 0-Balkens. `cop-chart.ts` ist seit c160645746 factory-abhängig: Brötje nutzt den nativen Energiepfad `super.loadBarChart` (Abfrage `queryHistoricTimeseriesEnergyPerPeriod`), generische Komponenten den Timeline-Pfad (Kanal-Durchschnitt, als Balken gerendert).
+
+**Navigation:** `navigation.service.ts` erweitert `hasWritableHeatComponents` um `Heat.Broetje.Neo` (4a644d4cec): existiert eine schreibbare Brötje-Komponente (readOnly=false), schaltet die UI auf die neue Navigation um. Voraussetzung ist das Feature-Flag der neuen Navigation im jeweiligen FEMS-Build [TODO / In Git nicht eindeutig belegt: Flag-Name im UI-Repo].
+
+**Detailseite in der neuen Navigation** (`ui/src/app/edge/live/Controller/HeatPump/new-navigation/`; nach dem UI-Entwurf vom 2026-12-05 gebaut, im Working Tree auf `w/ui2` vorhanden, Commit [TODO / In Git nicht eindeutig belegt]):
+
+- `heat-pump-home.ts` (`ControllerHeatPumpHomeComponent`, Standalone): rendert je Wärmepumpe eine eigene Detailseite: groß dargestellte Statuszeile (`OperatingState` mit `CONVERT_OPERATING_STATE_TO_LABEL`), darunter ein eingebetteter Tages-Chart über die Standalone-Komponente `ControllerHeatPumpPowerEnergyChartComponent` (via `ngComponentOutlet`, `isOnlyChart`, 35 % der Ansichtshöhe) sowie ein Datenraster (`heat-pump-data-grid.ts`).
+- `heat-pump-history.ts`: eigene Historie-Seite mit den drei bekannten Charts (Temperaturen, Leistung & Energie, COP).
+- Die Standalone-Chart-Komponenten in `new-navigation/chart/` (`power-energy-chart.ts`, `temperatures-chart.ts`, `cop-chart.ts`) kapseln dieselben Chart-Daten-Funktionen des History-Moduls (`getPowerEnergyChartData`, `getTemperaturesChartData`, `getCopChartData`), damit Detailseite, Historie-Seite und klassisches Historiemodul identische Kurven zeigen.
+- Entworfen als reine Neu-Anordnung bestehender Kanäle und Labels (keine neuen Kanäle); Vorlage war der HTML-Entwurf vom 2026-12-05.
+
+**Globale UI-Erweiterungen:** `HistoryUtils.yAxes.suggestedMax` (utils.ts), `chart.constants.ts` (80 °C-Achskopf für Temperaturcharts, `ca383735eb`), Registrierung des Moduls in `controller.module.ts`, `app-routing.module.ts`, `live.module.ts`, `history.component.html`, `live.component.html`, `edgeconfig.spec.ts`, `navigation.service.spec.ts`.
+
+---
+
+## 3. Architektur- und Designentscheidungen (ADRs)
+
+**ADR-1: Generische Nature `ManagedHeatPump` nach EVSE-Vorbild.** Statt ein Gerätemodul mit eigener Steuerlogik zu bauen, wurde eine geräteunabhängige Nature mit Profil (`ApplyPower`: Continuous vs. SgReady), Aktionen (`HeatPumpAction`: OWN_CONTROL/LOCK/Power) und Abilities (min/max, Mindestzeiten) geschaffen, strukturell angelehnt an `EvcsProfile`/`Evcs` des EVSE-Stacks. Alternative: ein monolithischer Wärmepumpen-Controller je Gerät. Abgelehnt, weil mehrere Wärmepumpen, gemischte Geräte (Continuous und SG-Ready) und Schattenbetrieb otherwise nicht abbildbar wären. Belegt: d3f00c5f08, Struktur von `HeatPumpProfile`.
+
+**ADR-2: `readOnly = true` als Default; Schreibschutz ohne Modbus-Task.** Im Read-only-Modus existiert der FC6-Task gar nicht, es gibt also keine Schreibzugriffe "per Konvention", sondern technisch keine. Gleichzeitig meldet der Treiber seine Abilities weiter (Schattenbetrieb), sodass Controller-Entscheidungen sichtbar und simulierbar bleiben, ohne das Gerät zu beeinflussen (fb81d6757e, 230732b43d). Trade-off: die UI kann Schatten-Entscheidungen nicht vom realen Betrieb unterscheiden; gelöst durch Anzeige nur tatsächlich angewandter Aktionen.
+
+**ADR-3: Eigener AvailabilityWatchdog statt `ModbusCommunicationFailed`.** Die Modbus-Bridge entprellt (10 Fehler in Serie, wachsende Pausen; gemessene Latenz 2 bis über 3 Minuten bis zur Meldung). Für eine steuerbare Wärmepumpe ist das zu träge. Der Treiber überwacht daher selbst zwei Pflichtkanäle (Register 25 und 70) mit 30-s-Timeout und meldet über `getHeatPumpAbilities() = null` die Nichtverfügbarkeit an die Controller. Belegt: 8dd8dea149, 223ef291de, 8c2b38d416 (AGENTS.md-Empfehlung für künftige Modbus-Wärmepumpen-Treiber).
+
+**ADR-4: Bestätigtes Schreibintervall und Burst-Schutz.** Das NEO-RKM verlangt mindestens 5 s zwischen Schreibvorgängen. Der `SetpointHandler` berechnet den nächsten Sollwert erst nach Bestätigung des vorherigen Schreibens plus Intervall; verworfene Werte werden nie nachgeholt. Nach Wiederkehr der Kommunikation wird zuerst der Eigenregelungs-Fallback geschrieben, bevor Controller-Eingriffe folgen (recoveryPending). Belegt: 8dd8dea149, f3493969bd-Tests.
+
+**ADR-5: Steuerlogik im Cluster, Single nur als Param- und Guard-Lieferant.** `ControllerHeatPumpSingleImpl.run()` ist leer; der Cluster sammelt Params und entscheidet zentral. Grund: Surplus-Verteilung ist ein systemweites Problem (Grid/ESS), eine Einzelentscheidung wäre inkonsistent. Die dynamische GREEDY-Referenz mit `ctrl_ids`-Priorität erlaubt Nachrüsten von Wärmepumpen ohne Cluster-Rekonfiguration.
+
+**ADR-6: Surplus-Modell analog EVSE.** Surplus = Σ(fähige SURPLUS-WP-Leistung) − GridActivePower − EssDischargePower, untere Grenze 0; Batterieladen konsumiert Überschuss zuerst. Belegt: 0159f2601c. Alternative (Surplus ohne ESS-Berücksichtigung) wurde verworfen, da sie Doppelverbrauch erzeugen würde.
+
+**ADR-7: SMART-Modus mit einfachem Speichermodell statt Preis-API.** Der EnergyScheduler bewertet je Periode SURPLUS vs. FORCE anhand Kapazität = Volumen × ΔT × 1,163 Wh/(l·K) und geschätztem COP (min 1,0). Belegt: f1e17cc337, 0e1d17b653.
+
+**ADR-8: Optionale Registergruppen als read*-Schalter.** 16 Konfigurationsschalter je Registergruppe, um die Modbus-Pollinglast und die Datenmenge (rrd4j-Persistenz) an den Bedarf anzupassen; unbekannte Einheiten (Reg 21/22, 28, 40) sind im Channel-Doc als "to be verified on the device" markiert statt geraten zu werden.
+
+**ADR-9: COP im Balkenmodus als Energieverhältnis, nicht als Kanal-Durchschnitt.** Der Kanal-Durchschnitt über Stillstands-Nullen würde den COP künstlich drücken. Seit c160645746 wird bei Brötje der Bucket-COP als ΔThermalEnergyTotal/ΔActiveConsumptionEnergy berechnet und der native `loadBarChart`-Energiepfad genutzt; die Vorgängervariante (reine loadTimeLineChart-Delegation, 236026bfb3) blieb für generische Komponenten erhalten. Temperaturen bleiben Kanal-Durchschnitte (keine Energie-Aggregation möglich).
+
+**ADR-10: Gestapelter Branch-Stack mit Draft-PRs, Append-only.** Vier Branches mit PR-Kette (#6 → #7 → #9 → #10) auf einem CI-Basisbranch (`ci-base-develop`), damit jedes Modul isoliert review- und testbar ist, ohne den develop-Zweig zu belasten. Commits werden nur angehängt, nie umgeschrieben (Vier-Augen-Verifikation auf Byte-Ebene setzt stabile Hashes voraus). Hinweis: Die GitHub-Check-Runs auf den Fork-PRs sind trotz der Pushes leer geblendet; die Ursache ist [TODO / In Git nicht eindeutig belegt] (Stand der Prüfung: Actions-Tab des Forks, offen).
+
+**ADR-11: Formatter-Politik.** Der Edge-Code wurde vollständig mit dem Eclipse-Formatter überarbeitet (0e3e375e58, 09b73566d4, 642a2e6c6d "unnamed patterns"), Nachbesserungen in separaten "fix formatter deviations"-Commits (f84003e102, 6312e53ad0, 51542a980a, 95ce82dc1c). Ziel: Upstream-fähige, checkstyle-konforme Formatierung ohne inhaltliche Änderung.
+
+**ADR-12: Neutralisierung für späteren Upstream-Beitrag.** Interne Projektnamen/Referenzen wurden aus Kommentaren und Doku entfernt (1ffa13fc4f, c0ecc0994f, 642a2e6c6d, 57f6a23feb), die AGENTS.md um Wärmepumpen-Leitfäden ergänzt. Strategie: erst interne Fertigung (FEMS-Gitea), Upstream-Diskussion später (Projekt-Wissen).
+
+---
+
+## 4. Vollständige Chronologie der Entwicklung
+
+Autorenangaben wie in Git (darunter KI-Assistenten-Sessions als Committer: "Claude", "Vibe Nuage Agent"; die fachliche Freigabe und Nachbearbeitung erfolgte jeweils durch Martin Wagner, Projekt-Wissen).
+
+### 4.1 Vorphase
+
+- Basis: Upstream `develop` (b68bde5f93, 2026-11-07) bzw. Fork-Basis 591a1eb0a5 "FEMS Backports 2026-11-26 (#4146)".
+
+### 4.2 Nature + Simulator (`pr/heatpump-nature`, PR #6)
+
+| Datum | Commit | Beschreibung |
+|---|---|---|
+| 2026-11-09 | d3f00c5f08 | [Edge] Heat: new ManagedHeatPump nature and Simulator.HeatPump. Grundlage: Nature, Profile, Aktionen, Betriebsumgebung, Simulator-Modell. |
+| 2026-12-01 | c1ec93f57e | [Edge] Simulator.HeatPump: report BLOCKED on lock and honor non-forced power requests. Der Simulator bildet Sperr- und Nicht-Erzwingen-Verhalten realistischer ab. |
+| 2026-12-01 | aa55a1ade9 | [Docs] heat.api: fix readme formatting. |
+| 2026-12-03 | 0e3e375e58 | [Edge] Heat: apply Eclipse formatter, use unnamed patterns. Formatierungspolitik (ADR-11). |
+| 2026-12-03 | f84003e102 | [Edge] Heat: fix formatter deviations in heat.api. |
+| 2026-12-03 | 6312e53ad0 | [Edge] Heat: fix formatter deviations in simulator (Branch-Head). |
+
+### 4.3 Controller (`pr/heatpump-controller`, PR #7)
+
+| Datum | Commit | Beschreibung |
+|---|---|---|
+| 2026-11-09 | b7be2d484d | [Edge] Heat pump: new Controller.HeatPump.Single and Controller.HeatPump.Cluster. Erste Version des Cluster-Konzepts (ADR-5). |
+| 2026-12-01 | 34c846510f | [Edge] HeatPump.Single: use heat pump id for energy scheduler channel. |
+| 2026-12-01 | 1990fde87f | [Edge] HeatPump: reset anti-cycling state when heat pump becomes unavailable. |
+| 2026-12-01 | 0159f2601c | [Docs] HeatPump: document surplus competition with ESS charging. |
+| 2026-12-02 | 7e4f222cd5 | [Edge] HeatPump.Single: clear channels when heat pump becomes unavailable. |
+| 2026-12-02 | 230732b43d | [Edge] HeatPump.Cluster: do not allocate surplus to read-only heat pumps. Kern des Schattenbetriebs (ADR-2). |
+| 2026-12-02 | ce87ae9c84 | [Edge] HeatPump.Cluster: show shadow decision of read-only heat pumps in SURPLUS mode. |
+| 2026-12-02 | f1e17cc337 | [Edge] HeatPump.Single: limit estimated COP to at least 1.0, test Energy Scheduler channels. |
+| 2026-12-02 | 0e1d17b653 | [Docs] HeatPump: document shadow operation and COP limit. |
+| 2026-12-02 | 09b73566d4 | [Edge] HeatPump: apply Eclipse formatter, use unnamed patterns. |
+| 2026-12-03 | b56f5ee249 | [Edge] HeatPump.Single: arm the start delay after unavailability, even for force. Schutzkurve greift auch nach Verfügbarkeitslücken. |
+| 2026-12-03 | 51542a980a | [Edge] Heat: fix formatter deviations in controller.heatpump (Branch-Head). |
+
+### 4.4 Brötje-Treiber (`pr/heatpump-driver`, PR #9)
+
+| Datum | Commit | Beschreibung |
+|---|---|---|
+| 2026-11-27 | 4a160e5d17 | [Docs] AGENTS.md: add heat pump and heating element integration guidance. |
+| 2026-11-27 | 7594c6b3db | [Docs] AGENTS.md: clarify heating element vs heat pump references. |
+| 2026-11-27 | 3528a48d9d | [Edge] Heat.Broetje.Neo: port to new ManagedHeatPump nature. Treiber-Umbau auf die neue Nature. |
+| 2026-11-27 | 80c5fac1b0 | [Edge] Heat.Broetje.Neo: Power action explicitly releases a previous lock. |
+| 2026-11-27 | 6132b03747 | [Edge] Heat.Broetje.Neo: add NEO-RKM Modbus slave simulator for dry tests. Test-Sklave (TCP 1502, Unit-ID 1, komplette NEO-Registerkarte). |
+| 2026-11-27 | d887226449 | [Edge] Heat.Broetje.Neo: extend simulator with optional NEO registers. |
+| 2026-11-28 | 5ccc0e0a28 | [Edge] Heat.Broetje.Neo: add test/.gitignore per repo convention. |
+| 2026-11-28 | 6fa2dd6eb5 | [Edge] Heat.Broetje.Neo: register bundle in EdgeApp.bndrun. |
+| 2026-11-28 | ce8a329762 | [Edge] Heat.Broetje.Neo: add persistence priorities. |
+| 2026-11-30 | ca08352598 | [Edge] Heat.Broetje.Neo: suppress temperature sentinel values <= -500. |
+| 2026-12-01 | 4036f7d783 | [Edge] Heat.Broetje.Neo: reset power setpoint on own control and lock. |
+| 2026-12-01 | fb81d6757e | [Edge] Heat.Broetje.Neo: report abilities in read-only and never report unapplied actions. |
+| 2026-12-01 | 748903c19a | [Edge] Heat.Broetje.Neo: derive Heat status from operating state. |
+| 2026-12-01 | fead0efb23 | [Edge] Heat.Broetje.Neo: add fallback and communication failure tests. |
+| 2026-12-01 | 1ffa13fc4f | [Edge] Heat.Broetje.Neo: neutralize comments for upstream contribution. |
+| 2026-12-01 | aa21ed095f | [Docs] AGENTS.md: update heat pump guidance. |
+| 2026-12-01 | 64f3f987b1 | [Edge] Heat.Broetje.Neo: replace outdated open points with verified register facts. Erste geräteverifizierten Registerfakten. |
+| 2026-12-02 | c0ecc0994f | [Edge] Heat.Broetje.Neo: remove internal references; report fallback action and EXCESS status only on applied power. |
+| 2026-12-02 | 8dd8dea149 | [Edge] Heat.Broetje.Neo: availability watchdog, confirmed write interval, EXCESS only on power. Kern-ADRs 3 und 4. |
+| 2026-12-02 | 642a2e6c6d | [Edge] Heat.Broetje.Neo: neutralize internal references, apply Eclipse formatter. |
+| 2026-12-02 | 223ef291de | [Docs] Heat.Broetje.Neo: document verified device behavior and availability watchdog. |
+| 2026-12-02 | 8c2b38d416 | [Docs] AGENTS.md: recommend availability watchdog for Modbus heat pump drivers. |
+| 2026-12-03 | 95ce82dc1c | [Edge] Heat: fix formatter deviations in heat.broetje. |
+| 2026-12-04 | f3493969bd | [Edge] Heat.Broetje.Neo: make simulator counters dynamic and consistent with COP. Zähler-Updates über Daemon-Thread (5 s), COP 3,5 konsistent. |
+| 2026-12-04 | e8a3687a2a | [Edge] Heat.Broetje.Neo: document operating hours registers as WW/HZG per NEO-RKM manual (Branch-Head). Betriebsstundenkanäle als WW (Reg 42-43, SP 171) bzw. HZG (Reg 44-45, SP 172) dokumentiert; Javadoc, Config-Beschreibung, readme mit erhaltenem CRLF. |
+
+### 4.5 UI (`feature/heatpump-ui`, PR #10)
+
+| Datum | Commit | Beschreibung |
+|---|---|---|
+| 2026-11-28 | bd2f5248af | [UI] Add live widget for ManagedHeatPump (Heat.Broetje.Neo). |
+| 2026-11-28 | 4a24931b6d | [UI] Add history module for ManagedHeatPump with three tabs. |
+| 2026-11-28 | 7ddc438dc1 | [UI] HeatPump: fix i18n keys for operating mode / demand labels. |
+| 2026-11-28 | 35a58748c6 | [UI] HeatPump history: fix chart scaling for historic data. |
+| 2026-12-01 | 9002f2cdce | [UI] HeatPump: show device fault state correctly. |
+| 2026-12-01 | 3a0315ba08 | [UI] HeatPump: hide unavailable channel values. |
+| 2026-12-01 | e5453322aa | [UI] HeatPump history: gate channels by factory and show period energy. Brötje-Gating eingeführt. |
+| 2026-12-01 | f54cb6c5a5 | [UI] HeatPump: remove dead widget factory entry and duplicate translations. |
+| 2026-12-02 | b0f297d0ad | [UI] HeatPump: rename Kuer/FAULT_LEVEL i18n namespaces, avoid duplicate energy query, bar-mode fallback. |
+| 2026-12-03 | 57f6a23feb | [UI] HeatPump: replace remaining internal terms with optional-registers terminology. |
+| 2026-12-03 | 76aed5f09a | [UI] HeatPump: hide unavailable values on the flat widget, locale-aware COP. |
+| 2026-12-03 | 16231ae32b | [UI] HeatPump history: always query fallback energy channel, separate thermal/electric bars. |
+| 2026-12-04 | ca383735eb | [UI] HeatPump: polish live card order, labels and chart scale. |
+| 2026-12-04 | 4a644d4cec | [UI] force new navigation for writable Heat.Broetje.Neo components. ADR zur Navigation. |
+| 2026-12-04 | ab16eff56c | [UI] HeatPump: label operating hours as domestic hot water / heating. i18n in 9 Sprachen + Navigations-Javadoc. |
+| 2026-12-04 | 236026bfb3 | [UI] HeatPump: show daily/monthly averages for temperatures and COP in month and year view. Balkenmodus-Delegation an loadTimeLineChart, separate Stacks, 3 neue Specs. |
+| 2026-12-05 | c160645746 | [UI] HeatPump history: COP in month/year view as energy ratio thermal/electric (Branch-Head). ADR-9 umgesetzt: COP-Balken als Energieverhältnis, Brötje auf nativem Energiepfad (+113/−12 in 4 Dateien: chart-data.ts, chart-data.spec.ts, cop-chart.ts, cop-chart.spec.ts). |
+| 2026-12-05 | [TODO / In Git nicht eindeutig belegt] | [UI] HeatPump: Detailseite und Historie in der neuen Navigation (Standalone-Chart-Komponenten, Data Grid; siehe 2.6). Im Working Tree auf `w/ui2` vorhanden, Commit noch nicht verifiziert. |
+
+### 4.6 Nicht in Git befindliche Projekt-Ereignisse (als Projekt-Wissen gekennzeichnet)
+
+Diese Ereignisse sind nicht Gegenstand der Git-Historie, aber für das Verständnis des Projekts relevant (Quelle: lokale Projekt-Wissen-Datei und uncommittete `.vibe-reports`-Notizen; Aussagen daher nicht aus Git verifizierbar):
+
+- ECHTTEST am echten Gerät (read-only) mit Messfenstern, u. a. Sperrtest über SG-Ready am 04.12. (Registerreaktionen, keine Energie-Inkremente im Sperrfenster, saubere Wiederaufnahme) sowie Klärung des Monatsansichtsverhaltens (Balkenmodus fragt nur Energiekanäle ab).
+- Vier-Augen-Verifikation der Fork-Pushes auf Byte-Ebene. Seit Batch 5 (c160645746, Verifikation am 05.12.: BESTANDEN) als Blob-SHA-Vergleich zwischen Fork-Head und lokalem Worktree (4/4 Git-Blob-SHAs identisch); ersetzt den früheren MD5-Vergleich, da byte-exakte Dateiabrufe über die GitHub-API in der Verifikationsumgebung nicht mehr möglich sind. Gates laut Bericht: lint/tsc/build RC=0, Karma 631/631 (628 + 3), Prettier clean. Bericht: `.vibe-reports/politur-batch5-verifikation-2026-12-05.md`.
+- Batch-5-Auftragsdatei `.vibe-reports/politur-auftrag-batch5-cop-energieverhaeltnis-2026-12-05.md` (uncommittet).
+- Doku-Dateien ins Repository übernommen: `DOKUMENTATION_PROJEKT.md` und `ANLEITUNG_NUTZER.md` wurden am 05.12. abends (Frontmatter entfernt) nach `C:\git\openems` kopiert; Commit durch den Autor. Die um die Ereignisse des 06.12. ergänzte Fassung muss erneut übernommen werden.
+- Kommunikation (05./06.12.): LinkedIn-Update-Beitrag finalisiert (Kern: lesender Modbus-Zugriff fertig und validiert, elektrische Leistungsvorgabe bewusst nicht aktiviert, thermische statt elektrischer Steuerung, SG-Ready-Empfehlungen als Ergänzung) sowie ein Screenshot des neuen UI-Designs mit dem tatsächlich gemessenen Tagesverlauf (elektrische und thermische Leistung) auf Basis eines echten FEMS-Screenshots erstellt.
+- Geparktes Feature (06.12., Projekt-Wissen): Status-/Bedarfanzeige im „Leistung & Energie"-Chart (Detailseite und Historie) als getreppte Linie auf einer zweiten Y-Achse. Framework-seitig direkt unterstützt (`DisplayValue.stepped` ist im `AbstractHistoryChart` durchgeschleift, `ChartAxis.RIGHT` vorhanden; die Kanäle `OperatingState` und `Demand` sind INTEGER-Enum-Kanäle mit PersistencePriority HIGH). Blocker: Register 41 (Bedarf) liefert am BLW Neo keine Werte, der `OperatingStateMapper` mappt laufende Geräte pauschal auf SPACE_HEATING; Warmwasser wäre nie sichtbar. Voraussetzung wäre Register 38 (WW-Vorrang) als neuer Kanal plus Mapper-Erweiterung und Geräteverifikation. Von Projektseite bewusst zurückgestellt.
+
+---
+
+## 5. Testing, Qualitätssicherung & Debugging
+
+### 5.1 Unit- und Komponententests (Edge)
+
+| Bundle | Testklassen | Umfang (zuletzt berichtet) |
+|---|---|---|
+| `io.openems.edge.heat.api` | `ManagedHeatPumpTest`, `RemainingHeatEnergyCalculatorTest` | 12/12 |
+| `io.openems.edge.simulator` (HeatPump) | `HeatPumpModelTest`, `SimulatorHeatPumpImplTest`, `MyConfig` | 50/50 gesamt, davon HeatPump 17/17 |
+| `io.openems.edge.controller.heatpump` | `single`: `AntiCyclingTest`, `ControllerHeatPumpSingleImplTest`, `EnergySchedulerTest`; `cluster`: `ControllerHeatPumpClusterImplTest`, `PowerDistributionTest`; je `MyConfig` | 29/29 |
+| `io.openems.edge.heat.broetje` | `AvailabilityWatchdogTest`, `BroetjeNeoModbusSlaveSimulatorTest`, `ConfigTest`, `HeatBroetjeNeoImplTest`, `HeatBroetjeNeoModbusProtocolTest`, `OperatingStateMapperTest`, `SetpointHandlerTest`, `MyConfig` | 57/57 |
+
+Quelle der Zähler: Vibe-Code-Ausführungsberichte in `.vibe-reports/` (lokal, uncommittet) sowie die Vier-Augen-Verifikation; die Testzahlen selbst sind nicht in Git gespeichert.
+
+**BroetjeNeoModbusSlaveSimulator** (im Test-Baum des Treiber-Bundles): ein vollständiger Modbus-TCP-Sklave (Port 1502, Unit-ID 1) mit der NEO-Registerkarte (FC4-Register 10-75, FC3/FC6 ab 100), COP 3,5, dynamischen Energiezählern (Daemon-Thread, 5-s-Takt, f3493969bd), statischer `createProcessImage()` für In-Memory-Tests (Testwerte 1234/56), `main()`-Einstieg mit Shutdown-Hook für manuelle Trockentests. Damit sind alle Treiberpfade ohne echtes Gerät testbar.
+
+### 5.2 UI-Tests
+
+- Karma-Specs: `HeatPump.spec.ts`, `flat.spec.ts`, `shared.spec.ts`, `modal.spec.ts` (Live), `chart-data.spec.ts`, `temperatures-chart.spec.ts`, `cop-chart.spec.ts` (History; die COP-Spec deckt seit c160645746 das Energieverhältnis ab), außerdem angepasste globale Specs (`edgeconfig.spec.ts`, `navigation.service.spec.ts`).
+- Berichtet (Stand Batch 3+4): lint, tsc, build jeweils RC=0; Karma 628/628 (625 + 3 neu); Prettier clean. Berichtet (Stand Batch 5, Verifikation 05.12.): lint, tsc, build RC=0; Karma 631/631 (628 + 3); Prettier clean.
+
+### 5.3 Build- und Formatgates (Edge)
+
+Berichtet je Batch (Quelle: `.vibe-reports`, uncommittet): Gradle-Build RC=0, Checkstyle 0 Abweichungen, Eclipse-JDT-Formatter-Recheck über 178 Dateien mit 0 Abweichungen. Der Formatter-Recheck ist Teil des Arbeitsablaufs, nicht des CI.
+
+### 5.4 Hardware- und Systemtests (Projekt-Wissen, nicht in Git)
+
+- ECHTTEST read-only gegen ein reales BLW NEO 12 B mit NEO-RKM über Modbus TCP: Messfenster 10 Minuten mit 13 Polls/69 Channels ohne Fehler (im readme.adoc eingecheckt), erweiterter Sperrtest am 04.12. über SG-Ready (Registerreaktionen und Energie-Inkremente protokolliert; Details in der lokalen Projekt-Wissen-Datei, nicht im Repo).
+- Debugging-Erkenntnisse, die zu Designentscheidungen führten: Bridge-Debounce-Verhalten (ADR-3), Temperatur-Sentinel −500/−1000 (ca08352598), Register-68-Konsistenz mit der Geräte-Web-UI, Monatsansichts-Balkenmodus fragt nur Energiekanäle ab (Grund für ADR-9).
+
+### 5.5 Verifikations- und Releaseprozess
+
+- Arbeitsablauf: fachliche Auftragsdateien in `.vibe-reports/` (uncommittet), Umsetzung durch KI-Code-Agenten (Vibe Code/Claude), anschließend Vier-Augen-Verifikation: Branch-Heads per GitHub-API gegen Auftragsziel prüfen, geänderte Dateien per Blob-SHA-Vergleich Fork vs. lokalen Worktree abgleichen (seit Batch 5; der frühere MD5-Vergleich wurde ersetzt, weil die GitHub-API in der Verifikationsumgebung keine byte-exakten Dateiinhalte mehr liefert), Gates (5.1 bis 5.3) prüfen, Ergebnisprotokoll.
+- CI: Die GitHub-Check-Runs auf den Fork-PRs #9/#10 waren auf den geprüften Heads leer (total_count 0); die Ursache ist ungeklärt [TODO / In Git nicht eindeutig belegt; Prüfung des Actions-Tabs steht aus]. Die Gates wurden deshalb vollständig lokal ausgeführt.
+- Offene Punkte: Schreibpfad am realen Gerät unverifiziert (Stufe 5b und Phase-2-UI bewusst zurückgestellt, Projekt-Wissen); Squash-/Merge-Strategie für die PR-Kette noch offen [TODO / In Git nicht eindeutig belegt].
+
+---
+
+## 6. Offene Punkte und bekannte Grenzen (Zusammenfassung)
+
+1. Schreibpfad (Register 125/149/150) am echten Gerät unverifiziert; der Schreibzugriff auf das Gerät wurde bewusst verzichtet (Projekt läuft read-only, `readOnly=true` bleibt Default; Ability-/Apply-Struktur im Treiber bleibt für spätere Anwendungsfälle vollständig gebaut und getestet).
+2. Kein finaler Eigenregelungs-Sollwert beim Deaktivieren der Komponente.
+3. Einheiten der Register 21/22, 28 und 40 am Gerät offen (als solche im Channel-Doc markiert).
+4. CI-Check-Runs der Fork-PRs leer; Ursache ungeklärt.
+5. Commit der Detailseite in der neuen Navigation noch offen bzw. nicht verifiziert [TODO / In Git nicht eindeutig belegt].
+6. Commit der beiden Doku-Dateien im Repository; die um den 06.12. ergänzte Fassung muss erneut übernommen werden.
+7. Geparktes Feature: Status-/Bedarfanzeige im „Leistung & Energie"-Chart (getreppte Linie auf zweiter Achse; blockiert an Register 38, da Register 41 am BLW Neo keine Werte liefert; siehe 4.6).
+8. Upstream-Beitrag zurückgestellt; das Projekt läuft als privates Projekt auf dem Fork (alle OpenEMS-Guidelines bleiben verbindlich), interne Übergabe (FEMS-Gitea) bei Bedarf später (Projekt-Wissen).
+
+*Ende der DOKUMENTATION_PROJEKT.md.*
