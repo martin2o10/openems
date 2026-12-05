@@ -129,12 +129,35 @@ describe("HeatPump history chart data", () => {
     });
 
     describe("getCopChartData", () => {
-        it("passes the COP values through", () => {
+        it("passes the COP values through in line mode (raw/1000 -> x1000)", () => {
             const chartData = getCopChartData(component, translate);
             expect(chartData.input[0].powerChannel?.toString()).toBe("heatPump0/CoefficientOfPerformance");
             const output = chartData.output({ CoefficientOfPerformance: [0.0035, null] });
             expect(output[0].name).toBe("Coefficient of performance (COP)");
             expect(output[0].converter()).toEqual([3.5, null]);
+        });
+
+        it("queries the thermal and electric energy channels additionally for Heat.Broetje.Neo only", () => {
+            const broetjeChartData = getCopChartData(component, translate);
+            expect(
+                broetjeChartData.input.map((c) => c.energyChannel?.toString() ?? null).filter((c) => c != null),
+            ).toEqual(["heatPump0/ThermalEnergyTotal", "heatPump0/ActiveConsumptionEnergy"]);
+            const genericChartData = getCopChartData(genericComponent, translate);
+            expect(genericChartData.input.map((c) => c.energyChannel ?? null).filter((c) => c != null)).toEqual([]);
+            expect(genericChartData.input.map((c) => c.powerChannel?.toString())).toEqual([
+                "heatPump0/CoefficientOfPerformance",
+            ]);
+        });
+
+        it("computes the bar-mode COP as per-bucket energy ratio thermal/electric (no x1000)", () => {
+            const chartData = getCopChartData(component, translate);
+            const output = chartData.output({
+                CoefficientOfPerformance: [0.0035, null],
+                ThermalEnergyTotal: [7, 14, 9, 9],
+                ActiveConsumptionEnergy: [2, 4, 0, null],
+            });
+            // energy ratio per bucket; null when the electric bucket is 0 or null (no wrong 0 bar)
+            expect(output[0].converter()).toEqual([3.5, 3.5, null, null]);
         });
     });
 });
