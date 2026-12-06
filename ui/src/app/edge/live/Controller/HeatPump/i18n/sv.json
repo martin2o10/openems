@@ -78,6 +78,9 @@
         "OUTDOOR_TEMPERATURE": "Utomhustemperatur",
         "REMAINING_HEAT_ENERGY": "Återstående värmeenergi",
         "RETURN_TEMPERATURE": "Returtemperatur",
+        "SECTIONS": {
+            "OPERATION": "Drift"
+        },
         "TARGET_TEMPERATURE": "Måltemperatur",
         "THERMAL_POWER": "Termisk effekt"
     }

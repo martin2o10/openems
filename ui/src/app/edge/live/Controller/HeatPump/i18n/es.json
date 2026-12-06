@@ -78,6 +78,9 @@
         "OUTDOOR_TEMPERATURE": "Temperatura exterior",
         "REMAINING_HEAT_ENERGY": "Energía térmica restante",
         "RETURN_TEMPERATURE": "Temperatura de retorno",
+        "SECTIONS": {
+            "OPERATION": "Operación"
+        },
         "TARGET_TEMPERATURE": "Temperatura objetivo",
         "THERMAL_POWER": "Potencia térmica"
     }

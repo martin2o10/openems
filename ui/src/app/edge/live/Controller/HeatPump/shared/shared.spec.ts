@@ -2,11 +2,12 @@ import { formatNumber } from "@angular/common";
 import { TranslateService } from "@ngx-translate/core";
 import { ChartConstants } from "src/app/shared/components/chart/chart.constants";
 import { DummyConfig } from "src/app/shared/components/edge/edgeconfig.spec";
+import { NavigationTree } from "src/app/shared/components/navigation/shared";
 import { TestingUtils } from "src/app/shared/components/shared/testing/utils.spec";
 import { ChannelAddress, EdgeConfig } from "src/app/shared/shared";
 import { Language } from "src/app/shared/type/language";
 import heatPumpEn from "../i18n/en.json";
-import { CONVERT_BOOLEAN_TO_ON_OFF, CONVERT_COP, CONVERT_DEMAND_TO_LABEL, CONVERT_FAULT_TO_LABEL, CONVERT_OPERATING_MODE_TO_LABEL, CONVERT_OPERATING_STATE_TO_LABEL, CONVERT_THOUSANDTH_TO_PERCENT, Demand, FACTORY_ID_HEAT_BROETJE_NEO, getFlatChannelAddresses, getModalChannelAddresses, getOperatingStateColor, HeatPumpOperatingState, isHeatBroetjeNeo, OperatingMode, } from "./shared";
+import { CONVERT_BOOLEAN_TO_ON_OFF, CONVERT_COP, CONVERT_DEMAND_TO_LABEL, CONVERT_FAULT_TO_LABEL, CONVERT_OPERATING_MODE_TO_LABEL, CONVERT_OPERATING_STATE_TO_LABEL, CONVERT_THOUSANDTH_TO_PERCENT, Demand, FACTORY_ID_HEAT_BROETJE_NEO, getFlatChannelAddresses, getModalChannelAddresses, getOperatingStateColor, HeatPumpOperatingState, isHeatBroetjeNeo, OperatingMode, SharedControllerHeatPump, } from "./shared";
 
 describe("SharedControllerHeatPump", () => {
     let translate: TranslateService;
@@ -181,6 +182,42 @@ describe("SharedControllerHeatPump", () => {
             expect(channels).toContain("heatPump0/OperatingHours2");
             expect(channels).toContain("heatPump0/VolumeFlow");
             expect(channels).not.toContain("heatPump0/SourceFlowTemperature");
+        });
+    });
+
+    describe("SharedControllerHeatPump.getNavigationTree", () => {
+        beforeEach(() => {
+            translate.setTranslation(
+                "en",
+                {
+                    GENERAL: {
+                        HISTORY: "History",
+                    },
+                },
+                true,
+            );
+            translate.use("en");
+        });
+
+        it("returns the detail page with the history child for the new navigation", () => {
+            const tree = new NavigationTree(...SharedControllerHeatPump.getNavigationTree(translate, broetje));
+
+            expect(tree.id).toBe("heatPump0");
+            expect(tree.routerLink.baseString).toBe("controller/heat-pump/heatPump0");
+            expect(tree.label).toBe("Wärmepumpe");
+            expect(tree.icon).toEqual({ name: "oe-heatpump", color: "normal" });
+            expect(tree.children.map((child) => child.id)).toEqual(["heatPump0-history"]);
+            expect(tree.children[0].routerLink.baseString).toBe("history");
+            expect(tree.children[0].label).toBe("History");
+        });
+
+        it("falls back to the component id if the component has no alias", () => {
+            const withoutAlias = new EdgeConfig.Component("heatPump0", null as any, true, false, "Heat.Generic", {});
+
+            const tree = new NavigationTree(...SharedControllerHeatPump.getNavigationTree(translate, withoutAlias));
+
+            expect(tree.id).toBe("heatPump0");
+            expect(tree.label).toBe("heatPump0");
         });
     });
 });

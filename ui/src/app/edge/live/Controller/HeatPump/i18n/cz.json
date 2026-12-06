@@ -78,6 +78,9 @@
         "OUTDOOR_TEMPERATURE": "Venkovní teplota",
         "REMAINING_HEAT_ENERGY": "Zbývající tepelná energie",
         "RETURN_TEMPERATURE": "Teplota zpátečky",
+        "SECTIONS": {
+            "OPERATION": "Provoz"
+        },
         "TARGET_TEMPERATURE": "Cílová teplota",
         "THERMAL_POWER": "Tepelný výkon"
     }

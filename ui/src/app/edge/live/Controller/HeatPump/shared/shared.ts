@@ -1,7 +1,9 @@
 import { formatNumber } from "@angular/common";
 import { TranslateService } from "@ngx-translate/core";
 import { ChartConstants } from "src/app/shared/components/chart/chart.constants";
+import { NavigationConstants, NavigationTree } from "src/app/shared/components/navigation/shared";
 import { Converter } from "src/app/shared/components/shared/converter";
+import { Name } from "src/app/shared/components/shared/name";
 import { ChannelAddress, EdgeConfig } from "src/app/shared/shared";
 import { Language } from "src/app/shared/type/language";
 
@@ -295,4 +297,28 @@ export function getModalChannelAddresses(component: EdgeConfig.Component): Chann
     }
 
     return channels;
+}
+
+export namespace SharedControllerHeatPump {
+    /**
+     * Gets the navigation tree of a managed heat pump for the new navigation: a detail page showing all channel
+     * values, with a history sub-page showing the temperatures, power/energy and COP charts.
+     *
+     * @param translate The TranslateService
+     * @param component The heat pump component
+     */
+    export function getNavigationTree(
+        translate: TranslateService,
+        component: EdgeConfig.Component,
+    ): ConstructorParameters<typeof NavigationTree> {
+        return new NavigationTree(
+            component.id,
+            { baseString: "controller/heat-pump/" + component.id },
+            { name: "oe-heatpump", color: "normal" },
+            Name.METER_ALIAS_OR_ID(component),
+            "label",
+            [NavigationConstants.CommonNodes.HISTORY(translate, component.id)],
+            null,
+        ).toConstructorParams();
+    }
 }

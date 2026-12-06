@@ -78,6 +78,9 @@
         "OUTDOOR_TEMPERATURE": "Buitentemperatuur",
         "REMAINING_HEAT_ENERGY": "Resterende warmte-energie",
         "RETURN_TEMPERATURE": "Retourtemperatuur",
+        "SECTIONS": {
+            "OPERATION": "Bedrijf"
+        },
         "TARGET_TEMPERATURE": "Doeltemperatuur",
         "THERMAL_POWER": "Thermisch vermogen"
     }

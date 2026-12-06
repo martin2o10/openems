@@ -6,6 +6,7 @@ import { SharedControllerEnerixControl } from "src/app/edge/live/Controller/Ener
 import { SharedEvcs } from "src/app/edge/live/Controller/Evcs/shared/shared";
 import { ControllerEvseSingleShared } from "src/app/edge/live/Controller/Evse/shared/shared";
 import { SharedControllerHeat } from "src/app/edge/live/Controller/Heat/shared/shared";
+import { SharedControllerHeatPump } from "src/app/edge/live/Controller/HeatPump/shared/shared";
 import { ControllerBraiinsShared } from "src/app/edge/live/Controller/Io/Braiins/shared/shared";
 import { SharedIoChannelSingleThreshold } from "src/app/edge/live/Controller/Io/ChannelSingleThreshold/shared/shared";
 import { SharedControllerIoFixDigitalOutput } from "src/app/edge/live/Controller/Io/FixDigitalOutput/shared/shared";
@@ -107,6 +108,8 @@ export class Widgets {
             case "Heat.MyPv":
             case "Heat.MyPv.AcThor9s":
                 return SharedControllerHeat.getNavigationTree(translate, component);
+            case "io.openems.edge.heat.api.ManagedHeatPump":
+                return SharedControllerHeatPump.getNavigationTree(translate, component);
             case "Evse.Controller.Single":
                 return ControllerEvseSingleShared.getNavigationTree(edge, translate, widget.componentId, config);
             case "Controller.ChannelThreshold":

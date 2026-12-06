@@ -78,6 +78,9 @@
         "OUTDOOR_TEMPERATURE": "Lauko temperatūra",
         "REMAINING_HEAT_ENERGY": "Likusioji šiluminė energija",
         "RETURN_TEMPERATURE": "Grįžimo temperatūra",
+        "SECTIONS": {
+            "OPERATION": "Eksploatacija"
+        },
         "TARGET_TEMPERATURE": "Tikslinė temperatūra",
         "THERMAL_POWER": "Šiluminė galia"
     }

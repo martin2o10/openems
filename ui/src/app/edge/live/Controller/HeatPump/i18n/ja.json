@@ -78,6 +78,9 @@
         "OUTDOOR_TEMPERATURE": "外気温度",
         "REMAINING_HEAT_ENERGY": "残り熱エネルギー",
         "RETURN_TEMPERATURE": "還り温度",
+        "SECTIONS": {
+            "OPERATION": "運転"
+        },
         "TARGET_TEMPERATURE": "目標温度",
         "THERMAL_POWER": "熱出力"
     }
