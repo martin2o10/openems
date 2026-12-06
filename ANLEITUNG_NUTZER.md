@@ -2,7 +2,7 @@
 
 **Anwender- und Funktionsanleitung: Wärmepumpen-Integration für OpenEMS (ManagedHeatPump, Controller.HeatPump, Heat.Broetje.Neo)**
 
-Diese Anleitung richtet sich an OpenEMS-Nutzer und Integratoren. Sie beschreibt, was die Umsetzung leistet und wie sie eingesetzt wird, unabhängig von einer konkreten Einzelinstallation. Alle Angaben beruhen auf Codebestand und Git-Historie des Projektstands vom 2026-12-06.
+Diese Anleitung richtet sich an OpenEMS-Nutzer und Integratoren. Sie beschreibt, was die Umsetzung leistet und wie sie eingesetzt wird, unabhängig von einer konkreten Einzelinstallation. Alle Angaben beruhen auf Codebestand und Git-Historie des Projektstands vom 2026-12-06 (einschließlich des Vibe-Code-Reviews vom selben Tag).
 
 ---
 
@@ -108,7 +108,7 @@ Eine `Bridge.Modbus.Tcp`-Komponente anlegen, z. B. mit der IP-Adresse der Wärme
 | `minRunTimeSeconds` | 1200 s | ja | Mindestlaufzeit (Schutz vor Kurzzyklen), gemäß Herstellerempfehlung |
 | `minOffTimeSeconds` | 600 s | ja | Mindestsperrzeit |
 | `writeIntervalSeconds` | 10 s | ja | Mind. 5 s (NEO-RKM-Anforderung, code-seitig erzwungen) |
-| 16 × `read*`-Schalter | false | nein | Optionale Registergruppen, siehe 3.6 |
+| 15 × `read*`-Schalter | false | nein | Optionale Registergruppen, siehe 3.6 (der Schreibschutz `readOnly` ist ein eigener, davon unabhängiger Schalter) |
 
 **Sicherheitshinweis:** Im Auslieferungszustand ist `readOnly = true`; es findet keinerlei Schreibzugriff auf das Gerät statt. Das Abschalten von `readOnly` aktiviert den Leistungssollwert und die EVU-Sperre als schreibende Funktionen. Der Schreibpfad sollte zuerst im Simulator (siehe 3.7) und dann am Gerät unter Beobachtung getestet werden. Die interne Regelung des Geräts hat auch bei aktivem Schreibpfad Vorrang; ein Leistungssollwert ist eine Anforderung, kein Zwang.
 
@@ -169,7 +169,7 @@ Der Treiber pollt nur die Pflichtregister, bis Gruppen explizit aktiviert werden
 | `ActivePower` | Gesamte elektrische Leistungsaufnahme | W |
 | `ThermalPower` | Thermische Abgabeleistung | W |
 | `CoefficientOfPerformance` | Leistungszahl des Geräts | - |
-| `OutdoorTemperature`, `FlowTemperature`, `ReturnTemperature`, `DomesticHotWaterTemperature` | Temperaturfeld | 0,1 °C |
+| `OutdoorTemperature`, `FlowTemperature`, `ReturnTemperature`, `DomesticHotWaterTemperature` | Temperaturfeld | °C (Kanal intern in 0,1 °C-Schritten, angezeigt wird °C) |
 | `Demand` | Aktueller Wärmebedarf des Geräts (NONE, COOLING, SPACE_HEATING, DOMESTIC_HOT_WATER) | Enum |
 | `OperatingMode` | Betriebsart des Geräts (OFF, AUTOMATIC, COOLING, SUMMER, CONTINUOUS, SETBACK, HOLIDAY, PARTY, SCREED_DRYING, GRID_OPERATOR_LOCK, MAIN_SWITCH_OFF) | Enum |
 | `GridOperatorRelease` | EVU-Freigabe; false = Gerät gesperrt | Boolean |
@@ -183,7 +183,7 @@ Der Treiber pollt nur die Pflichtregister, bis Gruppen explizit aktiviert werden
 ### 4.2 UI
 
 - **Live-Karte:** zeigt Betriebszustand (farbcodiert), Leistungen, COP (locale-bewusst formatiert), Temperaturen und bei Brötje zusätzlich Betriebsart und Bedarf. Nicht verfügbare Werte werden ausgeblendet, statt als 0 zu erscheinen. Das Detail-Modal zeigt alle aktivierten optionalen Register.
-- **Detailseite in der neuen Navigation (neues UI-Design):** jede Wärmepumpe erhält eine eigene Seite mit groß dargestelltem Betriebsstatus, einem eingebetteten Tages-Chart (elektrische und thermische Leistung) und einem Datenraster; eine zugehörige Historie-Seite stellt die drei bekannten Charts bereit. Die Seite erscheint, sobald die neue Navigation aktiv ist (bei Brötje automatisch, wenn eine schreibbare Komponente mit `readOnly = false` existiert); sie ordnet ausschließlich bereits bestehende Kanäle und Labels neu an, es kommen keine neuen Kanäle hinzu. [Stand: Umsetzung vom 2026-12-05]
+- **Detailseite in der neuen Navigation (neues UI-Design):** jede Wärmepumpe erhält eine eigene Seite mit groß dargestelltem Betriebsstatus, einem eingebetteten Tages-Chart (elektrische und thermische Leistung) und einem Datenraster; eine zugehörige Historie-Seite stellt die drei bekannten Charts bereit. Die Seite erscheint, sobald die neue Navigation aktiv ist (bei Brötje automatisch, wenn eine schreibbare Komponente mit `readOnly = false` existiert); sie ordnet ausschließlich bereits bestehende Kanäle und Labels neu an, es kommen keine neuen Kanäle hinzu. Die Temperaturcharts skalieren ihre Achse dynamisch (höchster Messwert plus 10 % Rand). [Stand: committet am 2026-12-06 als `3e786abcc2`]
 - **Historie, Tab "Temperaturen":** Tagesansicht als Linien, Monatsansicht als Tagesmittel-Balken, Jahresansicht als Monatsmittel-Balken (je Serie ein Balken, nebeneinander).
 - **Historie, Tab "Leistung & Energie":** Tagesansicht als Leistungslinien (elektrisch, thermisch); Monats-/Jahresansicht als Energie-Balken mit Aufteilung in thermisch/elektrisch und Heizen/Warmwasser (Brötje), sonst Gesamtverbrauchsenergie.
 - **Historie, Tab "COP":** Tagesansicht als COP-Linie; Monats-/Jahresansicht als Balken, dessen Wert das Energieverhältnis thermisch/elektrisch des jeweiligen Tages/Monats ist (energetisch gewichteter "COP im Betrieb", ohne Stillstands-Nullen). Tage ohne elektrischen Verbrauch erhalten keinen Balken. Dies gilt für Geräte mit Energiekanälen (Brötje); generische ManagedHeatPump-Geräte zeigen den Kanal-Durchschnitt als Balken.

@@ -4,7 +4,7 @@
 
 Projekt: Wärmepumpen-Ökosystem für OpenEMS (Nature `ManagedHeatPump`, Simulator, Controller, Brötje BLW NEO-Treiber via NEO-RKM, Angular-UI). Repository: Fork `martin2o10/openems`.
 
-**Quellenbasis:** Codebestand und Git-Historie des Forks, Stand der Branch-Heads vom 2026-12-05 (`pr/heatpump-nature` = 6312e53ad0, `pr/heatpump-controller` = 51542a980a, `pr/heatpump-driver` = e8a3687a2a, `feature/heatpump-ui` = c160645746), inklusive PR-Metadaten (#6, #7, #9, #10). Nicht in Git belegbare Angaben sind als `[TODO / In Git nicht eindeutig belegt]` markiert. Ergänzendes, nicht in Git befindliches Projekt-Wissen (ECHTTEST-Protokolle, Vibe-Code-Auftragsberichte in `.vibe-reports/`, lokal uncommittet) ist ausdrücklich als solches gekennzeichnet. Diese Datei wurde außerhalb des Repositories erstellt, am 2026-12-05 in das Repository-Wurzelverzeichnis kopiert (Frontmatter entfernt) und am 2026-12-06 um die danach liegenden Ereignisse ergänzt (Batch-5-Verifikation, Detailseite in der neuen Navigation, geparkter Status-/Bedarf-Chart, Kommunikation); die ergänzte Fassung muss erneut ins Repository übernommen werden.
+**Quellenbasis:** Codebestand und Git-Historie des Forks, Stand der Branch-Heads vom 2026-12-06 (`pr/heatpump-nature` = 6312e53ad0, `pr/heatpump-controller` = 51542a980a, `pr/heatpump-driver` = e8a3687a2a, `feature/heatpump-ui` = c160645746; lokal `w/ui2` = 3e786abcc2, 4 Commits vor `origin/feature/heatpump-ui`, nicht gepusht), inklusive PR-Metadaten (#6, #7, #9, #10). Nicht in Git belegbare Angaben sind als `[TODO / In Git nicht eindeutig belegt]` markiert. Ergänzendes, nicht in Git befindliches Projekt-Wissen (ECHTTEST-Protokolle, Vibe-Code-Auftragsberichte in `.vibe-reports/`, lokal uncommittet) ist ausdrücklich als solches gekennzeichnet. Diese Datei wurde außerhalb des Repositories erstellt, am 2026-12-05 in das Repository-Wurzelverzeichnis kopiert (Frontmatter entfernt) und am 2026-12-06 um die danach liegenden Ereignisse ergänzt (Batch-5-Verifikation, Detailseite in der neuen Navigation, geparkter Status-/Bedarf-Chart, Kommunikation); diese Fassung wurde als Commit `2194016a45` übernommen. Die vorliegende Fassung wurde nach dem Vibe-Code-Review (06.12. abends, Bericht `.vibe-reports/review-broetje-2026-12-06.md`) erneut ergänzt (Review-Korrekturen, drei UI-Commits, M1-Zwischenfall und Behebung) und muss erneut ins Repository übernommen werden.
 
 ---
 
@@ -130,8 +130,8 @@ OSGi-Factory `Controller.HeatPump.Single`, eine Instanz je Wärmepumpe. **Konfig
 | Parameter | Typ | Default | Bedeutung |
 |---|---|---|---|
 | `id`, `alias`, `enabled` | Standard | `heatPump0` bzw. leer/true | Component-Kennung |
-| `mode` | Enum `Mode` | [TODO / In Git nicht eindeutig belegt] | `OWN_CONTROL`, `SURPLUS`, `FORCE`, `SMART` |
-| `heatPump_id` | String | [TODO / In Git nicht eindeutig belegt] | ID der Wärmepumpe (ManagedHeatPump) |
+| `mode` | Enum `Mode` | `OWN_CONTROL` (Config.java:21; im Review 06.12. verifiziert) | `OWN_CONTROL`, `SURPLUS`, `FORCE`, `SMART` |
+| `heatPump_id` | String | `heatPump0` (Config.java:24; im Review 06.12. verifiziert) | ID der Wärmepumpe (ManagedHeatPump) |
 | `storageVolume` | int | 500 l | Speichervolumen für das Energieplanungsmodell |
 | `minStorageTemperature` | int | 35 °C | untere Hysterese-Grenze |
 | `maxStorageTemperature` | int | 55 °C | obere Hysterese-Grenze |
@@ -175,7 +175,7 @@ Bundle `io.openems.edge.heat.broetje`, Factory-PID `Heat.Broetje.Neo`. Implement
 | `minPower` / `maxPower` | int | 800 / 3500 W | elektrischer Verdichterbereich, als Abilities gemeldet |
 | `minRunTimeSeconds` / `minOffTimeSeconds` | int | 1200 / 600 s | Mindestlauf-/sperrzeit, als Abilities gemeldet |
 | `writeIntervalSeconds` | int | 10 | Schreibintervall, Code-Minimum 5 s (NEO-RKM-Anforderung) |
-| 16 × `read*` Schalter | boolean | false | Optionale Registergruppen (siehe unten) |
+| 15 × `read*`-Schalter | boolean | false | Optionale Registergruppen (siehe unten); der weitere boolean `readOnly` steuert unabhängig davon den Schreibschutz |
 
 **Modbus-Protokoll** (`HeatBroetjeNeoImpl.defineModbusProtocol()`):
 
@@ -251,7 +251,7 @@ Bundle `io.openems.edge.heat.broetje`, Factory-PID `Heat.Broetje.Neo`. Implement
 
 **Live-Modul** (`ui/src/app/edge/live/Controller/HeatPump/`):
 
-- `shared/shared.ts`: `FACTORY_ID_HEAT_BROETJE_NEO = "Heat.Broetje.Neo"`, `isHeatBroetjeNeo(component)` (Factory-Gate für alle Broetje-spezifischen UI-Elemente), UI-Enums `HeatPumpOperatingState`, `OperatingMode`, `Demand`, Label- und Farb-Konverter (`CONVERT_OPERATING_STATE_TO_LABEL`, `getOperatingStateColor`, `CONVERT_OPERATING_MODE_TO_LABEL`, `CONVERT_DEMAND_TO_LABEL`, `CONVERT_FAULT_TO_LABEL`, `CONVERT_BOOLEAN_TO_ON_OFF`, `CONVERT_THOUSANDTH_TO_PERCENT`), locale-bewusster `CONVERT_COP` (formatiert 1,0-2 Dezimalstellen, deutsch "3,5"), `getFlatChannelAddresses` (Reihenfolge: OperatingState, ActivePower, ThermalPower, Temperature, bei Brötje zusätzlich OperatingMode, COP, WW-Temperatur, Außentemperatur, Vorlauf, Rücklauf) und `getModalChannelAddresses` (inkl. aller aktivierten optionalen Registergruppen). Nicht verfügbare Kanäle werden auf der Karte ausgeblendet (3a0315ba08, 76aed5f09a, `hasChannelValue`).
+- `shared/shared.ts`: `FACTORY_ID_HEAT_BROETJE_NEO = "Heat.Broetje.Neo"`, `isHeatBroetjeNeo(component)` (Factory-Gate für alle Broetje-spezifischen UI-Elemente), UI-Enums `HeatPumpOperatingState`, `OperatingMode`, `Demand`, Label- und Farb-Konverter (`CONVERT_OPERATING_STATE_TO_LABEL`, `getOperatingStateColor`, `CONVERT_OPERATING_MODE_TO_LABEL`, `CONVERT_DEMAND_TO_LABEL`, `CONVERT_FAULT_TO_LABEL`, `CONVERT_BOOLEAN_TO_ON_OFF`, `CONVERT_THOUSANDTH_TO_PERCENT`), locale-bewusster `CONVERT_COP` (formatiert mit 1 Dezimalstelle, `"1.0-1"`, deutsch "3,5"), `getFlatChannelAddresses` (Reihenfolge: OperatingState, ActivePower, ThermalPower, Temperature, bei Brötje zusätzlich OperatingMode, COP, WW-Temperatur, Außentemperatur, Vorlauf, Rücklauf) und `getModalChannelAddresses` (inkl. aller aktivierten optionalen Registergruppen). Nicht verfügbare Kanäle werden auf der Karte ausgeblendet (3a0315ba08, 76aed5f09a, `hasChannelValue`).
 - `HeatPump.ts` (+ flat/, modal/): Live-Karten-Logik; Widget-Registrierung über `WidgetNature io.openems.edge.heat.api.ManagedHeatPump` (widget.ts), damit taucht jede ManagedHeatPump-Komponente automatisch auf.
 - `i18n/` in 9 Sprachen: Labels für Betriebszustände, Betriebsarten, Bedarf, Energie (Heizen/Warmwasser thermisch/elektrisch/gesamt), COP ("Leistungszahl (COP)"), Betriebsstunden ("Betriebsstunden Warmwasser/Heizen", ab16eff56c), optionale Register (Namespace OPTIONALE_REGISTERS, 57f6a23feb), Fehlerzustände.
 
@@ -261,16 +261,16 @@ Bundle `io.openems.edge.heat.broetje`, Factory-PID `Heat.Broetje.Neo`. Implement
 2. **Leistung & Energie** (`getPowerEnergyChartData`, `power-energy-chart.ts`): Tagesansicht als Linie (ActivePower BLAU, ThermalPower GREEN). Balkenmodus (Monat/Jahr): Brötje zeigt den Energiesplit (ThermalEnergyHeating ROT, ElectricEnergyHeating ORANGE, ThermalEnergyDhws TÜRKIS, ElectricEnergyDhws GELB; thermische und elektrische Energie in getrennten Stacks 0/1); generische Komponenten zeigen stattdessen ActiveConsumptionEnergy als einzigen Balken. Der generische Fallback-Energiekanal wird immer mitabgefragt, auch im Liniemodus, damit die Energie-Anfrage beim Umschalten nicht fehlt (16231ae32b).
 3. **COP** (`getCopChartData`, `cop-chart.ts`, Stand c160645746): Eingänge: `CoefficientOfPerformance` als Power-Kanal, bei Brötje zusätzlich `ThermalEnergyTotal` und `ActiveConsumptionEnergy` als Energiekanäle. Der Output-Converter zweigt: In der Tagesansicht (Linie) wird der COP-Kanal ×1000 dargestellt; im Balkenmodus (Monat/Jahr) wird der Bucket-COP als Energieverhältnis ΔThermal/ΔElectric berechnet (dimensionslos, kein ×1000), energetisch gewichteter "COP im Betrieb" ohne Stillstands-Nullen; ein Bucket ohne elektrische Energie (null oder 0, z. B. komplett gesperrter Tag) erhält keinen Balken statt eines falschen 0-Balkens. `cop-chart.ts` ist seit c160645746 factory-abhängig: Brötje nutzt den nativen Energiepfad `super.loadBarChart` (Abfrage `queryHistoricTimeseriesEnergyPerPeriod`), generische Komponenten den Timeline-Pfad (Kanal-Durchschnitt, als Balken gerendert).
 
-**Navigation:** `navigation.service.ts` erweitert `hasWritableHeatComponents` um `Heat.Broetje.Neo` (4a644d4cec): existiert eine schreibbare Brötje-Komponente (readOnly=false), schaltet die UI auf die neue Navigation um. Voraussetzung ist das Feature-Flag der neuen Navigation im jeweiligen FEMS-Build [TODO / In Git nicht eindeutig belegt: Flag-Name im UI-Repo].
+**Navigation:** `navigation.service.ts` erweitert `hasWritableHeatComponents` um `Heat.Broetje.Neo` (4a644d4cec): existiert eine schreibbare Brötje-Komponente (readOnly=false), schaltet die UI auf die neue Navigation um. Voraussetzung ist die neue Navigation im jeweiligen FEMS-Build (`User.getUseNewUIFromSettings()`, `shared/jsonrpc/shared.ts`; kein separates Feature-Flag, im Review 06.12. verifiziert).
 
-**Detailseite in der neuen Navigation** (`ui/src/app/edge/live/Controller/HeatPump/new-navigation/`; nach dem UI-Entwurf vom 2026-12-05 gebaut, im Working Tree auf `w/ui2` vorhanden, Commit [TODO / In Git nicht eindeutig belegt]):
+**Detailseite in der neuen Navigation** (`ui/src/app/edge/live/Controller/HeatPump/new-navigation/`; nach dem UI-Entwurf vom 2026-12-05 gebaut; committet am 06.12. als `3e786abcc2`):
 
-- `heat-pump-home.ts` (`ControllerHeatPumpHomeComponent`, Standalone): rendert je Wärmepumpe eine eigene Detailseite: groß dargestellte Statuszeile (`OperatingState` mit `CONVERT_OPERATING_STATE_TO_LABEL`), darunter ein eingebetteter Tages-Chart über die Standalone-Komponente `ControllerHeatPumpPowerEnergyChartComponent` (via `ngComponentOutlet`, `isOnlyChart`, 35 % der Ansichtshöhe) sowie ein Datenraster (`heat-pump-data-grid.ts`).
+- `heat-pump-home.ts` (`ControllerHeatPumpHomeComponent`, Standalone): rendert je Wärmepumpe eine eigene Detailseite: groß dargestellte Statuszeile (`OperatingState` mit `CONVERT_OPERATING_STATE_TO_LABEL`), darunter ein eingebetteter Tages-Chart über die Standalone-Komponente `ControllerHeatPumpPowerEnergyChartComponent` (Eingebettung als Formly-`component-line` über `AbstractFormlyComponent` mit `customChartHeightPercentage: 35`, 35 % der Ansichtshöhe; im Review 06.12. korrigiert: kein `ngComponentOutlet`) sowie ein Datenraster (`heat-pump-data-grid.ts`, Sektionen inkl. `SECTIONS.OPERATION`-Labels, i18n in 9 Sprachen).
 - `heat-pump-history.ts`: eigene Historie-Seite mit den drei bekannten Charts (Temperaturen, Leistung & Energie, COP).
 - Die Standalone-Chart-Komponenten in `new-navigation/chart/` (`power-energy-chart.ts`, `temperatures-chart.ts`, `cop-chart.ts`) kapseln dieselben Chart-Daten-Funktionen des History-Moduls (`getPowerEnergyChartData`, `getTemperaturesChartData`, `getCopChartData`), damit Detailseite, Historie-Seite und klassisches Historiemodul identische Kurven zeigen.
 - Entworfen als reine Neu-Anordnung bestehender Kanäle und Labels (keine neuen Kanäle); Vorlage war der HTML-Entwurf vom 2026-12-05.
 
-**Globale UI-Erweiterungen:** `HistoryUtils.yAxes.suggestedMax` (utils.ts), `chart.constants.ts` (80 °C-Achskopf für Temperaturcharts, `ca383735eb`), Registrierung des Moduls in `controller.module.ts`, `app-routing.module.ts`, `live.module.ts`, `history.component.html`, `live.component.html`, `edgeconfig.spec.ts`, `navigation.service.spec.ts`.
+**Globale UI-Erweiterungen (Commits `fd7ca66457` und `94350a7ff9`, 06.12.):** optionale dynamische Achsenskalierung `HistoryUtils.yAxes.scale.maxHeadroom` (utils.ts, Typ; chart.constants.ts, `getScaleOptions` mit `max = ceil(max × (1 + maxHeadroom))`), die in `getTemperaturesChartData` das feste `suggestedMax: 80` (`ca383735eb`) durch `scale: { maxHeadroom: 0.1 }` ersetzt (Achse folgt dem höchsten Messwert plus 10 % Rand); die Phase-Accurate-Wärmekarte (`phase-accurate/chart/heat.ts`) zählt ManagedHeatPump-Energie jetzt als Consumption (`ActiveConsumptionEnergy`) statt Production, da die Wärmepumpe Verbraucher ist. Registrierung des Moduls in `controller.module.ts`, `app-routing.module.ts`, `live.module.ts`, `history.component.html`, `live.component.html`, `edgeconfig.spec.ts`, `navigation.service.spec.ts`; Navigation (`navigation-routing.module.ts`, `widgets.ts`) mit den Routen `controller/heat-pump/:componentId` und `.../history` sowie dem Nature-Case `io.openems.edge.heat.api.ManagedHeatPump` auf `SharedControllerHeatPump.getNavigationTree`.
 
 ---
 
@@ -290,11 +290,11 @@ Bundle `io.openems.edge.heat.broetje`, Factory-PID `Heat.Broetje.Neo`. Implement
 
 **ADR-7: SMART-Modus mit einfachem Speichermodell statt Preis-API.** Der EnergyScheduler bewertet je Periode SURPLUS vs. FORCE anhand Kapazität = Volumen × ΔT × 1,163 Wh/(l·K) und geschätztem COP (min 1,0). Belegt: f1e17cc337, 0e1d17b653.
 
-**ADR-8: Optionale Registergruppen als read*-Schalter.** 16 Konfigurationsschalter je Registergruppe, um die Modbus-Pollinglast und die Datenmenge (rrd4j-Persistenz) an den Bedarf anzupassen; unbekannte Einheiten (Reg 21/22, 28, 40) sind im Channel-Doc als "to be verified on the device" markiert statt geraten zu werden.
+**ADR-8: Optionale Registergruppen als read*-Schalter.** 15 Konfigurationsschalter je Registergruppe (im Review 06.12. korrigiert; `readOnly` ist keiner davon), um die Modbus-Pollinglast und die Datenmenge (rrd4j-Persistenz) an den Bedarf anzupassen; unbekannte Einheiten (Reg 21/22, 28, 40) sind im Channel-Doc als "to be verified on the device" markiert statt geraten zu werden.
 
 **ADR-9: COP im Balkenmodus als Energieverhältnis, nicht als Kanal-Durchschnitt.** Der Kanal-Durchschnitt über Stillstands-Nullen würde den COP künstlich drücken. Seit c160645746 wird bei Brötje der Bucket-COP als ΔThermalEnergyTotal/ΔActiveConsumptionEnergy berechnet und der native `loadBarChart`-Energiepfad genutzt; die Vorgängervariante (reine loadTimeLineChart-Delegation, 236026bfb3) blieb für generische Komponenten erhalten. Temperaturen bleiben Kanal-Durchschnitte (keine Energie-Aggregation möglich).
 
-**ADR-10: Gestapelter Branch-Stack mit Draft-PRs, Append-only.** Vier Branches mit PR-Kette (#6 → #7 → #9 → #10) auf einem CI-Basisbranch (`ci-base-develop`), damit jedes Modul isoliert review- und testbar ist, ohne den develop-Zweig zu belasten. Commits werden nur angehängt, nie umgeschrieben (Vier-Augen-Verifikation auf Byte-Ebene setzt stabile Hashes voraus). Hinweis: Die GitHub-Check-Runs auf den Fork-PRs sind trotz der Pushes leer geblendet; die Ursache ist [TODO / In Git nicht eindeutig belegt] (Stand der Prüfung: Actions-Tab des Forks, offen).
+**ADR-10: Gestapelter Branch-Stack mit Draft-PRs, Append-only.** Vier Branches mit PR-Kette (#6 → #7 → #9 → #10) auf einem CI-Basisbranch (`ci-base-develop`), damit jedes Modul isoliert review- und testbar ist, ohne den develop-Zweig zu belasten. Commits werden nur angehängt, nie umgeschrieben (Vier-Augen-Verifikation auf Byte-Ebene setzt stabile Hashes voraus). Hinweis: Die GitHub-Check-Runs auf den Fork-PRs erschienen am 04.12. leer (total_count 0); am 03.12. waren build-java/build-ui auf #6/#7/#9/#10 vorhanden und erfolgreich. Der Zustand ist vermutlich transient (Bewertung im Review 06.12.); die Gates werden deshalb vollständig lokal ausgeführt.
 
 **ADR-11: Formatter-Politik.** Der Edge-Code wurde vollständig mit dem Eclipse-Formatter überarbeitet (0e3e375e58, 09b73566d4, 642a2e6c6d "unnamed patterns"), Nachbesserungen in separaten "fix formatter deviations"-Commits (f84003e102, 6312e53ad0, 51542a980a, 95ce82dc1c). Ziel: Upstream-fähige, checkstyle-konforme Formatierung ohne inhaltliche Änderung.
 
@@ -304,7 +304,7 @@ Bundle `io.openems.edge.heat.broetje`, Factory-PID `Heat.Broetje.Neo`. Implement
 
 ## 4. Vollständige Chronologie der Entwicklung
 
-Autorenangaben wie in Git (darunter KI-Assistenten-Sessions als Committer: "Claude", "Vibe Nuage Agent"; die fachliche Freigabe und Nachbearbeitung erfolgte jeweils durch Martin Wagner, Projekt-Wissen).
+Autorenangaben wie in Git (darunter KI-Assistenten-Sessions als Committer: "Claude", "Vibe Nuage Agent"; die fachliche Freigabe und Nachbearbeitung erfolgte jeweils durch Martin Wagner, Projekt-Wissen). Hinweis zu den SHAs: Ältere SHAs vor dem 03.12. (z. B. `b7be2d484d`, `6fa2dd6eb5`) sind Pre-Rebase-Stände, die durch die Force-Pushes vom 03.12. auf dem Fork ersetzt wurden; sie bleiben als historische Belege stehen und sind lokal über Reflog/Backup-Branches nachweisbar. Seit der Attribution-Entscheidung vom 06.12. (OpenEMS-üblich) entstehen Commits ohne KI-Trailer.
 
 ### 4.1 Vorphase
 
@@ -389,7 +389,10 @@ Autorenangaben wie in Git (darunter KI-Assistenten-Sessions als Committer: "Clau
 | 2026-12-04 | ab16eff56c | [UI] HeatPump: label operating hours as domestic hot water / heating. i18n in 9 Sprachen + Navigations-Javadoc. |
 | 2026-12-04 | 236026bfb3 | [UI] HeatPump: show daily/monthly averages for temperatures and COP in month and year view. Balkenmodus-Delegation an loadTimeLineChart, separate Stacks, 3 neue Specs. |
 | 2026-12-05 | c160645746 | [UI] HeatPump history: COP in month/year view as energy ratio thermal/electric (Branch-Head). ADR-9 umgesetzt: COP-Balken als Energieverhältnis, Brötje auf nativem Energiepfad (+113/−12 in 4 Dateien: chart-data.ts, chart-data.spec.ts, cop-chart.ts, cop-chart.spec.ts). |
-| 2026-12-05 | [TODO / In Git nicht eindeutig belegt] | [UI] HeatPump: Detailseite und Historie in der neuen Navigation (Standalone-Chart-Komponenten, Data Grid; siehe 2.6). Im Working Tree auf `w/ui2` vorhanden, Commit noch nicht verifiziert. |
+| 2026-12-06 | 2194016a45 | [Docs] Add project documentation and user guide for heat pump integration. Beide Doku-Dateien im Repo-Root (+691 Zeilen). |
+| 2026-12-06 | fd7ca66457 | [UI] Chart: optional y-axis max-headroom. `HistoryUtils.yAxes.scale.maxHeadroom` (utils.ts), `getScaleOptions` (chart.constants.ts), Temperatur-Achse dynamisch statt `suggestedMax: 80` (5 Dateien, +40/−4). |
+| 2026-12-06 | 94350a7ff9 | [UI] Heat: count ManagedHeatPump energy as consumption. Phase-Accurate-Wärmekarte auf `ActiveConsumptionEnergy` (heat.ts, +9/−2). |
+| 2026-12-06 | 3e786abcc2 | [UI] HeatPump: detail page in the new navigation. Detailseite, Datenraster, Historie-Seite, 3 Standalone-Charts, NavigationTree, i18n in 9 Sprachen (23 Dateien, +985/−1; siehe 2.6). Lokal auf `w/ui2`, zusammen mit den drei vorherigen Commits 4 Commits vor `origin/feature/heatpump-ui`, nicht gepusht. |
 
 ### 4.6 Nicht in Git befindliche Projekt-Ereignisse (als Projekt-Wissen gekennzeichnet)
 
@@ -398,7 +401,8 @@ Diese Ereignisse sind nicht Gegenstand der Git-Historie, aber für das Verständ
 - ECHTTEST am echten Gerät (read-only) mit Messfenstern, u. a. Sperrtest über SG-Ready am 04.12. (Registerreaktionen, keine Energie-Inkremente im Sperrfenster, saubere Wiederaufnahme) sowie Klärung des Monatsansichtsverhaltens (Balkenmodus fragt nur Energiekanäle ab).
 - Vier-Augen-Verifikation der Fork-Pushes auf Byte-Ebene. Seit Batch 5 (c160645746, Verifikation am 05.12.: BESTANDEN) als Blob-SHA-Vergleich zwischen Fork-Head und lokalem Worktree (4/4 Git-Blob-SHAs identisch); ersetzt den früheren MD5-Vergleich, da byte-exakte Dateiabrufe über die GitHub-API in der Verifikationsumgebung nicht mehr möglich sind. Gates laut Bericht: lint/tsc/build RC=0, Karma 631/631 (628 + 3), Prettier clean. Bericht: `.vibe-reports/politur-batch5-verifikation-2026-12-05.md`.
 - Batch-5-Auftragsdatei `.vibe-reports/politur-auftrag-batch5-cop-energieverhaeltnis-2026-12-05.md` (uncommittet).
-- Doku-Dateien ins Repository übernommen: `DOKUMENTATION_PROJEKT.md` und `ANLEITUNG_NUTZER.md` wurden am 05.12. abends (Frontmatter entfernt) nach `C:\git\openems` kopiert; Commit durch den Autor. Die um die Ereignisse des 06.12. ergänzte Fassung muss erneut übernommen werden.
+- Doku-Dateien ins Repository übernommen: `DOKUMENTATION_PROJEKT.md` und `ANLEITUNG_NUTZER.md` wurden am 05.12. abends (Frontmatter entfernt) nach `C:\git\openems` kopiert; die ergänzte Fassung vom 06.12. wurde als Commit `2194016a45` übernommen. Die nach dem Review erneut ergänzte Fassung (Review-Korrekturen, UI-Commits, M1-Zwischenfall) muss wieder übernommen werden.
+- Vibe-Code-Review (06.12. abends, Bericht `.vibe-reports/review-broetje-2026-12-06.md`): Gesamtbewertung **Freigabe mit Auflagen**. Kernbefund M1 (Major): Der uncommittete Working Tree revertierte Batch 5 stillschweigend (chart-data.ts, chart-data.spec.ts, cop-chart.ts auf Batch-4-Stand; Ursache: serverseitig erzeugte Feature-Dateien auf Pre-Batch-5-Baseline, die per Kopie über den Working Tree gelegt wurden, Projekt-Wissen). Behebung am selben Abend: `git restore` der drei Dateien, Neu-Auftragen der echten maxHeadroom-Änderungen, Spiegelung der Batch-5-Factory-Weige in der Standalone-COP-Chart, danach 5 Lint-Fehler behoben (4× Import-Reihenfolge per eslint --fix, 1× member-ordering). Gates danach grün: lint RC=0, tsc RC=0, Karma 643/643 inklusive der Batch-5-Spec. Vier-Augen-Nachlauf der drei Commits durch den zweiten Assistenten (Reflog-Kette, keine KI-Trailer). M2 (thematische Trennung) wurde durch die drei getrennten Commits umgesetzt.
 - Kommunikation (05./06.12.): LinkedIn-Update-Beitrag finalisiert (Kern: lesender Modbus-Zugriff fertig und validiert, elektrische Leistungsvorgabe bewusst nicht aktiviert, thermische statt elektrischer Steuerung, SG-Ready-Empfehlungen als Ergänzung) sowie ein Screenshot des neuen UI-Designs mit dem tatsächlich gemessenen Tagesverlauf (elektrische und thermische Leistung) auf Basis eines echten FEMS-Screenshots erstellt.
 - Geparktes Feature (06.12., Projekt-Wissen): Status-/Bedarfanzeige im „Leistung & Energie"-Chart (Detailseite und Historie) als getreppte Linie auf einer zweiten Y-Achse. Framework-seitig direkt unterstützt (`DisplayValue.stepped` ist im `AbstractHistoryChart` durchgeschleift, `ChartAxis.RIGHT` vorhanden; die Kanäle `OperatingState` und `Demand` sind INTEGER-Enum-Kanäle mit PersistencePriority HIGH). Blocker: Register 41 (Bedarf) liefert am BLW Neo keine Werte, der `OperatingStateMapper` mappt laufende Geräte pauschal auf SPACE_HEATING; Warmwasser wäre nie sichtbar. Voraussetzung wäre Register 38 (WW-Vorrang) als neuer Kanal plus Mapper-Erweiterung und Geräteverifikation. Von Projektseite bewusst zurückgestellt.
 
@@ -421,8 +425,8 @@ Quelle der Zähler: Vibe-Code-Ausführungsberichte in `.vibe-reports/` (lokal, u
 
 ### 5.2 UI-Tests
 
-- Karma-Specs: `HeatPump.spec.ts`, `flat.spec.ts`, `shared.spec.ts`, `modal.spec.ts` (Live), `chart-data.spec.ts`, `temperatures-chart.spec.ts`, `cop-chart.spec.ts` (History; die COP-Spec deckt seit c160645746 das Energieverhältnis ab), außerdem angepasste globale Specs (`edgeconfig.spec.ts`, `navigation.service.spec.ts`).
-- Berichtet (Stand Batch 3+4): lint, tsc, build jeweils RC=0; Karma 628/628 (625 + 3 neu); Prettier clean. Berichtet (Stand Batch 5, Verifikation 05.12.): lint, tsc, build RC=0; Karma 631/631 (628 + 3); Prettier clean.
+- Karma-Specs: `HeatPump.spec.ts`, `flat.spec.ts`, `shared.spec.ts`, `modal.spec.ts` (Live), `chart-data.spec.ts`, `temperatures-chart.spec.ts`, `cop-chart.spec.ts` (History; die COP-Spec deckt seit c160645746 das Energieverhältnis ab), seit dem new-navigation-Feature zusätzlich `heat-pump-home.spec.ts`, `heat-pump-data-grid.spec.ts` sowie erweiterte `shared.spec.ts` (NavigationTree) und `chart.constants.spec.ts` (maxHeadroom), außerdem angepasste globale Specs (`edgeconfig.spec.ts`, `navigation.service.spec.ts`).
+- Berichtet (Stand Batch 3+4): lint, tsc, build jeweils RC=0; Karma 628/628 (625 + 3 neu); Prettier clean. Berichtet (Stand Batch 5, Verifikation 05.12.): lint, tsc, build RC=0; Karma 631/631 (628 + 3); Prettier clean. Berichtet (Stand 06.12. abends, nach Review, Lint-Fixes und den drei Commits): lint (ng lint + i18n) RC=0, tsc RC=0, Karma **643/643** (inkl. Batch-5-Spec "loadBarChart uses the native energy path (super) for Heat.Broetje.Neo"; zuvor auf dem revertierten Working Tree 641/642 mit genau diesem Failed).
 
 ### 5.3 Build- und Formatgates (Edge)
 
@@ -436,20 +440,20 @@ Berichtet je Batch (Quelle: `.vibe-reports`, uncommittet): Gradle-Build RC=0, Ch
 ### 5.5 Verifikations- und Releaseprozess
 
 - Arbeitsablauf: fachliche Auftragsdateien in `.vibe-reports/` (uncommittet), Umsetzung durch KI-Code-Agenten (Vibe Code/Claude), anschließend Vier-Augen-Verifikation: Branch-Heads per GitHub-API gegen Auftragsziel prüfen, geänderte Dateien per Blob-SHA-Vergleich Fork vs. lokalen Worktree abgleichen (seit Batch 5; der frühere MD5-Vergleich wurde ersetzt, weil die GitHub-API in der Verifikationsumgebung keine byte-exakten Dateiinhalte mehr liefert), Gates (5.1 bis 5.3) prüfen, Ergebnisprotokoll.
-- CI: Die GitHub-Check-Runs auf den Fork-PRs #9/#10 waren auf den geprüften Heads leer (total_count 0); die Ursache ist ungeklärt [TODO / In Git nicht eindeutig belegt; Prüfung des Actions-Tabs steht aus]. Die Gates wurden deshalb vollständig lokal ausgeführt.
+- CI: Die GitHub-Check-Runs auf den Fork-PRs #9/#10 erschienen am 04.12. leer (total_count 0), am 03.12. waren sie vorhanden und erfolgreich; der Zustand ist vermutlich transient (Review 06.12.). Die Gates wurden deshalb vollständig lokal ausgeführt.
 - Offene Punkte: Schreibpfad am realen Gerät unverifiziert (Stufe 5b und Phase-2-UI bewusst zurückgestellt, Projekt-Wissen); Squash-/Merge-Strategie für die PR-Kette noch offen [TODO / In Git nicht eindeutig belegt].
 
 ---
 
 ## 6. Offene Punkte und bekannte Grenzen (Zusammenfassung)
 
-1. Schreibpfad (Register 125/149/150) am echten Gerät unverifiziert; der Schreibzugriff auf das Gerät wurde bewusst verzichtet (Projekt läuft read-only, `readOnly=true` bleibt Default; Ability-/Apply-Struktur im Treiber bleibt für spätere Anwendungsfälle vollständig gebaut und getestet).
-2. Kein finaler Eigenregelungs-Sollwert beim Deaktivieren der Komponente.
-3. Einheiten der Register 21/22, 28 und 40 am Gerät offen (als solche im Channel-Doc markiert).
-4. CI-Check-Runs der Fork-PRs leer; Ursache ungeklärt.
-5. Commit der Detailseite in der neuen Navigation noch offen bzw. nicht verifiziert [TODO / In Git nicht eindeutig belegt].
-6. Commit der beiden Doku-Dateien im Repository; die um den 06.12. ergänzte Fassung muss erneut übernommen werden.
-7. Geparktes Feature: Status-/Bedarfanzeige im „Leistung & Energie"-Chart (getreppte Linie auf zweiter Achse; blockiert an Register 38, da Register 41 am BLW Neo keine Werte liefert; siehe 4.6).
-8. Upstream-Beitrag zurückgestellt; das Projekt läuft als privates Projekt auf dem Fork (alle OpenEMS-Guidelines bleiben verbindlich), interne Übergabe (FEMS-Gitea) bei Bedarf später (Projekt-Wissen).
+1. Schreibpfad (Register 125/149/150) am echten Gerät unverifiziert; der Schreibzugriff auf das Gerät wurde bewusst verzichtet (Projekt läuft read-only, `readOnly=true` bleibt Default; Ability-/Apply-Struktur im Treiber bleibt für spätere Anwendungsfälle vollständig gebaut und getestet). Nächster empfohlener Schritt (Review-Prio 1): Stufe 5b am Simulator, dann am Gerät.
+2. Kein finaler Eigenregelungs-Sollwert beim Deaktivieren der Komponente (Review-Prio 2; sicherheitsrelevant im Steuerbetrieb).
+3. Einheiten der Register 21/22, 28 und 40 am Gerät offen (als solche im Channel-Doc markiert; Review-Prio 3, Gerätefrage).
+4. Push-Abstimmung: `w/ui2` liegt 4 Commits vor `origin/feature/heatpump-ui` (Doku-Commit `2194016a45` plus `fd7ca66457`, `94350a7ff9`, `3e786abcc2`); ein Push aktualisiert PR #10 mit allen vier. Entscheidung offen (Projekt-Wissen).
+5. Diese Doku-Fassung (Review-Korrekturen vom 06.12. abends) muss erneut ins Repository übernommen und committet werden.
+6. CI-Check-Runs der Fork-PRs erschienen transient leer (03.12. grün, 04.12. total_count 0); Beobachtung genügt, Gates laufen lokal.
+7. Geparktes Feature: Status-/Bedarfanzeige im „Leistung & Energie"-Chart (getreppte Linie auf zweiter Achse; blockiert an Register 38, da Register 41 am BLW Neo keine Werte liefert; siehe 4.6; Review-Prio 4, fachlich korrekt geparkt).
+8. Upstream-Beitrag zurückgestellt; das Projekt läuft als privates Projekt auf dem Fork (alle OpenEMS-Guidelines bleiben verbindlich), interne Übergabe (FEMS-Gitea) bei Bedarf später (Projekt-Wissen; Review-Prio 5).
 
 *Ende der DOKUMENTATION_PROJEKT.md.*
