@@ -99,10 +99,9 @@ export function getTemperaturesChartData(
                 unit: YAxisType.TEMPERATURE,
                 position: "left",
                 yAxisId: ChartAxis.LEFT,
-                // keep a stable scale headroom above typical heat pump temperatures
-                // (flow max ~65 °C, domestic hot water max ~60 °C) so the highest
-                // curve does not touch the top grid line
-                suggestedMax: 80,
+                // dynamic axis: the maximum is derived from the highest measured value plus 10 % headroom,
+                // so the axis always fits the data and the topmost curve does not touch the top grid line
+                scale: { maxHeadroom: 0.1 },
             },
         ],
     };

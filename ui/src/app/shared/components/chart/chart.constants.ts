@@ -731,6 +731,13 @@ export namespace ChartConstants {
                         max += 1;
                     }
 
+                    // Optional headroom above the highest value (e.g. 10 %), so the
+                    // topmost curve does not touch the top grid line
+                    const maxHeadroom = yAxis.scale?.maxHeadroom ?? 0;
+                    if (maxHeadroom > 0) {
+                        max = Math.ceil(max * (1 + maxHeadroom));
+                    }
+
                     arr = {
                         min: min,
                         max: max,
