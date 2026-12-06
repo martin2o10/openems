@@ -225,8 +225,11 @@ A: Für das Steuer- und UI-Ökosystem ja, über die Nature `ManagedHeatPump` (Co
 **F: Was passiert bei einem Edge-Neustart?**
 A: Der Treiber schreibt beim ersten Schreibvorgang nach dem Start zunächst die Eigenregelung (Register 125 = 0, 150 = 0) und wartet deren Bestätigung ab, bevor Controller-Aktionen folgen.
 
-**F: Was passiert, wenn ich die Komponente deaktiviere?**
-A: Es wird kein abschließender Eigenregelungs-Sollwert mehr geschrieben (dokumentierte Grenze); das Gerät bleibt im zuletzt geschriebenen Zustand, bis die interne Regelung oder ein manueller Eingriff greift. Vor geplanten Stillsetzen also ggf. vorher auf OWN_CONTROL schalten.
+**F: Was passiert, wenn ich einen Controller deaktiviere?**
+A: Die Wärmepumpe fällt automatisch in die eigene Regelung zurück. Der Treiber schreibt eigenständig die Eigenregelung (Register 125 = 0, 150 = 0), sobald in einem Zyklus kein Controller mehr handelt; das geschieht spätestens im nächsten Zyklus nach Ablauf des Schreibintervalls (werkseitig 10 s, mindestens 5 s). Es ist kein manueller Eingriff nötig.
+
+**F: Was passiert, wenn ich das Gerätemodul `Heat.Broetje.Neo` deaktiviere oder den Edge stillsetze?**
+A: Es wird kein abschließender Eigenregelungs-Sollwert mehr geschrieben (dokumentierte Grenze: die Deaktivierung läuft synchron, ein Schreibvorgang wäre nicht mehr möglich); das Gerät bleibt im zuletzt geschriebenen Zustand, bis die interne Regelung oder ein manueller Eingriff greift. Wie das NEO-RKM sich nach dem Ausbleiben von Schreibvorgängen verhält, wird am Gerät noch verifiziert (offener Punkt). Vor geplanten Stillsetzen also ggf. vorher auf OWN_CONTROL schalten.
 
 **F: Verändert der Treiber Einstellungen am Gerät?**
 A: Im read-only Modus niemals. Mit aktivem Schreibpfad nur die zwei dokumentierten Funktionen: Leistungssollwert (Register 125) und EVU-Sperre (Register 149/150). Alle sonstigen Register werden nur gelesen.
