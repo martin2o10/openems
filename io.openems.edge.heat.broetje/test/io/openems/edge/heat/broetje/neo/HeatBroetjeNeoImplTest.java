@@ -477,10 +477,10 @@ class HeatBroetjeNeoImplTest {
 				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
 		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
 
-		// confirmed: after the write interval (5 s) the Controller action is written
+		// confirmed: after the write interval (10 s) the Controller action is written
 		sut.onWriteExecuted(ExecuteState.OK);
 		test.next(new TestCase() //
-				.timeleap(clock, 4, ChronoUnit.SECONDS) //
+				.timeleap(clock, 9, ChronoUnit.SECONDS) //
 				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
 		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
 		test.next(new TestCase() //

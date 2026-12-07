@@ -22,7 +22,7 @@ class SetpointHandlerTest {
 	}
 
 	private static SetpointHandler createDefaultHandler() {
-		return new SetpointHandler(800, 3500, Duration.ofSeconds(5), Duration.ofSeconds(8));
+		return new SetpointHandler(800, 3500, Duration.ofSeconds(10), Duration.ofSeconds(8));
 	}
 
 	@Test
@@ -198,15 +198,24 @@ class SetpointHandlerTest {
 		var sut = new SetpointHandler(800, 3500, Duration.ofSeconds(5), Duration.ofSeconds(1));
 
 		assertEquals(SetpointHandler.MIN_WRITE_INTERVAL, sut.getKeepAlive());
-		assertEquals(SetpointHandler.MIN_WRITE_INTERVAL, sut.getWriteInterval());
 	}
 
 	@Test
-	void writeIntervalIsLimitedToKeepAlive() {
+	void writeIntervalIsNotLimitedByKeepAlive() {
 		var sut = new SetpointHandler(800, 3500, Duration.ofSeconds(10), Duration.ofSeconds(8));
+		var power = new HeatPumpAction.Power(2000, false);
 
-		assertEquals(Duration.ofSeconds(8), sut.getWriteInterval());
-		assertEquals(Duration.ofSeconds(8), sut.getKeepAlive());
+		assertEquals(Duration.ofSeconds(10), sut.getWriteInterval());
+		assertNotNull(sut.apply(START, power));
+		sut.onWriteConfirmed(START);
+
+		// unchanged: keep-alive after 8 s
+		assertNotNull(sut.apply(START.plusSeconds(8), power));
+		sut.onWriteConfirmed(START.plusSeconds(8));
+
+		// changed: only after the write interval of 10 s
+		assertNull(sut.apply(START.plusSeconds(17), new HeatPumpAction.Power(3000, false)));
+		assertEquals(3000, sut.apply(START.plusSeconds(18), new HeatPumpAction.Power(3000, false)).powerSetpoint());
 	}
 
 	@Test
@@ -245,10 +254,10 @@ class SetpointHandlerTest {
 		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000, false)));
 		sut.onWriteConfirmed(START);
 
-		assertNull(sut.apply(START.plusSeconds(4), new HeatPumpAction.Power(3000, false)));
-		assertEquals(3000, sut.apply(START.plusSeconds(5), new HeatPumpAction.Power(3000, false)).powerSetpoint());
+		assertNull(sut.apply(START.plusSeconds(9), new HeatPumpAction.Power(3000, false)));
+		assertEquals(3000, sut.apply(START.plusSeconds(10), new HeatPumpAction.Power(3000, false)).powerSetpoint());
 		assertEquals(2000, sut.getLastConfirmedResult().powerSetpoint());
-		sut.onWriteConfirmed(START.plusSeconds(5));
+		sut.onWriteConfirmed(START.plusSeconds(10));
 		assertEquals(3000, sut.getLastConfirmedResult().powerSetpoint());
 	}
 

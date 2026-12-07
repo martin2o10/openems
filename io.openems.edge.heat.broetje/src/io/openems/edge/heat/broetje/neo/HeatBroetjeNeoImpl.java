@@ -165,10 +165,6 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		this.config = config;
 		this.setpointHandler = new SetpointHandler(config.minPower(), config.maxPower(),
 				Duration.ofSeconds(config.writeIntervalSeconds()), Duration.ofSeconds(config.keepAliveSeconds()));
-		var writeInterval = this.setpointHandler.getWriteInterval().toSeconds();
-		if (config.writeIntervalSeconds() > writeInterval) {
-			this.logWarn(this.log, "Write interval is limited to the keep-alive interval: " + writeInterval + " s");
-		}
 	}
 
 	@Override

@@ -35,7 +35,9 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
  *
  * <ul>
  * <li>a changed Result is written at the earliest after the write interval
- * since the last confirmed write (at least {@link #MIN_WRITE_INTERVAL});
+ * since the last confirmed write (at least {@link #MIN_WRITE_INTERVAL}); if the
+ * device state is unknown (after a failed write or a communication loss), after
+ * {@link #MIN_WRITE_INTERVAL};
  * <li>an unchanged Result is repeated only as keep-alive, at the latest after
  * the keep-alive interval since the last confirmed write;
  * <li>a write that is neither confirmed nor reported as failed within
@@ -101,9 +103,8 @@ public class SetpointHandler {
 	 *
 	 * @param minPower      the minimum electric power [W]
 	 * @param maxPower      the maximum electric power [W]
-	 * @param writeInterval the minimum interval between two writes; at least
-	 *                      {@link #MIN_WRITE_INTERVAL}, at most the keep-alive
-	 *                      interval
+	 * @param writeInterval the minimum interval for a changed Result; at least
+	 *                      {@link #MIN_WRITE_INTERVAL}
 	 * @param keepAlive     the maximum interval between two writes of an unchanged
 	 *                      Result (cyclic writing, see class documentation); at
 	 *                      least {@link #MIN_WRITE_INTERVAL}
@@ -112,15 +113,11 @@ public class SetpointHandler {
 		this.minPower = minPower;
 		this.maxPower = maxPower;
 		this.keepAlive = max(keepAlive, MIN_WRITE_INTERVAL);
-		this.writeInterval = min(max(writeInterval, MIN_WRITE_INTERVAL), this.keepAlive);
+		this.writeInterval = max(writeInterval, MIN_WRITE_INTERVAL);
 	}
 
 	private static Duration max(Duration a, Duration b) {
 		return a.compareTo(b) < 0 ? b : a;
-	}
-
-	private static Duration min(Duration a, Duration b) {
-		return a.compareTo(b) > 0 ? b : a;
 	}
 
 	/**
@@ -156,13 +153,13 @@ public class SetpointHandler {
 	 * Calculates the register values, but only if they should be written now.
 	 *
 	 * <p>
-	 * Nothing is written while a previous write is still pending or the write
-	 * interval since the last confirmed write has not passed. An unchanged Result
-	 * is only repeated after the keep-alive interval. The intervals are anchored to
-	 * the last write that was confirmed by the device
-	 * ({@link #onWriteConfirmed(Instant)}), not to the time of the calculation.
-	 * Values that could not be written (e.g. during a communication failure)
-	 * therefore never pile up and are never sent in a burst.
+	 * Nothing is written while a previous write is still pending. A changed Result
+	 * is written after the write interval, an unchanged Result is only repeated
+	 * after the keep-alive interval, and a Result for an unknown device state after
+	 * {@link #MIN_WRITE_INTERVAL}. The intervals are anchored to the last write
+	 * that was confirmed by the device ({@link #onWriteConfirmed(Instant)}), not to
+	 * the time of the calculation. Values that could not be written (e.g. during a
+	 * communication failure) therefore never pile up and are never sent in a burst.
 	 *
 	 * @param now    the current {@link Instant}
 	 * @param action the {@link HeatPumpAction}; null is treated as
@@ -173,12 +170,14 @@ public class SetpointHandler {
 		if (this.pendingResult != null) {
 			return null;
 		}
-		if (this.lastConfirmedWrite != null && now.isBefore(this.lastConfirmedWrite.plus(this.writeInterval))) {
-			return null;
-		}
 		var result = this.calculate(action);
-		if (result.equals(this.lastConfirmedResult) && now.isBefore(this.lastConfirmedWrite.plus(this.keepAlive))) {
-			return null;
+		if (this.lastConfirmedWrite != null) {
+			// unknown device state: next permitted write; unchanged: keep-alive
+			var interval = this.lastConfirmedResult == null ? MIN_WRITE_INTERVAL
+					: result.equals(this.lastConfirmedResult) ? this.keepAlive : this.writeInterval;
+			if (now.isBefore(this.lastConfirmedWrite.plus(interval))) {
+				return null;
+			}
 		}
 		this.pendingResult = result;
 		this.pendingSince = now;

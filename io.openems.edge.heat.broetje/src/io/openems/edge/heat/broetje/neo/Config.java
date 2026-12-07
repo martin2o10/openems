@@ -47,14 +47,15 @@ import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 	int minOffTimeSeconds() default 600;
 
 	/**
-	 * Minimum interval between two writes. The NEO-RKM must not be written faster
-	 * than every 5 s; this lower bound is enforced in code, the keep-alive interval
-	 * is the upper bound.
+	 * Minimum interval for a changed power setpoint since the last confirmed write.
+	 * At least 5 s (Broetje NEO-RKM manual 7734937, section Modbus: "not faster
+	 * than every 5 s"), enforced in code. Unchanged values are repeated according
+	 * to {@link #keepAliveSeconds()}.
 	 *
 	 * @return the write interval [s]
 	 */
-	@AttributeDefinition(name = "Write interval [s]", description = "Minimum interval between two writes; at least 5 s as required by the NEO-RKM (enforced in code), at most the keep-alive interval")
-	int writeIntervalSeconds() default 5;
+	@AttributeDefinition(name = "Write interval [s]", description = "Minimum interval for a changed power setpoint; at least 5 s as required by the NEO-RKM (enforced in code)")
+	int writeIntervalSeconds() default 10;
 
 	/**
 	 * Maximum interval between two writes of an unchanged setpoint.
