@@ -15,8 +15,8 @@ import { AssertionUtils } from "src/app/shared/utils/assertions/assertions.utils
 import { HistoryUtils } from "src/app/shared/utils/utils";
 
 /**
- * Standalone variant of the 'Temperatures' heat pump chart, so it can be embedded in the
- * new-navigation pages via `ngComponentOutlet`.
+ * Standalone variant of the 'Temperatures' heat pump chart, embedded by the history page (`heat-pump-history.html`) via
+ * its selector.
  */
 @Component({
     selector: "oe-controller-heatpump-temperatures-chart",
@@ -59,8 +59,7 @@ export class ControllerHeatPumpTemperaturesChartComponent extends AbstractHistor
     /**
      * Month/year view: temperatures have no energy channels, so the energy-per-period query of the base implementation
      * would stay empty. Delegate to the timeline data path instead, which delivers daily/monthly averages (rrd4j
-     * AVERAGE consolidation) rendered as bars. Mirrors the module-based variant in
-     * `edge/history/Controller/HeatPump`.
+     * AVERAGE consolidation) rendered as bars. Mirrors the module-based variant in `edge/history/Controller/HeatPump`.
      */
     protected override loadBarChart(unit: ChronoUnit.Type): Promise<void> {
         return this.loadTimeLineChart(unit);
