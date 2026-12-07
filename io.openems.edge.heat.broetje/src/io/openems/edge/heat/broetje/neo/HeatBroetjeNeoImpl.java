@@ -250,16 +250,6 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 					m(HeatBroetjeNeo.ChannelId.SECOND_STAGE_148, new UnsignedWordElement(148))));
 		}
 
-		// Readback of the write registers; always read (FC3 only), also in
-		// read-only mode, to detect a setpoint or lock that is still active
-		protocol.addTasks(//
-				new FC3ReadRegistersTask(125, Priority.LOW, //
-						m(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK, new UnsignedWordElement(125))), //
-				new FC3ReadRegistersTask(149, Priority.LOW, //
-						m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE_READBACK, new UnsignedWordElement(149)), //
-						m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK,
-								new UnsignedWordElement(150))));
-
 		// Write path: active in non-read-only mode. In read-only mode the FC6
 		// tasks are created, but added to the protocol only while the own control
 		// is restored (see updateRelease()); otherwise no FC6 task exists, so no
@@ -268,6 +258,18 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		// write reports its result, so the write interval is anchored to
 		// confirmed writes.
 		if (!config.readOnly() || config.writeOwnControlOnDisable()) {
+			// Readback of the write registers (FC3 only), also in read-only mode,
+			// to detect a setpoint or lock that is still active. Not read in
+			// read-only mode without restoring the own control: a failed read
+			// marks the whole device as defective
+			protocol.addTasks(//
+					new FC3ReadRegistersTask(125, Priority.LOW, //
+							m(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK, new UnsignedWordElement(125))), //
+					new FC3ReadRegistersTask(149, Priority.LOW, //
+							m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE_READBACK,
+									new UnsignedWordElement(149)), //
+							m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK,
+									new UnsignedWordElement(150))));
 			this.writeTasks = List.of(//
 					new FC6WriteRegisterTask(this::onWriteExecuted, 125, //
 							m(HeatBroetjeNeo.ChannelId.POWER_SETPOINT, new UnsignedWordElement(125))), //

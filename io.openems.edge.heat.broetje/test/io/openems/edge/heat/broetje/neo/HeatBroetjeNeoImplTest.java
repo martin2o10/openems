@@ -744,8 +744,8 @@ class HeatBroetjeNeoImplTest {
 
 		readAllLowPriorityTasks(test);
 
-		assertEquals(Optional.of(2000),
-				sut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK).value().asOptional());
+		// registers 125/149/150 are not even read
+		assertFalse(sut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK).value().isDefined());
 		assertFalse(sut.hasWriteTasks());
 		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
 		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));

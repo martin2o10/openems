@@ -131,6 +131,10 @@ class HeatBroetjeNeoModbusProtocolTest {
 				.build());
 		try {
 			assertFalse(readOnlySut.hasWriteTasks());
+			// neither read back nor written: same requests as before the readback
+			assertNull(readOnlySut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK).getMetaInfo());
+			assertNull(readOnlySut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK)
+					.getMetaInfo());
 			assertNull(readOnlySut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT).getMetaInfo());
 			assertNull(readOnlySut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE).getMetaInfo());
 			assertNull(readOnlySut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE).getMetaInfo());

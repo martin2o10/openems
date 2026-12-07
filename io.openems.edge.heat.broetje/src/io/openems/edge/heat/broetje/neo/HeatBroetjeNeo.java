@@ -336,7 +336,8 @@ public interface HeatBroetjeNeo extends OpenemsComponent {
 		 */
 		SECOND_STAGE_148(Doc.of(OpenemsType.INTEGER)//
 				.persistencePriority(PersistencePriority.LOW)), //
-		// Readback of the write registers; always read (also in read-only mode)
+		// Readback of the write registers; not read in read-only mode without
+		// restoring the own control (see Config#writeOwnControlOnDisable)
 		/**
 		 * Readback of the electric power setpoint (register 125).
 		 */
