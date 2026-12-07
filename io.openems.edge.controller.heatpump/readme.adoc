@@ -1,0 +1,20 @@
+= Heat Pump Controllers
+
+Controls heat pumps that implement the `ManagedHeatPump` nature, following the structure of the EVSE Controllers:
+
+- `Controller.HeatPump.Single`: one Controller per heat pump with Mode (`OWN_CONTROL`, `SURPLUS`, `FORCE`, `SMART`), anti-cycling protection and Energy Scheduler
+- `Controller.HeatPump.Cluster`: distributes surplus power to all single Controllers in the configured order
+
+The Controllers never override the own control of the heat pump; they only request additional consumption. Heat pumps in read-only mode are not controlled, but all decisions are visible in the Channels ("shadow operation"): in `SURPLUS` mode a read-only heat pump shows the power a writable heat pump would get at its position in the priority order (`RequestedPower`, `AntiCyclingState`). This shadow decision is never applied and does not reduce the surplus for writable heat pumps.
+
+Anti-cycling: a power request is applied after a start delay of 60 seconds (not for `FORCE`) and the minimum off time, and is held for the minimum run time. While the heat pump is unavailable, the compressor counts as stopped, so the minimum off time also applies after an Edge start.
+
+The estimated COP of the Energy Scheduler is limited to at least 1.0 (configuration value 10); a heat pump never performs worse than a direct electric heater.
+
+In `SMART` mode the Energy Scheduler chooses per period between `SURPLUS` and `FORCE`, based on a simple storage model (volume between minimum and maximum temperature, constant average heat demand, estimated COP).
+
+The surplus is calculated like for EVSE: a charging storage (`EssDischargePower` < 0) increases the available surplus, so the heat pump competes with the storage charging for surplus.
+
+Without a complete measurement (`GridActivePower`, and `EssDischargePower` if a storage exists) no surplus is distributed; short gaps are bridged for `missingMeasurementCycles` Cycles, then `MeasurementMissing` is set. `FORCE` is not affected.
+
+https://github.com/OpenEMS/openems/tree/develop/io.openems.edge.controller.heatpump[Source Code icon:github[]]
