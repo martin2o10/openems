@@ -20,19 +20,26 @@ export class HeatChartDetailComponent extends AbstractHistoryChart {
     ): HistoryUtils.ChartData {
         const component = config?.getComponent(route.snapshot.params.componentId);
 
+        // Managed heat pumps count their energy as consumption, producing heat components as production
+        const isManagedHeatPump = config?.hasComponentNature(
+            "io.openems.edge.heat.api.ManagedHeatPump",
+            component.id,
+        );
+        const energyChannelId = isManagedHeatPump ? "ActiveConsumptionEnergy" : "ActiveProductionEnergy";
+
         return {
             input: [
                 {
                     name: component.id,
                     powerChannel: ChannelAddress.fromString(component.id + "/ActivePower"),
-                    energyChannel: ChannelAddress.fromString(component.id + "/ActiveProductionEnergy"),
+                    energyChannel: ChannelAddress.fromString(component.id + "/" + energyChannelId),
                 },
             ],
             output: (data: HistoryUtils.ChannelData) => [
                 {
                     name: component.alias,
                     nameSuffix: (energyQueryResponse: QueryHistoricTimeseriesEnergyResponse) =>
-                        energyQueryResponse.result.data[component.id + "/ActiveProductionEnergy"],
+                        energyQueryResponse.result.data[component.id + "/" + energyChannelId],
                     converter: () => data[component.id],
                     color: ChartConstants.Colors.GREEN,
                     stack: 2,

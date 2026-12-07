@@ -208,14 +208,17 @@ export class NavigationService {
     }
 
     /**
-     * Checks if the configuration contains writable Heat.Askoma or Heat.MyPv components.
+     * Checks if the configuration contains writable Heat.Askoma, Heat.MyPv or Heat.Broetje.Neo components.
      *
      * @param config The EdgeConfig to check
      * @returns True if at least one writable Heat component is found (readOnly: false)
      */
     private static hasWritableHeatComponents(config: EdgeConfig): boolean {
         const heatComponents = Object.values(config.components).filter(
-            (component) => component.factoryId === "Heat.Askoma" || component.factoryId === "Heat.MyPv",
+            (component) =>
+                component.factoryId === "Heat.Askoma" ||
+                component.factoryId === "Heat.MyPv" ||
+                component.factoryId === "Heat.Broetje.Neo",
         );
 
         return heatComponents.some((component) => {

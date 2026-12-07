@@ -464,9 +464,16 @@ export class Utils {
      *
      * @param sellToGrid the Sell-To-Grid power (i.e. the inverted GridActivePower)
      * @param productionActivePower  the Production Power
-     * @returns  the Self-Consumption rate
+     * @returns  the Self-Consumption rate, or null if an input value is null
      */
-    public static calculateSelfConsumption(sellToGrid: number, productionActivePower: number): number {
+    public static calculateSelfConsumption(
+        sellToGrid: number | null,
+        productionActivePower: number | null,
+    ): number | null {
+        if (sellToGrid == null || productionActivePower == null) {
+            return null;
+        }
+
         if (productionActivePower <= 0) {
             /* avoid divide by zero; production == 0 -> selfconsumption 0 % */
             return 0;
@@ -668,6 +675,8 @@ export enum YAxisType {
     VOLTAGE,
     HEAT_PUMP,
     HEATING_ELEMENT,
+    /** Like {@link HEATING_ELEMENT}, but with a y-axis scaled for two heating elements (Levels 0-6) */
+    HEATING_ELEMENT_TWO,
     RESTRICTION,
     ENERIX_CONTROL,
     HIDE,
@@ -846,9 +855,20 @@ export namespace HistoryUtils {
          * {@link https://www.chartjs.org/docs/latest/axes/styling.html#grid-line-configuration Chartjs Grid Display}
          */
         displayGrid?: boolean;
+        /**
+         * Optional lower bound for the scale maximum; the axis extends automatically if data exceeds it ->
+         * {@link https://www.chartjs.org/docs/latest/axes/index.html#suggestedmaximum-and-suggestedminimum Chartjs suggestedMax}
+         */
+        suggestedMax?: number;
         scale?: {
             /** Default: false, if true scale starts at minimum value of all datasets assigned to this yaxis */
             dynamicScale?: boolean;
+            /**
+             * Optional headroom above the highest value of all datasets assigned to this yaxis, as a
+             * fraction (e.g. 0.1 for 10 %), so the topmost curve does not touch the top grid line.
+             * Default: 0
+             */
+            maxHeadroom?: number;
         };
     };
 

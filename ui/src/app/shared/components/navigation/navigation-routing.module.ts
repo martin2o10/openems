@@ -59,6 +59,8 @@ import { HeatScheduleComponent } from "src/app/edge/live/Controller/Heat/schedul
 import { HeatAddTaskComponent } from "src/app/edge/live/Controller/Heat/schedule/task/add/add";
 import { HeatEditTaskComponent } from "src/app/edge/live/Controller/Heat/schedule/task/edit/edit";
 import { ControllerHeatSettingsComponent } from "src/app/edge/live/Controller/Heat/settings/settings";
+import { ControllerHeatPumpHistoryComponent } from "src/app/edge/live/Controller/HeatPump/new-navigation/heat-pump-history";
+import { ControllerHeatPumpHomeComponent } from "src/app/edge/live/Controller/HeatPump/new-navigation/heat-pump-home";
 import { ControllerBraiinsHomeComponent } from "src/app/edge/live/Controller/Io/Braiins/new-navigation/new-navigation";
 import { ControllerBraiinsModeComponent } from "src/app/edge/live/Controller/Io/Braiins/pages/mode/mode";
 import { ControllerBraiinsScheduleComponent } from "src/app/edge/live/Controller/Io/Braiins/pages/schedule/schedule.component";
@@ -69,6 +71,8 @@ import { ControllerIoChannelSingleThresholdHomeComponent } from "src/app/edge/li
 import { ControllerIoChannelSingleThresholdSettingsComponent } from "src/app/edge/live/Controller/Io/ChannelSingleThreshold/settings/settings";
 import { FixDigitalDetailsComponent } from "src/app/edge/live/Controller/Io/FixDigitalOutput/history/details/new-navigation/details";
 import { ControllerFixDigitalOutputHomeComponent } from "src/app/edge/live/Controller/Io/FixDigitalOutput/new-navigation/new-navigation";
+import { ControllerIoHeatingElementBaseModeComponent } from "src/app/edge/live/Controller/Io/HeatingElement/basemode/basemode";
+import { canActivateHeatingElementBaseMode } from "src/app/edge/live/Controller/Io/HeatingElement/basemode/basemode-guard";
 import { ControllerHeatingElementHistoryComponent } from "src/app/edge/live/Controller/Io/HeatingElement/history/new-navigation/new-navigation";
 import { ControllerIoHeatingElementHomeComponent } from "src/app/edge/live/Controller/Io/HeatingElement/new-navigation/new-navigation";
 import { ControllerIoHeatingElementSettingsComponent } from "src/app/edge/live/Controller/Io/HeatingElement/settings/settings";
@@ -274,6 +278,11 @@ const controllerRoutes: (suffix: string | null) => Routes = (prefix: string | nu
             component: ControllerIoHeatingElementHomeComponent,
         },
         {
+            path: "controller/heatingelement/:componentId/base-mode",
+            component: ControllerIoHeatingElementBaseModeComponent,
+            canActivate: [canActivateHeatingElementBaseMode],
+        },
+        {
             path: "controller/heatingelement/:componentId/settings",
             component: ControllerIoHeatingElementSettingsComponent,
         },
@@ -450,6 +459,11 @@ const controllerRoutes: (suffix: string | null) => Routes = (prefix: string | nu
             component: ControllerIoHeatingElementHomeComponent,
         },
         {
+            path: "controller/heatingelement/:componentId/base-mode",
+            component: ControllerIoHeatingElementBaseModeComponent,
+            canActivate: [canActivateHeatingElementBaseMode],
+        },
+        {
             path: "controller/heatingelement/:componentId/settings",
             component: ControllerIoHeatingElementSettingsComponent,
         },
@@ -528,6 +542,14 @@ const controllerRoutes: (suffix: string | null) => Routes = (prefix: string | nu
         {
             path: "controller/evcs/:componentId/settings",
             component: EvcsSettingsComponent,
+        },
+        {
+            path: "controller/heat-pump/:componentId",
+            component: ControllerHeatPumpHomeComponent,
+        },
+        {
+            path: "controller/heat-pump/:componentId/history",
+            component: ControllerHeatPumpHistoryComponent,
         },
     ].map((el) => ({ ...el, path: prefix != null ? prefix + "/" + el.path : el.path }));
 

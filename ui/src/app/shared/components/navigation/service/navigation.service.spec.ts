@@ -135,6 +135,34 @@ describe("NavigationService", () => {
         service = TestBed.inject(Service);
     });
 
+    describe("+forceNewNavigation with Heat.Broetje.Neo", () => {
+        it("forces new navigation for a writable Heat.Broetje.Neo (readOnly=false)", () => {
+            const config = DummyConfig.from(
+                DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0", "Wärmepumpe", { readOnly: false }),
+            );
+            expect(NavigationService.forceNewNavigation(config)).toBeTrue();
+        });
+
+        it("forces new navigation for readOnly='false' as string", () => {
+            const config = DummyConfig.from(
+                DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0", "Wärmepumpe", { readOnly: "false" }),
+            );
+            expect(NavigationService.forceNewNavigation(config)).toBeTrue();
+        });
+
+        it("does not force new navigation for a read-only Heat.Broetje.Neo (readOnly=true)", () => {
+            const config = DummyConfig.from(DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0"));
+            expect(NavigationService.forceNewNavigation(config)).toBeFalse();
+        });
+
+        it("does not force new navigation when readOnly is undefined", () => {
+            const config = DummyConfig.from(
+                DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0", "Wärmepumpe", { readOnly: undefined }),
+            );
+            expect(NavigationService.forceNewNavigation(config)).toBeFalse();
+        });
+    });
+
     describe("+areIdsUnique", () => {
         it("all NavigationTree['id']s are unique", async () => {
             const edge = DummyConfig.dummyEdge({});

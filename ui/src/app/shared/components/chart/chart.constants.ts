@@ -2,7 +2,7 @@
 
 import { formatNumber } from "@angular/common";
 import { TranslateService } from "@ngx-translate/core";
-import { Chart, ChartComponentLike, ChartDataset, ChartOptions, LegendItem, PointStyle } from "chart.js";
+import { Chart, ChartComponentLike, ChartDataset, ChartOptions, ChartType, LegendItem, Plugin, PointStyle, } from "chart.js";
 import ChartDataLabels from "chartjs-plugin-datalabels";
 import { RGBColor } from "../../type/defaulttypes";
 import { Language } from "../../type/language";
@@ -11,6 +11,19 @@ import { ArrayUtils } from "../../utils/array/array.utils";
 import { ChartAxis, HistoryUtils, Utils, YAxisType } from "../../utils/utils";
 import { Formatter } from "../shared/formatter";
 import { ChartTypes } from "./chart.types";
+
+type ScheduleModeBandPluginOptions = {
+    enabled?: boolean;
+    bandHeight?: number;
+    onHeightChange?: (height: number) => void;
+};
+
+declare module "chart.js" {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    interface PluginOptionsByType<TType extends ChartType> {
+        scheduleModeBand?: ScheduleModeBandPluginOptions;
+    }
+}
 
 function getYAxisTitle(
     title: YAxisType,
@@ -58,6 +71,37 @@ export namespace ChartConstants {
     export const REQUEST_TIMEOUT = 500;
 
     export class Plugins {
+        public static readonly SCHEDULE_MODE_BAND: Plugin<ChartType, ScheduleModeBandPluginOptions> = {
+            id: "scheduleModeBand",
+            defaults: {
+                enabled: false,
+            },
+            afterLayout: (chart, _args, options) => {
+                if (options.enabled !== true || options.bandHeight == null || options.onHeightChange == null) {
+                    return;
+                }
+                const layoutHeight = chart.height - chart.chartArea.height;
+                const height = Math.ceil(options.bandHeight + layoutHeight);
+                options.onHeightChange(height);
+            },
+            beforeDatasetsDraw: ({ ctx, chartArea }, _args, options) => {
+                if (options.enabled !== true) {
+                    return;
+                }
+                const radius = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+                ctx.save();
+                ctx.beginPath();
+                ctx.roundRect(chartArea.left, chartArea.top, chartArea.width, chartArea.height, radius);
+                ctx.clip();
+            },
+            afterDatasetsDraw: ({ ctx }, _args, options) => {
+                if (options.enabled !== true) {
+                    return;
+                }
+                ctx.restore();
+            },
+        };
+
         public static Legend = class {
             public static POINT_STYLE = (
                 dataset: ChartDataset,
@@ -593,7 +637,11 @@ export namespace ChartConstants {
                 display: yAxis.displayGrid ?? true,
             },
             ...(scaleOptions?.min !== null && { min: scaleOptions.min }),
-            ...(scaleOptions?.max !== null && { max: scaleOptions.max }),
+            // an explicit 'max' would override Chart.js 'suggestedMax', so the
+            // suggested maximum is applied as lower bound to the calculated max
+            ...((scaleOptions?.max !== null || yAxis.suggestedMax != null) && {
+                max: Math.max(scaleOptions?.max ?? -Infinity, yAxis.suggestedMax ?? -Infinity),
+            }),
             ticks: {
                 color: getComputedStyle(document.documentElement).getPropertyValue("--ion-color-text"),
                 padding: 5,
@@ -681,6 +729,13 @@ export namespace ChartConstants {
 
                     if (max === min) {
                         max += 1;
+                    }
+
+                    // Optional headroom above the highest value (e.g. 10 %), so the
+                    // topmost curve does not touch the top grid line
+                    const maxHeadroom = yAxis.scale?.maxHeadroom ?? 0;
+                    if (maxHeadroom > 0) {
+                        max = Math.ceil(max * (1 + maxHeadroom));
                     }
 
                     arr = {
