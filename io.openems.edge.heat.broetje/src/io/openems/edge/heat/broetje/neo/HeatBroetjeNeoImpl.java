@@ -59,6 +59,7 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAbilities;
 import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
 import io.openems.edge.heat.api.ManagedHeatPump;
 import io.openems.edge.heat.api.Status;
+import io.openems.edge.heat.broetje.neo.SetpointHandler.Group;
 import io.openems.edge.meter.api.ElectricityMeter;
 import io.openems.edge.timedata.api.Timedata;
 import io.openems.edge.timedata.api.TimedataProvider;
@@ -267,11 +268,11 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 							m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK,
 									new UnsignedWordElement(150))));
 			this.writeTasks = List.of(//
-					new FC6WriteRegisterTask(this::onWriteExecuted, 125, //
+					new FC6WriteRegisterTask(state -> this.onWriteExecuted(Group.POWER, state), 125, //
 							m(HeatBroetjeNeo.ChannelId.POWER_SETPOINT, new UnsignedWordElement(125))), //
-					new FC6WriteRegisterTask(this::onWriteExecuted, 149, //
+					new FC6WriteRegisterTask(state -> this.onWriteExecuted(Group.RELEASE, state), 149, //
 							m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE, new UnsignedWordElement(149))), //
-					new FC6WriteRegisterTask(this::onWriteExecuted, 150, //
+					new FC6WriteRegisterTask(state -> this.onWriteExecuted(Group.RELEASE, state), 150, //
 							m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE, new UnsignedWordElement(150))));
 		}
 		if (!config.readOnly()) {
@@ -539,9 +540,9 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 			this.powerActionApplied = effective instanceof HeatPumpAction.Power;
 		}
 		var now = Instant.now(this.componentManager.getClock());
-		if (this.setpointHandler.discardTimedOutPending(now)) {
+		for (var group : this.setpointHandler.discardTimedOutPending(now)) {
 			// the bridge reported neither success nor failure: drop the old values
-			this.writeResult(new SetpointHandler.Result(null, null, null));
+			this.clearWriteValues(group);
 		}
 		var result = this.setpointHandler.apply(now, effective);
 		if (result != null) {
@@ -552,23 +553,24 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	/**
 	 * Called by the Modbus bridge after a write task was executed.
 	 *
+	 * @param group the {@link Group} of the write task
 	 * @param state the {@link ExecuteState}
 	 */
-	void onWriteExecuted(ExecuteState state) {
+	void onWriteExecuted(Group group, ExecuteState state) {
 		var setpointHandler = this.setpointHandler;
 		if (setpointHandler == null) {
 			return;
 		}
 		switch (state) {
 		case ExecuteState.Ok _ -> {
-			setpointHandler.onWriteConfirmed(Instant.now(this.componentManager.getClock()));
+			setpointHandler.onWriteConfirmed(group, Instant.now(this.componentManager.getClock()));
 			this.recoveryPending = false;
 			if (this.releasePending) {
 				// only a readback after this write may end the release
 				this.clearReadback();
 			}
 		}
-		case ExecuteState.Error _ -> setpointHandler.discardPending();
+		case ExecuteState.Error _ -> setpointHandler.discardPending(group);
 		case ExecuteState.NoOp _ -> doNothing();
 		}
 	}
@@ -597,27 +599,27 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		if (setpointHandler == null || !setpointHandler.isPending()) {
 			return;
 		}
-		setpointHandler.discardPending();
-		this.writeResult(new SetpointHandler.Result(null, null, null));
+		for (var group : Group.values()) {
+			setpointHandler.discardPending(group);
+			this.clearWriteValues(group);
+		}
 	}
 
 	/**
-	 * Sets the write values of the {@link SetpointHandler.Result}; registers that
-	 * are not part of the Result are reset, so no value of a previous Result is
-	 * written.
+	 * Sets the write values of the {@link SetpointHandler.Result}. Only the
+	 * {@link Group}s of the Result are set; a Group with a pending write keeps its
+	 * write value.
 	 *
 	 * @param result the {@link SetpointHandler.Result}
 	 */
 	private void writeResult(SetpointHandler.Result result) {
-		try {
-			this.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT)
-					.setNextWriteValue(result.powerSetpoint());
-			this.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE)
-					.setNextWriteValue(result.gridOperatorReleaseValue());
-			this.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE)
-					.setNextWriteValue(result.gridOperatorReleaseActivate());
-		} catch (OpenemsNamedException e) {
-			this.logError(this.log, "Unable to write setpoints: " + e.getMessage());
+		if (result.powerSetpoint() != null) {
+			this.setWriteValue(HeatBroetjeNeo.ChannelId.POWER_SETPOINT, result.powerSetpoint());
+		}
+		if (result.gridOperatorReleaseActivate() != null) {
+			this.setWriteValue(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE, result.gridOperatorReleaseValue());
+			this.setWriteValue(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE,
+					result.gridOperatorReleaseActivate());
 		}
 	}
 
@@ -640,5 +642,23 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 				.append(this.isReadOnly() ? "|ReadOnly" : "") //
 				.append(this.available ? "" : "|Unavailable") //
 				.toString();
+	}
+
+	private void clearWriteValues(Group group) {
+		switch (group) {
+		case POWER -> this.setWriteValue(HeatBroetjeNeo.ChannelId.POWER_SETPOINT, null);
+		case RELEASE -> {
+			this.setWriteValue(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE, null);
+			this.setWriteValue(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE, null);
+		}
+		}
+	}
+
+	private void setWriteValue(HeatBroetjeNeo.ChannelId channelId, Integer value) {
+		try {
+			this.<IntegerWriteChannel>channel(channelId).setNextWriteValue(value);
+		} catch (OpenemsNamedException e) {
+			this.logError(this.log, "Unable to write setpoints: " + e.getMessage());
+		}
 	}
 }

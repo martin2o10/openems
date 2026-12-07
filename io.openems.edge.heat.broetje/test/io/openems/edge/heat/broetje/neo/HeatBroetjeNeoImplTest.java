@@ -1,5 +1,6 @@
 package io.openems.edge.heat.broetje.neo;
 
+import static io.openems.common.utils.ReflectionUtils.getValueViaReflection;
 import static io.openems.edge.common.test.TestUtils.withValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -10,12 +11,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
 import io.openems.common.test.TimeLeapClock;
 import io.openems.edge.bridge.modbus.api.ModbusComponent;
+import io.openems.edge.bridge.modbus.api.ModbusProtocol;
+import io.openems.edge.bridge.modbus.api.element.UnsignedWordElement;
+import io.openems.edge.bridge.modbus.api.task.FC6WriteRegisterTask;
 import io.openems.edge.bridge.modbus.api.task.Task.ExecuteState;
 import io.openems.edge.bridge.modbus.test.DummyModbusBridge;
 import io.openems.edge.common.channel.IntegerWriteChannel;
@@ -29,11 +36,13 @@ import io.openems.edge.heat.api.HeatPumpProfile.ApplyPower;
 import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
 import io.openems.edge.heat.api.ManagedHeatPump;
 import io.openems.edge.heat.api.Status;
+import io.openems.edge.heat.broetje.neo.SetpointHandler.Group;
 import io.openems.edge.meter.api.ElectricityMeter;
 
 class HeatBroetjeNeoImplTest {
 
 	private static final Instant START = Instant.parse("2026-11-06T12:00:00Z");
+	private static final List<Integer> NO_WRITE = Arrays.asList(null, null, null);
 
 	private static DummyModbusBridge createBridge() {
 		return new DummyModbusBridge("modbus0") //
@@ -127,7 +136,7 @@ class HeatBroetjeNeoImplTest {
 	 */
 	private static void confirmWrites(ComponentTest test, HeatBroetjeNeoImpl sut) throws Exception {
 		test.next(new TestCase() //
-				.onExecuteWriteCallbacks(() -> sut.onWriteExecuted(ExecuteState.OK)));
+				.onExecuteWriteCallbacks(() -> executeWrites(sut, ExecuteState.OK)));
 	}
 
 	@Test
@@ -254,7 +263,7 @@ class HeatBroetjeNeoImplTest {
 		clock.leap(10, ChronoUnit.SECONDS);
 		sut.apply(new HeatPumpAction.Power(2000, false));
 		assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
-		sut.onWriteExecuted(ExecuteState.OK);
+		executeWrites(sut, ExecuteState.OK);
 
 		clock.leap(10, ChronoUnit.SECONDS);
 		sut.apply(HeatPumpAction.LOCK);
@@ -278,7 +287,7 @@ class HeatBroetjeNeoImplTest {
 				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(2000, false))) //
 				.onExecuteWriteCallbacks(() -> {
 					assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
-					sut.onWriteExecuted(ExecuteState.OK);
+					executeWrites(sut, ExecuteState.OK);
 				}) //
 				.output(Heat.ChannelId.STATUS, Status.EXCESS));
 
@@ -447,7 +456,7 @@ class HeatBroetjeNeoImplTest {
 		confirmWrites(test, sut);
 		clock.leap(10, ChronoUnit.SECONDS);
 		sut.apply(new HeatPumpAction.Power(3500, true));
-		sut.onWriteExecuted(ExecuteState.OK);
+		executeWrites(sut, ExecuteState.OK);
 
 		test.next(invalid(new TestCase().timeleap(clock, 1, ChronoUnit.SECONDS)));
 		test.next(invalid(new TestCase().timeleap(clock, 60, ChronoUnit.SECONDS)));
@@ -471,22 +480,26 @@ class HeatBroetjeNeoImplTest {
 				}) //
 				.output(Heat.ChannelId.STATUS, Status.STANDBY));
 
+		writes(sut);
+
 		// not yet confirmed: the Controller action is still not written
 		test.next(new TestCase() //
-				.timeleap(clock, 10, ChronoUnit.SECONDS) //
+				.timeleap(clock, 4, ChronoUnit.SECONDS) //
 				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
-		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(NO_WRITE, writes(sut));
 
-		// confirmed: after the write interval (10 s) the Controller action is written
-		sut.onWriteExecuted(ExecuteState.OK);
+		// confirmed: the release follows in the next slot (register 125 repeats the
+		// confirmed 0), the power setpoint after the write interval (10 s)
+		executeWrites(sut, ExecuteState.OK);
 		test.next(new TestCase() //
-				.timeleap(clock, 9, ChronoUnit.SECONDS) //
+				.timeleap(clock, 5, ChronoUnit.SECONDS) //
 				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
-		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(Arrays.asList(0, 1, 0), writes(sut));
+		executeWrites(sut, ExecuteState.OK);
 		test.next(new TestCase() //
-				.timeleap(clock, 1, ChronoUnit.SECONDS) //
+				.timeleap(clock, 5, ChronoUnit.SECONDS) //
 				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
-		assertEquals(Optional.of(3500), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(3500, writes(sut).get(0));
 
 		sut.deactivate();
 	}
@@ -501,20 +514,25 @@ class HeatBroetjeNeoImplTest {
 
 		clock.leap(10, ChronoUnit.SECONDS);
 		sut.apply(new HeatPumpAction.Power(2000, false));
-		sut.onWriteExecuted(ExecuteState.OK);
+		executeWrites(sut, ExecuteState.OK);
 
-		// the next write fails; a fresh Result follows only after the
-		// interval of the last confirmed write
+		// the next write fails; it is repeated with the current action in the next
+		// slot, but not earlier
 		clock.leap(10, ChronoUnit.SECONDS);
 		sut.apply(new HeatPumpAction.Power(2500, false));
-		sut.onWriteExecuted(new ExecuteState.Error(new Exception("timeout")));
+		assertEquals(Arrays.asList(2500, 1, 0), writes(sut));
+		executeWrites(sut, new ExecuteState.Error(new Exception("timeout")));
+		clock.leap(4, ChronoUnit.SECONDS);
 		sut.apply(new HeatPumpAction.Power(3000, false));
-		assertEquals(Optional.of(3000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
-		sut.onWriteExecuted(ExecuteState.OK);
+		assertEquals(NO_WRITE, writes(sut));
+		clock.leap(1, ChronoUnit.SECONDS);
+		sut.apply(new HeatPumpAction.Power(3000, false));
+		assertEquals(Arrays.asList(3000, 1, 0), writes(sut));
+		executeWrites(sut, ExecuteState.OK);
 
 		clock.leap(4, ChronoUnit.SECONDS);
 		sut.apply(new HeatPumpAction.Power(3500, false));
-		assertEquals(Optional.of(3000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(NO_WRITE, writes(sut));
 
 		sut.deactivate();
 	}
@@ -532,7 +550,7 @@ class HeatBroetjeNeoImplTest {
 		sut.apply(HeatPumpAction.LOCK);
 		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE));
 		assertEquals(Optional.of(1), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
-		sut.onWriteExecuted(ExecuteState.OK);
+		executeWrites(sut, ExecuteState.OK);
 
 		// Power after Lock must explicitly release the lock: (power, 1, 0)
 		clock.leap(10, ChronoUnit.SECONDS);
@@ -555,7 +573,7 @@ class HeatBroetjeNeoImplTest {
 		clock.leap(10, ChronoUnit.SECONDS);
 		sut.apply(new HeatPumpAction.Power(2000, false));
 		assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
-		sut.onWriteExecuted(ExecuteState.OK);
+		executeWrites(sut, ExecuteState.OK);
 		clearWriteValues(sut);
 
 		// the same action is applied in every Cycle: no write before the keep-alive
@@ -596,7 +614,43 @@ class HeatBroetjeNeoImplTest {
 	}
 
 	@Test
-	void testUnconfirmedWriteTimesOut() throws Exception {
+	void testPowerSetpointIsRetriedAfterPendingTimeout() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+		writes(sut);
+
+		clock.leap(10, ChronoUnit.SECONDS);
+		sut.apply(new HeatPumpAction.Power(2000, false));
+		assertEquals(Arrays.asList(2000, 1, 0), writes(sut));
+		// the bridge confirms the release, but neither confirms nor reports a
+		// failure for register 125
+		sut.onWriteExecuted(Group.RELEASE, ExecuteState.OK);
+
+		// register 125 is not written again before the pending timeout; keep-alive
+		// slots contain only the release
+		for (var second = 11; second < 40; second++) {
+			clock.leap(1, ChronoUnit.SECONDS);
+			sut.apply(new HeatPumpAction.Power(2000, false));
+			var writes = writes(sut);
+			assertNull(writes.get(0), "second " + second);
+			if (writes.get(2) != null) {
+				sut.onWriteExecuted(Group.RELEASE, ExecuteState.OK);
+			}
+		}
+
+		// after the pending timeout (30 s) register 125 is written again
+		clock.leap(1, ChronoUnit.SECONDS);
+		sut.apply(new HeatPumpAction.Power(2000, false));
+		assertEquals(2000, writes(sut).get(0));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testLockIsWrittenImmediatelyDespiteThrottle() throws Exception {
 		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
 		var sut = new HeatBroetjeNeoImpl();
 		var test = createWritable(sut, clock);
@@ -605,21 +659,93 @@ class HeatBroetjeNeoImplTest {
 
 		clock.leap(10, ChronoUnit.SECONDS);
 		sut.apply(new HeatPumpAction.Power(2000, false));
-		assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(Arrays.asList(2000, 1, 0), writes(sut));
+		executeWrites(sut, ExecuteState.OK);
 
-		// the bridge neither confirms nor reports a failure: nothing new before the
-		// pending timeout
-		clock.leap(29, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(3000, false));
-		assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
-
-		// after the pending timeout the old values are dropped and the current
-		// action is written
+		// the write interval of register 125 does not delay the lock; only the slot
+		// interval of 5 s applies
+		for (var i = 0; i < 4; i++) {
+			clock.leap(1, ChronoUnit.SECONDS);
+			sut.apply(HeatPumpAction.LOCK);
+			assertEquals(NO_WRITE, writes(sut));
+		}
 		clock.leap(1, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(3000, false));
-		assertEquals(Optional.of(3000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		sut.apply(HeatPumpAction.LOCK);
+		assertEquals(Arrays.asList(0, 0, 1), writes(sut));
 
 		sut.deactivate();
+	}
+
+	@Test
+	void testLockIsRetriedIfWriteIsLost() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+
+		clock.leap(10, ChronoUnit.SECONDS);
+		sut.apply(HeatPumpAction.LOCK);
+		assertEquals(Arrays.asList(0, 0, 1), writes(sut));
+
+		// the bridge reports an error for the lock: retried in the next slot
+		sut.onWriteExecuted(Group.POWER, ExecuteState.OK);
+		sut.onWriteExecuted(Group.RELEASE, new ExecuteState.Error(new Exception("timeout")));
+		for (var i = 0; i < 4; i++) {
+			clock.leap(1, ChronoUnit.SECONDS);
+			sut.apply(HeatPumpAction.LOCK);
+			assertEquals(NO_WRITE, writes(sut));
+		}
+		clock.leap(1, ChronoUnit.SECONDS);
+		sut.apply(HeatPumpAction.LOCK);
+		assertEquals(Arrays.asList(0, 0, 1), writes(sut));
+
+		// the confirmation is missing: retried after the release pending timeout
+		sut.onWriteExecuted(Group.POWER, ExecuteState.OK);
+		for (var i = 0; i < 4; i++) {
+			clock.leap(1, ChronoUnit.SECONDS);
+			sut.apply(HeatPumpAction.LOCK);
+			assertEquals(NO_WRITE, writes(sut));
+		}
+		clock.leap(1, ChronoUnit.SECONDS);
+		sut.apply(HeatPumpAction.LOCK);
+		assertEquals(Arrays.asList(0, 0, 1), writes(sut));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testPowerIsWrittenInNextSlotAfterRelease() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+
+		clock.leap(10, ChronoUnit.SECONDS);
+		sut.apply(new HeatPumpAction.Power(2000, false));
+		executeWrites(sut, ExecuteState.OK);
+		clock.leap(5, ChronoUnit.SECONDS);
+		sut.apply(HeatPumpAction.LOCK);
+		assertEquals(Arrays.asList(0, 0, 1), writes(sut));
+		executeWrites(sut, ExecuteState.OK);
+
+		// release: register 125 is written in the next slot, without waiting for the
+		// write interval since the reset of register 125 during the lock
+		clock.leap(5, ChronoUnit.SECONDS);
+		sut.apply(new HeatPumpAction.Power(2500, false));
+		assertEquals(Arrays.asList(2500, 1, 0), writes(sut));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testIdleSlotsAreExactlyKeepAliveApart() throws Exception {
+		// after an initial OwnControl slot at 0 s; keep-alive 8 s
+		assertEquals(List.of(8L, 16L, 24L, 32L, 40L, 48L, 56L), idleSlots(HeatPumpAction.OWN_CONTROL));
+		assertEquals(List.of(5L, 13L, 21L, 29L, 37L, 45L, 53L), idleSlots(HeatPumpAction.LOCK));
+		// release at 5 s, power setpoint after the write interval at 10 s
+		assertEquals(List.of(5L, 10L, 18L, 26L, 34L, 42L, 50L, 58L), idleSlots(new HeatPumpAction.Power(2000, false)));
 	}
 
 	@Test
@@ -667,7 +793,7 @@ class HeatBroetjeNeoImplTest {
 		assertEquals(HeatPumpActionType.UNDEFINED, action(sut));
 
 		// the device confirms the write and the readback shows the own control
-		sut.onWriteExecuted(ExecuteState.OK);
+		executeWrites(sut, ExecuteState.OK);
 		clearWriteValues(sut);
 		bridge.withRegister(125, 0);
 		readAllLowPriorityTasks(test);
@@ -704,7 +830,7 @@ class HeatBroetjeNeoImplTest {
 		var sut = new HeatBroetjeNeoImpl();
 		var test = createReadOnly(sut, createBridge().withRegister(125, 2000), clock, true);
 		readAllLowPriorityTasks(test);
-		sut.onWriteExecuted(ExecuteState.OK);
+		executeWrites(sut, ExecuteState.OK);
 		clearWriteValues(sut);
 
 		// the device still reports the setpoint after the write: the release stays
@@ -789,5 +915,58 @@ class HeatBroetjeNeoImplTest {
 		sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE).setNextWriteValue(null);
 		sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE)
 				.setNextWriteValue(null);
+	}
+
+	private static void executeWrites(HeatBroetjeNeoImpl sut, ExecuteState state) {
+		for (var group : Group.values()) {
+			sut.onWriteExecuted(group, state);
+		}
+	}
+
+	private static List<Long> idleSlots(HeatPumpAction action) throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+		writes(sut);
+
+		var slots = new ArrayList<Long>();
+		for (var second = 1L; second <= 60; second++) {
+			clock.leap(1, ChronoUnit.SECONDS);
+			sut.apply(action);
+			var writes = writes(sut);
+			if (!writes.equals(NO_WRITE)) {
+				// every slot contains registers 125 and 150
+				assertNotNull(writes.get(0));
+				assertNotNull(writes.get(2));
+				slots.add(second);
+				executeWrites(sut, ExecuteState.OK);
+			}
+		}
+		sut.deactivate();
+		return slots;
+	}
+
+	/**
+	 * Gets and resets the next write values of registers 125, 149 and 150 like the
+	 * Modbus bridge does when it executes the FC6 write tasks.
+	 *
+	 * @param sut the {@link HeatBroetjeNeoImpl}
+	 * @return the values; null if a register is not written
+	 * @throws Exception on error
+	 */
+	private static List<Integer> writes(HeatBroetjeNeoImpl sut) throws Exception {
+		ModbusProtocol protocol = getValueViaReflection(sut, "protocol");
+		var writes = new ArrayList<Integer>();
+		for (var address : List.of(125, 149, 150)) {
+			var task = protocol.getTaskManager().getTasks().stream() //
+					.filter(t -> t instanceof FC6WriteRegisterTask && t.getStartAddress() == address) //
+					.findFirst() //
+					.orElseThrow();
+			var registers = ((UnsignedWordElement) task.getElements()[0]).getNextWriteValueAndReset();
+			writes.add(registers == null ? null : registers[0].getValue());
+		}
+		return writes;
 	}
 }
