@@ -95,6 +95,7 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 			// and a reconnect does not apply power immediately; also clear the
 			// channels, so no stale values remain
 			this.antiCycling.reset(Instant.now(this.componentManager.getClock()));
+			setValue(this, ControllerHeatPumpSingle.ChannelId.ACTUAL_MODE, null);
 			setValue(this, ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE, AntiCyclingState.UNDEFINED);
 			setValue(this, ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER, null);
 			return null;
