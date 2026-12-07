@@ -57,14 +57,20 @@ import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 	int writeIntervalSeconds() default 5;
 
 	/**
-	 * Maximum interval between two writes of an unchanged setpoint. The NEO-RKM
-	 * expects cyclic writes with a master timeout of at least 10 s; 8 s keeps a
-	 * reserve of 2 s for Cycle jitter and bridge latency and is above the minimum
-	 * write interval of 5 s.
+	 * Maximum interval between two writes of an unchanged setpoint.
+	 *
+	 * <p>
+	 * Source: Broetje installation manual NEO-RKM, document 7734937, section
+	 * Modbus: "write cyclically, not faster than every 5 s, master timeout &gt;= 10
+	 * s". The device monitors the master with a timeout that is configured on the
+	 * device; this interval must stay below the master timeout configured there.
+	 * The default of 8 s fits the documented minimum of 10 s with a reserve of 2 s
+	 * for Cycle jitter and bridge latency; with a longer timeout on the device a
+	 * higher value is possible.
 	 *
 	 * @return the keep-alive interval [s]
 	 */
-	@AttributeDefinition(name = "Keep-alive interval [s]", description = "Maximum interval between two writes of an unchanged setpoint; must stay below the master timeout of the NEO-RKM (at least 10 s)")
+	@AttributeDefinition(name = "Keep-alive interval [s]", description = "Maximum interval between two writes of an unchanged setpoint (cyclic writing as required by the Broetje NEO-RKM manual 7734937, section Modbus); must be below the master timeout configured on the NEO-RKM (at least 10 s)")
 	int keepAliveSeconds() default 8;
 
 	@AttributeDefinition(name = "Read pressures", description = "Poll optional pressure registers 21/22")

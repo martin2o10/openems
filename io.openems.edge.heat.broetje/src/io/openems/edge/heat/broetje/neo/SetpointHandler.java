@@ -10,6 +10,12 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
  * the write rate, as the NEO-RKM must not be written faster than every 5
  * seconds.
  *
+ * <p>
+ * Source of the timing: Broetje installation manual NEO-RKM, document 7734937,
+ * section Modbus: "write cyclically, not faster than every 5 s, master timeout
+ * &gt;= 10 s". The keep-alive therefore repeats unchanged values; it must stay
+ * below the master timeout configured on the device.
+ *
  * <ul>
  * <li>{@link HeatPumpAction.OwnControl} (or no action) deactivates the external
  * request (register 150 = 0) and resets the power setpoint (register 125 = 0).
@@ -99,7 +105,8 @@ public class SetpointHandler {
 	 *                      {@link #MIN_WRITE_INTERVAL}, at most the keep-alive
 	 *                      interval
 	 * @param keepAlive     the maximum interval between two writes of an unchanged
-	 *                      Result; at least {@link #MIN_WRITE_INTERVAL}
+	 *                      Result (cyclic writing, see class documentation); at
+	 *                      least {@link #MIN_WRITE_INTERVAL}
 	 */
 	public SetpointHandler(int minPower, int maxPower, Duration writeInterval, Duration keepAlive) {
 		this.minPower = minPower;

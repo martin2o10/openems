@@ -47,7 +47,7 @@ This bundle integrates Broetje BLW NEO heat pumps (e.g. BLW NEO 12 B) with the N
 * `minPower` / `maxPower` (Integer): Electric power range of the compressor [W] (default: 800/3500)
 * `minRunTimeSeconds` / `minOffTimeSeconds` (Integer): Minimum run/off times [s] declared as abilities (default: 1200/600)
 * `writeIntervalSeconds` (Integer): Minimum interval between two writes [s]; at least 5 s enforced in code, at most `keepAliveSeconds` (default: 5)
-* `keepAliveSeconds` (Integer): Maximum interval between two writes of an unchanged setpoint [s]; below the master timeout of the NEO-RKM of at least 10 s (default: 8)
+* `keepAliveSeconds` (Integer): Maximum interval between two writes of an unchanged setpoint [s] (cyclic writing as required by the NEO-RKM manual 7734937); must be below the master timeout configured on the device, at least 10 s (default: 8)
 * `readPressures`, `readSourceTemperatures`, `readRefrigerantTemperatures`, `readPumpFlags`, `readFlowRate`, `readFreshWaterTemperature`, `readDelayedOutdoorTemperature`, `readMixerCircuitSetpoints`, `readExpansionValve`, `readOperatingHours`, `readHoldingRegisters`, `readSpeedSetpoint`, `readExternalRequest`, `readExternalSensorOverrides`, `readSecondStage` (Boolean): Poll optional register groups (default: false)
 
 === Control Behavior
