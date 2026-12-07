@@ -14,8 +14,8 @@ import { AssertionUtils } from "src/app/shared/utils/assertions/assertions.utils
 import { HistoryUtils } from "src/app/shared/utils/utils";
 
 /**
- * Standalone variant of the 'Power & energy' heat pump chart, so it can be embedded in the
- * new-navigation pages (home page and history tab) via `ngComponentOutlet`.
+ * Standalone variant of the 'Power & energy' heat pump chart. The home page (`heat-pump-home.ts`) embeds it as a Formly
+ * `component-line`, the history page (`heat-pump-history.html`) via its selector.
  */
 @Component({
     selector: "oe-controller-heatpump-power-energy-chart",

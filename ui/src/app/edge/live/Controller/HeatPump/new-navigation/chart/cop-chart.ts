@@ -16,8 +16,8 @@ import { AssertionUtils } from "src/app/shared/utils/assertions/assertions.utils
 import { HistoryUtils } from "src/app/shared/utils/utils";
 
 /**
- * Standalone variant of the 'COP' heat pump chart, so it can be embedded in the new-navigation
- * pages via `ngComponentOutlet`.
+ * Standalone variant of the 'COP' heat pump chart, embedded by the history page (`heat-pump-history.html`) via its
+ * selector.
  */
 @Component({
     selector: "oe-controller-heatpump-cop-chart",
