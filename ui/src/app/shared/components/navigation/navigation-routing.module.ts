@@ -59,6 +59,8 @@ import { HeatScheduleComponent } from "src/app/edge/live/Controller/Heat/schedul
 import { HeatAddTaskComponent } from "src/app/edge/live/Controller/Heat/schedule/task/add/add";
 import { HeatEditTaskComponent } from "src/app/edge/live/Controller/Heat/schedule/task/edit/edit";
 import { ControllerHeatSettingsComponent } from "src/app/edge/live/Controller/Heat/settings/settings";
+import { ControllerHeatPumpHistoryComponent } from "src/app/edge/live/Controller/HeatPump/new-navigation/heat-pump-history";
+import { ControllerHeatPumpHomeComponent } from "src/app/edge/live/Controller/HeatPump/new-navigation/heat-pump-home";
 import { ControllerBraiinsHomeComponent } from "src/app/edge/live/Controller/Io/Braiins/new-navigation/new-navigation";
 import { ControllerBraiinsModeComponent } from "src/app/edge/live/Controller/Io/Braiins/pages/mode/mode";
 import { ControllerBraiinsScheduleComponent } from "src/app/edge/live/Controller/Io/Braiins/pages/schedule/schedule.component";
@@ -540,6 +542,14 @@ const controllerRoutes: (suffix: string | null) => Routes = (prefix: string | nu
         {
             path: "controller/evcs/:componentId/settings",
             component: EvcsSettingsComponent,
+        },
+        {
+            path: "controller/heat-pump/:componentId",
+            component: ControllerHeatPumpHomeComponent,
+        },
+        {
+            path: "controller/heat-pump/:componentId/history",
+            component: ControllerHeatPumpHistoryComponent,
         },
     ].map((el) => ({ ...el, path: prefix != null ? prefix + "/" + el.path : el.path }));
 
