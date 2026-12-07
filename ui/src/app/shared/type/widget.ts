@@ -17,6 +17,7 @@ export enum WidgetClass {
 export enum WidgetNature {
     "io.openems.edge.evcs.api.Evcs",
     "io.openems.edge.heat.api.ManagedHeatElement",
+    "io.openems.edge.heat.api.ManagedHeatPump",
     "io.openems.impl.controller.channelthreshold.ChannelThresholdController", // TODO deprecated
     "io.openems.edge.io.api.DigitalInput",
 }
