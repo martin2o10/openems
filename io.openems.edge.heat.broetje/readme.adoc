@@ -67,6 +67,7 @@ Measured on a BLW NEO 12 B with NEO-RKM in read-only mode (measurement window 10
 * Energy registers are in kWh; the Channels are in Wh via `SCALE_FACTOR_3` (register 68 = 1221 kWh, matching 1221.9 kWh in the device web UI).
 * Register 70 is the total electric consumption of the heat pump, not only of the compressor (measured 3.62 kW, device web UI 3.63 kW).
 * Thermal power (registers 74/75) is read as doubleword without block errors (7.8 to 8.1 kW).
+* Operating hours: register 42-43 counts domestic hot water (WW) operation, register 44-45 heating (HZG) operation, unit h (NEO-RKM manual 7734937, tab. 4, SP 171/172; verified on device: 235 h WW / 830 h HZG).
 * Temperature raw values of -500 and below mean "no sensor" and are suppressed; the device reported -1000 on register 31.
 * The device web UI stayed stable while the Edge was connected.
 * The NEO-RKM requires a write interval of at least 5 s.

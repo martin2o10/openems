@@ -73,7 +73,7 @@ import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 	@AttributeDefinition(name = "Read expansion valve", description = "Poll optional expansion valve register 40")
 	boolean readExpansionValve() default false;
 
-	@AttributeDefinition(name = "Read operating hours", description = "Poll optional operating hours registers 42/44")
+	@AttributeDefinition(name = "Read operating hours", description = "Poll optional operating hours registers 42/44 (42-43: WW operation, 44-45: HZG operation)")
 	boolean readOperatingHours() default false;
 
 	@AttributeDefinition(name = "Read holding registers", description = "Poll optional holding registers 101-106")

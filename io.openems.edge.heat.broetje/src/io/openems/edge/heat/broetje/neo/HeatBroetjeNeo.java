@@ -234,13 +234,17 @@ public interface HeatBroetjeNeo extends OpenemsComponent {
 				.text("Expansion valve register 40; unit to be verified on the device")//
 				.persistencePriority(PersistencePriority.LOW)), //
 		/**
-		 * Operating hours 1; register 42, UINT32. Group: readOperatingHours.
+		 * Operating hours in domestic hot water (WW) operation; register 42-43, UINT32,
+		 * unit h (NEO-RKM manual 7734937, tab. 4: "Betriebsstunden im WW-Betrieb", SP
+		 * 171). Group: readOperatingHours.
 		 */
 		OPERATING_HOURS_1(Doc.of(OpenemsType.LONG)//
 				.unit(Unit.HOUR)//
 				.persistencePriority(PersistencePriority.LOW)), //
 		/**
-		 * Operating hours 2; register 44, UINT32. Group: readOperatingHours.
+		 * Operating hours in heating (HZG) operation; register 44-45, UINT32, unit h
+		 * (NEO-RKM manual 7734937, tab. 4: "Betriebsstunden im HZG-Betrieb", SP 172).
+		 * Group: readOperatingHours.
 		 */
 		OPERATING_HOURS_2(Doc.of(OpenemsType.LONG)//
 				.unit(Unit.HOUR)//
