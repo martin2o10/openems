@@ -20,10 +20,10 @@ Das Projekt ergänzt OpenEMS um ein vollständiges Wärmepumpen-Ökosystem:
 
 ### 1.2 Welches Problem löst sie im OpenEMS-Kontext?
 
-Wärmepumpen sind steuerbare Verbraucher mit hohem Energiebedarf und zugleich thermischen Speichern. OpenEMS konnte vor dieser Integration Wärmepumpen bestenfalls als Zähler beobachten. Mit dieser Umsetzung wird die Wärmepumpe zu einem steuerbaren Teilnehmer im Energiemanagement:
+Wärmepumpen sind steuerbare Verbraucher mit hohem Energiebedarf und zugleich thermischen Speichern. Vor dieser Integration gab es keine leistungsgeregelte, geräteunabhängige Wärmepumpen-Nature: Wärmepumpen ließen sich als Zähler beobachten oder über den bestehenden SG-Ready-Relais-Controller (`Controller.Io.HeatPump.SgReady`, schaltend über Relais-Kontakte) ein- und ausschalten. Mit dieser Umsetzung wird die Wärmepumpe zu einem leistungsgeregelten Teilnehmer im Energiemanagement:
 
 - **Überschussnutzung (SURPLUS):** PV-Überschuss, der sonst eingespeist oder in die Batterie geladen würde, kann gezielt in Wärme umgesetzt werden, mit korrekter Berücksichtigung der Batterieladung (die Batterie hat Vorrang, siehe 1.4).
-- **EVU-Sperre (LOCK):** Die Wärmepumpe kann auf Anforderung gesperrt werden, wie es Netzbetreiber oder Sperrzeiten verlangen.
+- **EVU-Sperre (LOCK, vorbereitet):** Nature und Treiber können die Wärmepumpe auf Anforderung sperren (Register 149/150), wie es Netzbetreiber-Anforderungen verlangen. Aktuell erzeugt keiner der Controller diese Aktion (Review 07.12.); bis dahin lässt sich eine Sperre nur am Gerät selbst (NEO-RKM/SG-Ready) setzen.
 - **Erzwungener Betrieb (FORCE):** Vorgabe der maximalen Leistung, z. B. für Tests oder Abkommen mit dem Netzbetreiber.
 - **Smart-Planung (SMART):** automatische Wahl zwischen Überschuss- und erzwungenem Betrieb je Periode anhand eines Speichermodells.
 - **Beobachtbarkeit:** Temperaturen, Zustände, Leistungen, Energien und COP werden als Channels bereitgestellt, persistiert und in der UI aufbereitet.
@@ -33,7 +33,7 @@ Wärmepumpen sind steuerbare Verbraucher mit hohem Energiebedarf und zugleich th
 Der Datenfluss folgt dem OpenEMS-IPO-Modell (Input, Process, Output) je Cycle:
 
 1. **Input:** Das Gerätemodul (z. B. `Heat.Broetje.Neo`) liest die Wärmepumpe über Modbus und meldet Kanäle und "Abilities": den steuerbaren Leistungsbereich (min/max), Mindestlauf- und Mindestsperrzeiten.
-2. **Process:** `Controller.HeatPump.Cluster` sammelt die Parameter aller Single-Controller, berechnet den System-Überschuss und entscheidet je Wärmepumpe eine Aktion (`HeatPumpAction`): `OWN_CONTROL`, `LOCK` oder `Power(power, force)`.
+2. **Process:** `Controller.HeatPump.Cluster` sammelt die Parameter aller Single-Controller, berechnet den System-Überschuss und entscheidet je Wärmepumpe eine Aktion (`HeatPumpAction`): `OWN_CONTROL` oder `Power(power, force)`. Die Aktion `LOCK` ist in der Nature vorbereitet, wird aber derzeit von keinem Controller erzeugt.
 3. **Output:** Das Gerätemodul setzt die Aktion um. Bei Brötje: Leistungssollwert (Register 125) und/oder EVU-Sperre (Register 149/150) über Modbus FC6, rate-limited.
 
 **Verhalten im Normalbetrieb:** Im Mode `OWN_CONTROL` greift OpenEMS nicht ein, die Wärmepumpe regelt sich selbst; die Kanäle werden dennoch beobachtet. Im Mode `SURPLUS` bekommt die Wärmepumpe Leistung zugeteilt, sobald Überschuss (negativer Netzbezug abzüglich Batterieladung) vorhanden ist; mehrere Wärmepumpen werden in konfigurierbarer Priorität bedient. `FORCE` setzt Dauerleistung, `SMART` plant periodisch.
@@ -41,7 +41,7 @@ Der Datenfluss folgt dem OpenEMS-IPO-Modell (Input, Process, Output) je Cycle:
 **Verhalten bei Störungen:**
 
 - Wird die Wärmepumpe nicht (mehr) gelesen, meldet das Gerätemodul keine Abilities mehr; die Controller beenden die Steuerung, löschen ihre Anzeigekanäle und setzen interne Schutzkurven (Anti-Cycling) zurück. Sobald das Gerät wieder erreichbar ist, wird zuerst sicherheitshalber die Eigenregelung geschrieben, bevor neue Steuerbefehle folgen.
-- Bei Kommunikationsausfall werden wartende Schreibwerte verworfen, nicht nachgeholten geburstet.
+- Bei Kommunikationsausfall werden wartende Schreibwerte verworfen, nicht nachgeholt geburstet.
 - Die Geräteinterne Regelung (Frostschutz, Komfort) hat jederzeit Vorrang; ein Leistungssollwert ist eine Anforderung innerhalb des vom Gerät erlaubten Bereichs.
 
 ### 1.4 Surplus-Modell im Detail
@@ -67,11 +67,11 @@ Der Treiber `Heat.Broetje.Neo` ist für Luft-Wasser-Wärmepumpen der Baureihe Br
 
 ### 2.3 Übertragbarkeit auf andere Wärmepumpen
 
-Die Nature `ManagedHeatPump` ist geräteunabhängig. Sie kennt zwei Leistungsprofile: `Continuous` (stufenlos, min/max, wie der Brötje) und `SgReady` (feste Empfehlungs-/Zwangleistung, für SG-Ready-Geräte). Ein neues Gerätemodul muss nur die Nature implementieren (Kanäle füllen, Abilities melden, `apply()` umsetzen); Controller und UI funktionieren dann unverändert. Für Tests steht `Simulator.HeatPump` bereit.
+Die Nature `ManagedHeatPump` ist geräteunabhängig. Sie kennt zwei Leistungsprofile: `Continuous` (stufenlos, min/max, wie der Brötje) und `SgReady` (feste Empfehlungs- oder Zwangsleistung, für SG-Ready-Geräte). Ein neues Gerätemodul muss nur die Nature implementieren (Kanäle füllen, Abilities melden, `apply()` umsetzen); Controller und UI funktionieren dann unverändert. Für Tests steht `Simulator.HeatPump` bereit.
 
 ### 2.4 Wichtige verifizierte Geräteeigenschaften (Brötje NEO-RKM)
 
-Diese Eigenschaften sind geräteverifiziziert und in der readme.adoc des Treibers dokumentiert:
+Diese Eigenschaften sind geräteverifiziert und in der readme.adoc des Treibers dokumentiert:
 
 - **Modbus TCP ist ab Werk deaktiviert** und muss am NEO-RKM aktiviert werden.
 - Das NEO-RKM verlangt ein **Schreibintervall von mindestens 5 Sekunden**; der Treiber erzwingt dies code-seitig (`writeIntervalSeconds` ≥ 5).
@@ -134,11 +134,11 @@ Für jede Wärmepumpe eine Komponente `Controller.HeatPump.Single` anlegen:
 | `OWN_CONTROL` | Kein Eingriff; die Wärmepumpe regelt selbst. Monitoring und Schattenbetrieb bleiben aktiv. |
 | `SURPLUS` | Leistungszuteilung aus dem Systemüberschuss, in Prioritätsreihenfolge des Clusters (3.5). |
 | `FORCE` | Dauerhaft maximale Leistung (`maxPower`), sofern das Gerät Strom aufnehmen kann. |
-| `SMART` | Periodenweise Wahl zwischen SURPLUS und FORCE anhand des Speichermodells (Kapazität = Volumen × ΔT × 1,163 Wh/(l·K)) und des geschätzten COP. |
+| `SMART` | Periodenweise Wahl zwischen SURPLUS und FORCE anhand des Speichermodells (Kapazität = Volumen × ΔT × 1,163 Wh/(l·K)) und des geschätzten COP. Setzt einen aktiven Time-of-Use-Optimizer des Frameworks voraus; ohne einen solchen fällt SMART auf SURPLUS zurück. |
 
 ### 3.5 Schritt 5: Cluster-Controller
 
-Eine Komponente `Controller.HeatPump.Cluster` anlegen. Einziger Parameter: `ctrl_ids` (Liste der Single-Controller-IDs). **Die Reihenfolge der Liste ist die Priorität** für die Überschuss-Zuteilung: Bei begrenztem Überschuss werden die zuerst genannten Wärmepumpen bedient. Der Cluster liest Netzbezug und Batterieentladung über die `Sum`-Komponente des Edge; dafür muss die Anlage Zähler- und ggf. Speicher-Kanäle an die Sum korrekt liefern (Standard in FEMS-Konfigurationen mit `Controller.Debug.Socioeconomic`/Ess-Grid-Metering; maßgeblich sind die `Sum.GridActivePower`- und `Sum.EssDischargePower`-Kanäle).
+Eine Komponente `Controller.HeatPump.Cluster` anlegen. Einziger Parameter: `ctrl_ids` (Liste der Single-Controller-IDs). **Die Reihenfolge der Liste ist die Priorität** für die Überschuss-Zuteilung: Bei begrenztem Überschuss werden die zuerst genannten Wärmepumpen bedient. Der Cluster liest Netzbezug und Batterieentladung über die `Sum`-Komponente des Edge; dafür muss die Anlage Zähler- und ggf. Speicher-Kanäle an die Sum korrekt liefern (maßgeblich sind die `Sum.GridActivePower`- und `Sum.EssDischargePower`-Kanäle). Cluster und Single-Controller müssen außerdem im Scheduler des Edge eingetragen sein (bei `Scheduler.AllAlphabetically` automatisch, sonst manuell).
 
 ### 3.6 Schritt 6: Optionale Registergruppen (Brötje)
 
@@ -147,7 +147,7 @@ Der Treiber pollt nur die Pflichtregister, bis Gruppen explizit aktiviert werden
 ### 3.7 Schritt 7: Inbetriebnahme ohne Hardware (empfohlen)
 
 1. `Simulator.HeatPump` als `ManagedHeatPump` konfigurieren (Carnot-COP, Hysterese, Mindestzeiten konfigurierbar) und in den Single-/Cluster-Controller referenzieren; Controller-Verhalten und UI testen.
-2. Für den Brötje-Treiber: das Test-Bundle enthält `BroetjeNeoModbusSlaveSimulator`, einen vollständigen NEO-Modbus-Sklave (Port 1502, Unit-ID 1) mit dynamischen Energiezählern, der als Java-Hauptklasse gestartet werden kann. Die `modbus_id` der Bridge auf diesen Sklave richten und den Treiber im read-only Modus prüfen.
+2. Für den Brötje-Treiber: das Test-Bundle enthält `BroetjeNeoModbusSlaveSimulator`, einen vollständigen NEO-Modbus-Slave (Port 1502, Unit-ID 1) mit dynamischen Energiezählern, der als Java-Hauptklasse gestartet werden kann. Die `modbus_id` der Bridge auf diesen Sklave richten und den Treiber im read-only Modus prüfen.
 
 ### 3.8 Grundeinstellungen (Vorschlag)
 
@@ -186,7 +186,7 @@ Der Treiber pollt nur die Pflichtregister, bis Gruppen explizit aktiviert werden
 - **Detailseite in der neuen Navigation (neues UI-Design):** jede Wärmepumpe erhält eine eigene Seite mit groß dargestelltem Betriebsstatus, einem eingebetteten Tages-Chart (elektrische und thermische Leistung) und einem Datenraster; eine zugehörige Historie-Seite stellt die drei bekannten Charts bereit. Die Seite erscheint, sobald die neue Navigation aktiv ist (bei Brötje automatisch, wenn eine schreibbare Komponente mit `readOnly = false` existiert); sie ordnet ausschließlich bereits bestehende Kanäle und Labels neu an, es kommen keine neuen Kanäle hinzu. Die Temperaturcharts skalieren ihre Achse dynamisch (höchster Messwert plus 10 % Rand). [Stand: committet am 2026-12-06 als `3e786abcc2`]
 - **Historie, Tab "Temperaturen":** Tagesansicht als Linien, Monatsansicht als Tagesmittel-Balken, Jahresansicht als Monatsmittel-Balken (je Serie ein Balken, nebeneinander).
 - **Historie, Tab "Leistung & Energie":** Tagesansicht als Leistungslinien (elektrisch, thermisch); Monats-/Jahresansicht als Energie-Balken mit Aufteilung in thermisch/elektrisch und Heizen/Warmwasser (Brötje), sonst Gesamtverbrauchsenergie.
-- **Historie, Tab "COP":** Tagesansicht als COP-Linie; Monats-/Jahresansicht als Balken, dessen Wert das Energieverhältnis thermisch/elektrisch des jeweiligen Tages/Monats ist (energetisch gewichteter "COP im Betrieb", ohne Stillstands-Nullen). Tage ohne elektrischen Verbrauch erhalten keinen Balken. Dies gilt für Geräte mit Energiekanälen (Brötje); generische ManagedHeatPump-Geräte zeigen den Kanal-Durchschnitt als Balken.
+- **Historie, Tab "COP":** Tagesansicht als COP-Linie; Monats-/Jahresansicht als Balken, dessen Wert das Energieverhältnis thermisch/elektrisch des jeweiligen Tages/Monats ist ; fachlich eine Tages-/Monatsarbeitszahl (elektrische Energie inkl. Standby), in der Tagesansicht durch die ganzzahligen kWh-Zähler auf etwa ±1 kWh je Zähler quantisiert). Tage ohne elektrischen Verbrauch erhalten keinen Balken. Dies gilt für Geräte mit Energiekanälen (Brötje); generische ManagedHeatPump-Geräte zeigen den Kanal-Durchschnitt als Balken.
 
 ### 4.3 Watchdog-Verhalten (wichtig für die Fehlersuche)
 
@@ -209,7 +209,7 @@ Der Treiber überwacht eigenständig zwei Pflichtkanäle (Verdichterlauf-Flag un
 2. Bridge-Kanäle (`Bridge.Modbus.Tcp`): Zähler der successful/failed requests beobachten.
 3. Treiber-Kanäle `CompressorRunning`/`ActivePower`: gültig? Wenn nicht, greift der Watchdog (siehe 4.3).
 4. Controller: Mode je Single-Controller und Cluster `SURPLUS_POWER` prüfen; `Action`/`ActionPower` zeigt, was tatsächlich angewandt wurde (nur bei angewandten Aktionen gefüllt).
-5. Im Zweifel: `readOnly = true` und Beobachtung; Schreibpfad erst wieder aktivieren, wenn Ursache klar.
+5. Im Zweifel: zuerst den Single-Controller auf `OWN_CONTROL` stellen, einen Schreibzyklus abwarten (Kanal `Action` = OWN_CONTROL) und erst dann `readOnly = true` setzen und beobachten; ein direkter Wechsel von `readOnly = false` auf `true` ließe sonst den zuletzt geschriebenen Sollwert am Gerät stehen (siehe FAQ). Schreibpfad erst wieder aktivieren, wenn die Ursache klar ist.
 
 ### 4.6 FAQ
 
