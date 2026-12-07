@@ -2,7 +2,7 @@
 
 **Anwender- und Funktionsanleitung: Wärmepumpen-Integration für OpenEMS (ManagedHeatPump, Controller.HeatPump, Heat.Broetje.Neo)**
 
-Diese Anleitung richtet sich an OpenEMS-Nutzer und Integratoren. Sie beschreibt, was die Umsetzung leistet und wie sie eingesetzt wird, unabhängig von einer konkreten Einzelinstallation. Alle Angaben beruhen auf Codebestand und Git-Historie des Projektstands vom 2026-12-06 (einschließlich des Vibe-Code-Reviews vom selben Tag).
+Diese Anleitung richtet sich an OpenEMS-Nutzer und Integratoren. Sie beschreibt, was die Umsetzung leistet und wie sie eingesetzt wird, unabhängig von einer konkreten Einzelinstallation. Alle Angaben beruhen auf Codebestand und Git-Historie des Projektstands vom 2026-12-07 (`develop` nach dem Merge der PR-Kette; einschließlich des Vibe-Code-Reviews vom 06.12.).
 
 ---
 
@@ -56,8 +56,8 @@ Der Datenfluss folgt dem OpenEMS-IPO-Modell (Input, Process, Output) je Cycle:
 
 | Voraussetzung | Details |
 |---|---|
-| OpenEMS/FEMS Edge | Build, der die Bundles `io.openems.edge.heat.api`, `io.openems.edge.controller.heatpump`, `io.openems.edge.heat.broetje` enthält (im Projekt registriert in `EdgeApp.bndrun`). Der Fork martin2o10/openems enthält die Integration auf den Branches `pr/heatpump-nature` → `pr/heatpump-controller` → `pr/heatpump-driver` → `feature/heatpump-ui` (PR #6, #7, #9, #10). |
-| UI | Der UI-Branch `feature/heatpump-ui` enthält das Live-Widget und das Historiemodul. Die UI funktioniert auch ohne Edge-Schreibrechte (reines Monitoring). |
+| OpenEMS/FEMS Edge | Build, der die Bundles `io.openems.edge.heat.api`, `io.openems.edge.controller.heatpump`, `io.openems.edge.heat.broetje` enthält (im Projekt registriert in `EdgeApp.bndrun`). Der Fork martin2o10/openems enthält die Integration auf `develop` (PR-Kette #6/#7/#9/#10, am 2026-12-07 per Merge-Commit überführt; die Branches wurden danach gelöscht). |
+| UI | Live-Widget und Historiemodul liegen ebenfalls auf `develop`. Die UI funktioniert auch ohne Edge-Schreibrechte (reines Monitoring). |
 | Modbus-Bridge | `Bridge.Modbus.Tcp` (Standardcomponente von OpenEMS) als `modbus_id`-Referenz. |
 | Gerät (für den Brötje-Treiber) | Brötje BLW NEO Wärmepumpe mit NEO-RKM-Kommunikationsmodul, Modbus TCP (Standard-Port 502, Unit-ID werkseitig 1). Andere Geräte: siehe 2.3. |
 
