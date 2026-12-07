@@ -8,6 +8,7 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 	protected static class Builder {
 		private String id;
 		private String[] ctrlIds = { "ctrlHeatPumpSingle0" };
+		private int missingMeasurementCycles = 3;
 
 		private Builder() {
 		}
@@ -19,6 +20,11 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 
 		public Builder setCtrlIds(String... ctrlIds) {
 			this.ctrlIds = ctrlIds;
+			return this;
+		}
+
+		public Builder setMissingMeasurementCycles(int missingMeasurementCycles) {
+			this.missingMeasurementCycles = missingMeasurementCycles;
 			return this;
 		}
 
@@ -46,5 +52,10 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 	@Override
 	public String[] ctrl_ids() {
 		return this.builder.ctrlIds;
+	}
+
+	@Override
+	public int missingMeasurementCycles() {
+		return this.builder.missingMeasurementCycles;
 	}
 }
