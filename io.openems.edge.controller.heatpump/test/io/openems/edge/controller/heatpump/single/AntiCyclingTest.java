@@ -50,18 +50,66 @@ class AntiCyclingTest {
 	}
 
 	@Test
-	void forceAfterResetWaitsTheStartDelay() {
+	void forceAfterResetWaitsMinOffTimeAndStartDelay() {
 		var sut = new AntiCycling();
 
 		// e.g. the heat pump was unavailable in between: reset
-		sut.reset();
+		sut.reset(T0);
 
 		var force = new HeatPumpAction.Power(3500, true);
-		assertEquals(AntiCyclingState.START_DELAY, apply(sut, 0, force, false).state());
-		assertEquals(HeatPumpAction.OWN_CONTROL, apply(sut, 59, force, false).action());
-		var result = apply(sut, 60, force, false);
+		assertEquals(AntiCyclingState.MIN_OFF_TIME, apply(sut, 0, force, false).state());
+		assertEquals(AntiCyclingState.MIN_OFF_TIME, apply(sut, 599, force, false).state());
+		assertEquals(AntiCyclingState.START_DELAY, apply(sut, 600, force, false).state());
+		assertEquals(HeatPumpAction.OWN_CONTROL, apply(sut, 659, force, false).action());
+		var result = apply(sut, 660, force, false);
 		assertEquals(AntiCyclingState.POWER, result.state());
 		assertEquals(force, result.action());
+	}
+
+	@Test
+	void minOffTimeCountsFromEndOfUnavailability() {
+		var sut = new AntiCycling();
+
+		apply(sut, 0, POWER, false);
+		assertEquals(AntiCyclingState.POWER, apply(sut, 60, POWER, true).state());
+
+		// the heat pump is unavailable from 100 to 1000 s: reset is called in every
+		// Cycle of the unavailability
+		for (var seconds = 100; seconds <= 1000; seconds++) {
+			sut.reset(T0.plusSeconds(seconds));
+		}
+
+		// minimum off time counts from the end of the unavailability (1000 s)
+		assertEquals(AntiCyclingState.MIN_OFF_TIME, apply(sut, 1001, POWER, false).state());
+		assertEquals(AntiCyclingState.MIN_OFF_TIME, apply(sut, 1599, POWER, false).state());
+		assertEquals(AntiCyclingState.START_DELAY, apply(sut, 1600, POWER, false).state());
+		assertEquals(AntiCyclingState.POWER, apply(sut, 1660, POWER, false).state());
+	}
+
+	@Test
+	void forceAfterUnavailabilityWaitsMinOffTime() {
+		var sut = new AntiCycling();
+
+		for (var seconds = 0; seconds <= 300; seconds++) {
+			sut.reset(T0.plusSeconds(seconds));
+		}
+
+		var force = new HeatPumpAction.Power(3500, true);
+		assertEquals(AntiCyclingState.MIN_OFF_TIME, apply(sut, 301, force, false).state());
+		assertEquals(AntiCyclingState.MIN_OFF_TIME, apply(sut, 899, force, false).state());
+		assertEquals(AntiCyclingState.START_DELAY, apply(sut, 900, force, false).state());
+		assertEquals(AntiCyclingState.POWER, apply(sut, 960, force, false).state());
+	}
+
+	@Test
+	void runningCompressorAfterUnavailabilityIgnoresMinOffTime() {
+		var sut = new AntiCycling();
+
+		sut.reset(T0);
+
+		// own control started the compressor: no minimum off time, start delay only
+		assertEquals(AntiCyclingState.START_DELAY, apply(sut, 10, POWER, true).state());
+		assertEquals(AntiCyclingState.POWER, apply(sut, 70, POWER, true).state());
 	}
 
 	@Test
@@ -126,10 +174,12 @@ class AntiCyclingTest {
 		assertEquals(AntiCyclingState.POWER, apply(sut, 60, POWER, false).state());
 
 		// e.g. heat pump was unavailable in between: reset
-		sut.reset();
+		sut.reset(T0.plusSeconds(90));
 
-		// the start delay applies again instead of applying power immediately
-		assertEquals(AntiCyclingState.START_DELAY, apply(sut, 120, POWER, false).state());
-		assertEquals(AntiCyclingState.POWER, apply(sut, 180, POWER, false).state());
+		// minimum off time and start delay apply again instead of applying power
+		// immediately
+		assertEquals(AntiCyclingState.MIN_OFF_TIME, apply(sut, 120, POWER, false).state());
+		assertEquals(AntiCyclingState.START_DELAY, apply(sut, 690, POWER, false).state());
+		assertEquals(AntiCyclingState.POWER, apply(sut, 750, POWER, false).state());
 	}
 }

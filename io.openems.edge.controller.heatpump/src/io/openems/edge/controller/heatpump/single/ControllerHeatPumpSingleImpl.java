@@ -89,11 +89,12 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 	public Params getParams() {
 		var abilities = this.heatPump.getHeatPumpAbilities();
 		if (abilities == null) {
-			// heat pump unavailable (e.g. communication failure): reset the
-			// anti-cycling state, so that a reconnect does not apply power
-			// immediately without start delay and minimum off time; also clear
-			// the channels, so no stale values remain
-			this.antiCycling.reset();
+			// heat pump unavailable (e.g. communication failure or no valid data yet
+			// after an Edge start): reset the anti-cycling state in every Cycle of
+			// the unavailability, so that the minimum off time counts from its end
+			// and a reconnect does not apply power immediately; also clear the
+			// channels, so no stale values remain
+			this.antiCycling.reset(Instant.now(this.componentManager.getClock()));
 			setValue(this, ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE, AntiCyclingState.UNDEFINED);
 			setValue(this, ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER, null);
 			return null;
