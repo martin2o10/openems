@@ -74,7 +74,7 @@ Die Nature `ManagedHeatPump` ist geräteunabhängig. Sie kennt zwei Leistungspro
 Diese Eigenschaften sind geräteverifiziert und in der readme.adoc des Treibers dokumentiert:
 
 - **Modbus TCP ist ab Werk deaktiviert** und muss am NEO-RKM aktiviert werden.
-- Das NEO-RKM verlangt ein **Schreibintervall von mindestens 5 Sekunden**; der Treiber erzwingt dies code-seitig (`writeIntervalSeconds` ≥ 5).
+- Das NEO-RKM verlangt ein **Schreibintervall von mindestens 5 Sekunden** und zyklisches Schreiben unterhalb des Master-Timeouts (Dok. 7734937); der Treiber erzwingt beides code-seitig (`writeIntervalSeconds` ≥ 5, Keep-Alive `keepAliveSeconds` = 8 s). Am Gerät gibt es keinen einstellbaren Master-Timeout (Menü: nur Modbus TCP ein/aus, Port 502, Unit-ID 1).
 - Temperaturrohwerte **≤ −500** (in 0,1 °C) bedeuten "kein Sensor" und werden vom Treiber unterdrückt.
 - Energieregister sind in kWh; die OpenEMS-Kanäle sind in Wh (Skalierung ×1000).
 - Register 70 (elektrische Leistung) ist der Gesamtverbrauch des Geräts, nicht nur des Verdichters.
@@ -107,10 +107,12 @@ Eine `Bridge.Modbus.Tcp`-Komponente anlegen, z. B. mit der IP-Adresse der Wärme
 | `maxPower` | 3500 W | ja | Obergrenze des steuerbaren Verdichterbereichs, gemäß Datenblatt setzen |
 | `minRunTimeSeconds` | 1200 s | ja | Mindestlaufzeit (Schutz vor Kurzzyklen), gemäß Herstellerempfehlung |
 | `minOffTimeSeconds` | 600 s | ja | Mindestsperrzeit |
-| `writeIntervalSeconds` | 10 s | ja | Mind. 5 s (NEO-RKM-Anforderung, code-seitig erzwungen) |
+| `writeIntervalSeconds` | 10 s | ja | Mind. 5 s (NEO-RKM-Anforderung, code-seitig erzwungen); gilt für geänderte Werte von Register 125 |
+| `keepAliveSeconds` | 8 s | nein | Zyklischer Keep-Alive unveränderter Werte (Herstellervorgabe); muss unter dem Master-Timeout des Geräts liegen |
+| `writeOwnControlOnDisable` | **aus** | nein | Opt-in: in `readOnly = true` per Readback prüfen, ob noch ein Sollwert am Gerät steht, und ihn einmalig durch Eigenregelung ersetzen |
 | 15 × `read*`-Schalter | false | nein | Optionale Registergruppen, siehe 3.6 (der Schreibschutz `readOnly` ist ein eigener, davon unabhängiger Schalter) |
 
-**Sicherheitshinweis:** Im Auslieferungszustand ist `readOnly = true`; es findet keinerlei Schreibzugriff auf das Gerät statt. Das Abschalten von `readOnly` aktiviert den Leistungssollwert und die EVU-Sperre als schreibende Funktionen. Der Schreibpfad sollte zuerst im Simulator (siehe 3.7) und dann am Gerät unter Beobachtung getestet werden. Die interne Regelung des Geräts hat auch bei aktivem Schreibpfad Vorrang; ein Leistungssollwert ist eine Anforderung, kein Zwang.
+**Sicherheitshinweis:** Im Auslieferungszustand ist `readOnly = true`; es findet keinerlei Schreibzugriff auf das Gerät statt. Das Abschalten von `readOnly` aktiviert den Leistungssollwert und die EVU-Sperre als schreibende Funktionen. Der Schreibpfad sollte zuerst im Simulator (siehe 3.7) und dann am Gerät unter Beobachtung getestet werden. Die interne Regelung des Geräts hat auch bei aktivem Schreibpfad Vorrang; ein Leistungssollwert ist eine Anforderung, kein Zwang. Der Schreibpfad ist bislang nur im Simulator und durch Unit-Tests verifiziert, **nicht am echten Gerät**; die reale Anlage läuft rein lesend. Nur mit aktiviertem `writeOwnControlOnDisable` kann der Treiber im `readOnly`-Modus die Eigenregelung zurückschreiben.
 
 ### 3.4 Schritt 4: Single-Controller je Wärmepumpe
 
@@ -138,7 +140,7 @@ Für jede Wärmepumpe eine Komponente `Controller.HeatPump.Single` anlegen:
 
 ### 3.5 Schritt 5: Cluster-Controller
 
-Eine Komponente `Controller.HeatPump.Cluster` anlegen. Einziger Parameter: `ctrl_ids` (Liste der Single-Controller-IDs). **Die Reihenfolge der Liste ist die Priorität** für die Überschuss-Zuteilung: Bei begrenztem Überschuss werden die zuerst genannten Wärmepumpen bedient. Der Cluster liest Netzbezug und Batterieentladung über die `Sum`-Komponente des Edge; dafür muss die Anlage Zähler- und ggf. Speicher-Kanäle an die Sum korrekt liefern (maßgeblich sind die `Sum.GridActivePower`- und `Sum.EssDischargePower`-Kanäle). Cluster und Single-Controller müssen außerdem im Scheduler des Edge eingetragen sein (bei `Scheduler.AllAlphabetically` automatisch, sonst manuell).
+Eine Komponente `Controller.HeatPump.Cluster` anlegen. Parameter: `ctrl_ids` (Liste der Single-Controller-IDs) und `missingMeasurementCycles` (Default 3). **Die Reihenfolge der Liste ist die Priorität** für die Überschuss-Zuteilung: Bei begrenztem Überschuss werden die zuerst genannten Wärmepumpen bedient. Der Cluster liest Netzbezug und Batterieentladung über die `Sum`-Komponente des Edge; dafür muss die Anlage Zähler- und ggf. Speicher-Kanäle an die Sum korrekt liefern (maßgeblich sind die `Sum.GridActivePower`- und `Sum.EssDischargePower`-Kanäle). Fehlen die Messwerte länger als `missingMeasurementCycles` Zyklen, verteilt der Cluster vorsorglich keinen Überschuss mehr (alle SURPLUS-Wärmepumpen erhalten Eigenregelung) und warnt über den Kanal `MEASUREMENT_MISSING`. Cluster und Single-Controller müssen außerdem im Scheduler des Edge eingetragen sein (bei `Scheduler.AllAlphabetically` automatisch, sonst manuell).
 
 ### 3.6 Schritt 6: Optionale Registergruppen (Brötje)
 
@@ -196,11 +198,11 @@ Der Treiber überwacht eigenständig zwei Pflichtkanäle (Verdichterlauf-Flag un
 
 1. **Keine Werte, keine Verbindung:** Modbus TCP am NEO-RKM ab Werk deaktiviert. Prüfen: Gerät-Web-UI bzw. Display, Bridge-IP, Port 502, Unit-ID.
 2. **Temperaturen fehlen einzeln:** Temperaturrohwerte ≤ −500 (in 0,1 °C) sind die "kein Sensor"-Kennung des Geräts und werden bewusst unterdrückt (z. B. Frischwassersensor nicht verbaut).
-3. **Nur-Lesen vs. Steuerung:** Mit `readOnly = true` (Default) existiert keine schreibende Modbus-Task; die Controller zeigen Entscheidungen nur als "Schatten" an, das Gerät regelt selbst. Ohne die UI/Controller-Kanäle `Action`/`ActionPower` zu prüfen, kann das wie "keine Reaktion" aussehen.
-4. **Steuerung wirkt verzögert:** Schreibvorgänge sind auf `writeIntervalSeconds` (mind. 5 s) begrenzt und werden erst nach Bestätigung des vorherigen Schreibens fortgesetzt; nach Kommunikationslücken wird zuerst die Eigenregelung geschrieben. Das ist gewolltes Verhalten, keine Störung.
+3. **Nur-Lesen vs. Steuerung:** Mit `readOnly = true` (Default) existiert keine schreibende Modbus-Task (außer temporär mit aktiviertem `writeOwnControlOnDisable`); die Controller zeigen Entscheidungen nur als "Schatten" an, das Gerät regelt selbst. Ohne die UI/Controller-Kanäle `Action`/`ActionPower` zu prüfen, kann das wie "keine Reaktion" aussehen.
+4. **Steuerung wirkt verzögert:** Schreibvorgänge sind slot-basiert (gerätebezogen mind. 5 s Abstand); geänderte Werte gehen frühestens nach `writeIntervalSeconds` (Default 10 s) seit der letzten Bestätigung heraus, unveränderte als Keep-Alive alle 8 s. Eine EVU-Sperre hat Vorrang und geht spätestens 5 s nach Fälligkeit raus. Nach Kommunikationslücken wird zuerst die Eigenregelung geschrieben. Das ist gewolltes Verhalten, keine Störung.
 5. **Gerät folgt dem Sollwert nicht:** Die interne Regelung hat Vorrang (Frostschutz, Komfort, Mindestlaufzeiten). Der Sollwert wirkt innerhalb des vom Gerät freigegebenen Bereichs; prüfe `GridOperatorRelease` und `OperatingMode` (z. B. GRID_OPERATOR_LOCK).
 6. **Überschuss-Rechnung überraschend niedrig:** Batterieladen zählt als Überschuss-Verbraucher. Der Surplus-Kanal des Clusters (`SURPLUS_POWER`) zeigt den berechneten Wert; mit `Sum.GridActivePower` und `Sum.EssDischargePower` abgleichen.
-7. **Kurzzyklen trotz Steuerung:** AntiCycling (60 s Startverzögerung, Mindestsperrzeit) und die als Abilities gemeldeten Mindestzeiten schützen das Gerät; nach Verfügbarkeitslücken wird die Startverzögerung erneut aktiviert, auch für erzwungene Anfragen.
+7. **Kurzzyklen trotz Steuerung:** AntiCycling (60 s Startverzögerung, Mindestsperrzeit) und die als Abilities gemeldeten Mindestzeiten schützen das Gerät; nach Verfügbarkeitslücken und nach jedem Edge-Start wird die Mindestsperrzeit neu aufgezählt (bis zu `minOffTimeSeconds`, Default 600 s) und zusätzlich die Startverzögerung erneut aktiviert, auch für erzwungene Anforderungen.
 8. **Energiewerte unplausibel hoch/niedrig:** Die Zählerkanäle sind kumulative Zähler in Wh; die UI zeigt Differenzen je Tag/Monat. Beim Abgleich mit der Geräteweb-UI: dort sind die Werte in kWh (Faktor 1000).
 
 ### 4.5 Diagnose-Schritte (empfohlene Reihenfolge)
@@ -209,7 +211,7 @@ Der Treiber überwacht eigenständig zwei Pflichtkanäle (Verdichterlauf-Flag un
 2. Bridge-Kanäle (`Bridge.Modbus.Tcp`): Zähler der successful/failed requests beobachten.
 3. Treiber-Kanäle `CompressorRunning`/`ActivePower`: gültig? Wenn nicht, greift der Watchdog (siehe 4.3).
 4. Controller: Mode je Single-Controller und Cluster `SURPLUS_POWER` prüfen; `Action`/`ActionPower` zeigt, was tatsächlich angewandt wurde (nur bei angewandten Aktionen gefüllt).
-5. Im Zweifel: zuerst den Single-Controller auf `OWN_CONTROL` stellen, einen Schreibzyklus abwarten (Kanal `Action` = OWN_CONTROL) und erst dann `readOnly = true` setzen und beobachten; ein direkter Wechsel von `readOnly = false` auf `true` ließe sonst den zuletzt geschriebenen Sollwert am Gerät stehen (siehe FAQ). Schreibpfad erst wieder aktivieren, wenn die Ursache klar ist.
+5. Im Zweifel: zuerst den Single-Controller auf `OWN_CONTROL` stellen, einen Schreibzyklus abwarten (Kanal `Action` = OWN_CONTROL) und erst dann `readOnly = true` setzen und beobachten; ein direkter Wechsel von `readOnly = false` auf `true` ließe sonst den zuletzt geschriebenen Sollwert am Gerät stehen (siehe FAQ). Nur mit aktiviertem `writeOwnControlOnDisable` erledigt der Treiber das Zurückschreiben automatisch. Schreibpfad erst wieder aktivieren, wenn die Ursache klar ist.
 
 ### 4.6 FAQ
 
@@ -223,13 +225,13 @@ A: Ja. Je Wärmepumpe ein Gerätemodul und ein Single-Controller; ein Cluster-Co
 A: Für das Steuer- und UI-Ökosystem ja, über die Nature `ManagedHeatPump` (Continuous oder SgReady-Profil). Der konkrete Treiber hier (Register, Skalierungen, Schreibpfad) gilt für Brötje BLW NEO mit NEO-RKM; für andere Geräte braucht es ein eigenes Gerätemodul, das dieselbe Nature implementiert.
 
 **F: Was passiert bei einem Edge-Neustart?**
-A: Der Treiber schreibt beim ersten Schreibvorgang nach dem Start zunächst die Eigenregelung (Register 125 = 0, 150 = 0) und wartet deren Bestätigung ab, bevor Controller-Aktionen folgen.
+A: Der Treiber schreibt beim ersten Schreibvorgang nach dem Start zunächst die Eigenregelung (Register 125 = 0, 150 = 0) und wartet deren Bestätigung ab, bevor Controller-Aktionen folgen. Außerdem zählt der Kurzzyklenschutz nach jedem Start die Mindestsperrzeit einmal neu ab (bis zu `minOffTimeSeconds`, Default 600 s), wenn der Verdichter steht.
 
 **F: Was passiert, wenn ich einen Controller deaktiviere?**
-A: Die Wärmepumpe fällt automatisch in die eigene Regelung zurück. Der Treiber schreibt eigenständig die Eigenregelung (Register 125 = 0, 150 = 0), sobald in einem Zyklus kein Controller mehr handelt; das geschieht spätestens im nächsten Zyklus nach Ablauf des Schreibintervalls (werkseitig 10 s, mindestens 5 s). Es ist kein manueller Eingriff nötig.
+A: Die Wärmepumpe fällt automatisch in die eigene Regelung zurück. Der Treiber schreibt eigenständig die Eigenregelung (Register 125 = 0, 150 = 0), sobald in einem Zyklus kein Controller mehr handelt; das geschieht im nächsten zulässigen Schreib-Slot (Slots gerätebezogen mindestens 5 s auseinander; unveränderte Werte werden als Keep-Alive alle 8 s wiederholt). Es ist kein manueller Eingriff nötig.
 
 **F: Was passiert, wenn ich das Gerätemodul `Heat.Broetje.Neo` deaktiviere oder den Edge stillsetze?**
-A: Es wird kein abschließender Eigenregelungs-Sollwert mehr geschrieben (dokumentierte Grenze: die Deaktivierung läuft synchron, ein Schreibvorgang wäre nicht mehr möglich); das Gerät bleibt im zuletzt geschriebenen Zustand, bis die interne Regelung oder ein manueller Eingriff greift. Wie das NEO-RKM sich nach dem Ausbleiben von Schreibvorgängen verhält, wird am Gerät noch verifiziert (offener Punkt). Vor geplanten Stillsetzen also ggf. vorher auf OWN_CONTROL schalten.
+A: Es wird kein abschließender Eigenregelungs-Sollwert mehr geschrieben (dokumentierte Grenze: die Deaktivierung läuft synchron, ein Schreibvorgang wäre nicht mehr möglich); das Gerät bleibt im zuletzt geschriebenen Zustand, bis die interne Regelung oder ein manueller Eingriff greift. Wie das NEO-RKM sich nach dem Ausbleiben von Schreibvorgängen verhält, wird am Gerät noch verifiziert (offener Punkt). Vor geplanten Stillsetzen also ggf. vorher auf OWN_CONTROL schalten; alternativ `writeOwnControlOnDisable` aktivieren, damit der Treiber beim Wechsel auf `readOnly` selbst prüft und aufräumt (Opt-in; vor der Aktivierung am Gerät klären, ob FC3 auf 125/149/150 lesbar ist).
 
 **F: Verändert der Treiber Einstellungen am Gerät?**
 A: Im read-only Modus niemals. Mit aktivem Schreibpfad nur die zwei dokumentierten Funktionen: Leistungssollwert (Register 125) und EVU-Sperre (Register 149/150). Alle sonstigen Register werden nur gelesen.
