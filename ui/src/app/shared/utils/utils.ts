@@ -855,9 +855,20 @@ export namespace HistoryUtils {
          * {@link https://www.chartjs.org/docs/latest/axes/styling.html#grid-line-configuration Chartjs Grid Display}
          */
         displayGrid?: boolean;
+        /**
+         * Optional lower bound for the scale maximum; the axis extends automatically if data exceeds it ->
+         * {@link https://www.chartjs.org/docs/latest/axes/index.html#suggestedmaximum-and-suggestedminimum Chartjs suggestedMax}
+         */
+        suggestedMax?: number;
         scale?: {
             /** Default: false, if true scale starts at minimum value of all datasets assigned to this yaxis */
             dynamicScale?: boolean;
+            /**
+             * Optional headroom above the highest value of all datasets assigned to this yaxis, as a
+             * fraction (e.g. 0.1 for 10 %), so the topmost curve does not touch the top grid line.
+             * Default: 0
+             */
+            maxHeadroom?: number;
         };
     };
 

@@ -637,7 +637,11 @@ export namespace ChartConstants {
                 display: yAxis.displayGrid ?? true,
             },
             ...(scaleOptions?.min !== null && { min: scaleOptions.min }),
-            ...(scaleOptions?.max !== null && { max: scaleOptions.max }),
+            // an explicit 'max' would override Chart.js 'suggestedMax', so the
+            // suggested maximum is applied as lower bound to the calculated max
+            ...((scaleOptions?.max !== null || yAxis.suggestedMax != null) && {
+                max: Math.max(scaleOptions?.max ?? -Infinity, yAxis.suggestedMax ?? -Infinity),
+            }),
             ticks: {
                 color: getComputedStyle(document.documentElement).getPropertyValue("--ion-color-text"),
                 padding: 5,
@@ -725,6 +729,13 @@ export namespace ChartConstants {
 
                     if (max === min) {
                         max += 1;
+                    }
+
+                    // Optional headroom above the highest value (e.g. 10 %), so the
+                    // topmost curve does not touch the top grid line
+                    const maxHeadroom = yAxis.scale?.maxHeadroom ?? 0;
+                    if (maxHeadroom > 0) {
+                        max = Math.ceil(max * (1 + maxHeadroom));
                     }
 
                     arr = {
