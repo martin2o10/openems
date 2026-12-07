@@ -336,7 +336,25 @@ public interface HeatBroetjeNeo extends OpenemsComponent {
 		 */
 		SECOND_STAGE_148(Doc.of(OpenemsType.INTEGER)//
 				.persistencePriority(PersistencePriority.LOW)), //
-		// Write Channels; without a Modbus write task in read-only mode
+		// Readback of the write registers; always read (also in read-only mode)
+		/**
+		 * Readback of the electric power setpoint (register 125).
+		 */
+		POWER_SETPOINT_READBACK(Doc.of(OpenemsType.INTEGER)//
+				.unit(Unit.WATT)//
+				.persistencePriority(PersistencePriority.LOW)), //
+		/**
+		 * Readback of the grid operator release value (register 149).
+		 */
+		GRID_OPERATOR_RELEASE_VALUE_READBACK(Doc.of(OpenemsType.INTEGER)//
+				.persistencePriority(PersistencePriority.LOW)), //
+		/**
+		 * Readback of the grid operator release activation (register 150).
+		 */
+		GRID_OPERATOR_RELEASE_ACTIVATE_READBACK(Doc.of(OpenemsType.INTEGER)//
+				.persistencePriority(PersistencePriority.LOW)), //
+		// Write Channels; in read-only mode without a Modbus write task, except
+		// while the own control is restored (see Config#writeOwnControlOnDisable)
 		/**
 		 * Electric power setpoint (register 125, demand profile 3). Written only in
 		 * non-read-only mode and only every write interval.

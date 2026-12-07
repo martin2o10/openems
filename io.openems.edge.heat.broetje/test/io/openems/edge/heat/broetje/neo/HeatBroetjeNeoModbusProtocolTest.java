@@ -1,8 +1,10 @@
 package io.openems.edge.heat.broetje.neo;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,17 +28,21 @@ class HeatBroetjeNeoModbusProtocolTest {
 
 	private static HeatBroetjeNeoImpl activatedSut(boolean readOnly, boolean readPressures, boolean readOperatingHours)
 			throws Exception {
+		return activatedSut(MyConfig.create() //
+				.setId("heatPump0") //
+				.setModbusId("modbus0") //
+				.setReadOnly(readOnly) //
+				.setReadPressures(readPressures) //
+				.setReadOperatingHours(readOperatingHours) //
+				.build());
+	}
+
+	private static HeatBroetjeNeoImpl activatedSut(MyConfig config) throws Exception {
 		var sut = new HeatBroetjeNeoImpl();
 		new ComponentTest(sut) //
 				.addReference("componentManager", new DummyComponentManager()) //
 				.addReference("setModbus", new DummyModbusBridge("modbus0")) //
-				.activate(MyConfig.create() //
-						.setId("heatPump0") //
-						.setModbusId("modbus0") //
-						.setReadOnly(readOnly) //
-						.setReadPressures(readPressures) //
-						.setReadOperatingHours(readOperatingHours) //
-						.build());
+				.activate(config);
 		return sut;
 	}
 
@@ -110,16 +116,44 @@ class HeatBroetjeNeoModbusProtocolTest {
 	}
 
 	@Test
-	void testWriteChannelsNotMappedInReadOnly() {
-		assertNull(this.sut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT).getMetaInfo());
-		assertNull(this.sut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE).getMetaInfo());
-		assertNull(this.sut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE).getMetaInfo());
+	void testNoWriteTaskInReadOnly() {
+		// the write channels are prepared for restoring the own control, but no
+		// FC6 task is part of the protocol
+		assertFalse(this.sut.hasWriteTasks());
+	}
+
+	@Test
+	void testWriteChannelsNotMappedInReadOnlyWithoutRestore() throws Exception {
+		var readOnlySut = activatedSut(MyConfig.create() //
+				.setId("heatPump0") //
+				.setModbusId("modbus0") //
+				.setWriteOwnControlOnDisable(false) //
+				.build());
+		try {
+			assertFalse(readOnlySut.hasWriteTasks());
+			assertNull(readOnlySut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT).getMetaInfo());
+			assertNull(readOnlySut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE).getMetaInfo());
+			assertNull(readOnlySut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE).getMetaInfo());
+		} finally {
+			readOnlySut.deactivate();
+		}
+	}
+
+	@Test
+	void testReadbackMappedInReadOnly() {
+		assertEquals(new ChannelMetaInfo(125),
+				this.sut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK).getMetaInfo());
+		assertEquals(new ChannelMetaInfo(149),
+				this.sut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE_READBACK).getMetaInfo());
+		assertEquals(new ChannelMetaInfo(150),
+				this.sut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK).getMetaInfo());
 	}
 
 	@Test
 	void testWriteChannelsMappedWhenWritable() throws Exception {
 		var writableSut = activatedSut(false, false, false);
 		try {
+			assertTrue(writableSut.hasWriteTasks());
 			assertNotNull(writableSut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT).getMetaInfo());
 			assertNotNull(writableSut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE).getMetaInfo());
 			assertNotNull(writableSut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE).getMetaInfo());

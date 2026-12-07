@@ -18,6 +18,11 @@ class ConfigTest {
 	}
 
 	@Test
+	void writeOwnControlOnDisableDefaultsToTrue() throws Exception {
+		assertEquals(Boolean.TRUE, Config.class.getMethod("writeOwnControlOnDisable").getDefaultValue());
+	}
+
+	@Test
 	void powerAndTimingDefaults() throws Exception {
 		assertEquals(800, Config.class.getMethod("minPower").getDefaultValue());
 		assertEquals(3500, Config.class.getMethod("maxPower").getDefaultValue());

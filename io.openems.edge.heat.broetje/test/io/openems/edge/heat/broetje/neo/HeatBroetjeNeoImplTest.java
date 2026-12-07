@@ -58,7 +58,33 @@ class HeatBroetjeNeoImplTest {
 						0, 1500, // electric power [W]
 						0, 7, // total thermal energy [kWh]
 						0, 52) // thermal power [0.1 kW]
-				.withRegister(100, 1); // operating mode: automatic
+				.withRegister(100, 1) // operating mode: automatic
+				.withRegister(125, 0) // power setpoint readback
+				.withRegisters(149, 0, 0); // grid operator release readback
+	}
+
+	private static ComponentTest createReadOnly(HeatBroetjeNeoImpl sut, DummyModbusBridge bridge, TimeLeapClock clock,
+			boolean writeOwnControlOnDisable) throws Exception {
+		return new ComponentTest(sut) //
+				.addReference("componentManager", new DummyComponentManager(clock)) //
+				.addReference("setModbus", bridge.withClock(clock)) //
+				.activate(MyConfig.create() //
+						.setId("heatPump0") //
+						.setModbusId("modbus0") //
+						.setWriteOwnControlOnDisable(writeOwnControlOnDisable) //
+						.build());
+	}
+
+	/**
+	 * Runs Cycles until all low priority read tasks were executed once.
+	 *
+	 * @param test the {@link ComponentTest}
+	 * @throws Exception on error
+	 */
+	private static void readAllLowPriorityTasks(ComponentTest test) throws Exception {
+		for (var i = 0; i < 5; i++) {
+			test.next(new TestCase());
+		}
 	}
 
 	private static ComponentTest createWritable(HeatBroetjeNeoImpl sut, TimeLeapClock clock) throws Exception {
@@ -615,6 +641,139 @@ class HeatBroetjeNeoImplTest {
 		test.next(new TestCase().timeleap(clock, 1, ChronoUnit.SECONDS));
 		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
 		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testReadOnlyRestoresOwnControlAfterSetpointRemained() throws Exception {
+		// e.g. switched from writable to read-only mode while a power setpoint was
+		// active, or the Edge was restarted
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var bridge = createBridge().withRegister(125, 2000);
+		var test = createReadOnly(sut, bridge, clock, true);
+		assertFalse(sut.hasWriteTasks());
+
+		readAllLowPriorityTasks(test);
+
+		// the readback shows the setpoint: the own control is written once
+		assertTrue(sut.isReadOnly());
+		assertTrue(sut.hasWriteTasks());
+		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE));
+		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
+		// no action is reported in read-only mode
+		assertEquals(HeatPumpActionType.UNDEFINED, action(sut));
+
+		// the device confirms the write and the readback shows the own control
+		sut.onWriteExecuted(ExecuteState.OK);
+		clearWriteValues(sut);
+		bridge.withRegister(125, 0);
+		readAllLowPriorityTasks(test);
+
+		// own control restored: no FC6 task and no further write
+		assertFalse(sut.hasWriteTasks());
+		clock.leap(60, ChronoUnit.SECONDS);
+		readAllLowPriorityTasks(test);
+		assertFalse(sut.hasWriteTasks());
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
+		assertEquals(HeatPumpActionType.UNDEFINED, action(sut));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testReadOnlyRestoresOwnControlAfterLockRemained() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createReadOnly(sut, createBridge().withRegisters(149, 0, 1), clock, true);
+
+		readAllLowPriorityTasks(test);
+
+		assertTrue(sut.hasWriteTasks());
+		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testReadOnlyRestoreKeepsWritingUntilReadbackConfirms() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createReadOnly(sut, createBridge().withRegister(125, 2000), clock, true);
+		readAllLowPriorityTasks(test);
+		sut.onWriteExecuted(ExecuteState.OK);
+		clearWriteValues(sut);
+
+		// the device still reports the setpoint after the write: the release stays
+		// active and the own control is repeated as keep-alive
+		readAllLowPriorityTasks(test);
+		assertTrue(sut.hasWriteTasks());
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		clock.leap(8, ChronoUnit.SECONDS);
+		test.next(new TestCase());
+		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testReadOnlyWritesNothingIfOwnControlIsActive() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createReadOnly(sut, createBridge(), clock, true);
+
+		readAllLowPriorityTasks(test);
+
+		assertEquals(Optional.of(0),
+				sut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK).value().asOptional());
+		assertFalse(sut.hasWriteTasks());
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testReadOnlyWithoutRestoreWritesNothing() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createReadOnly(sut, createBridge().withRegister(125, 2000), clock, false);
+
+		readAllLowPriorityTasks(test);
+
+		assertEquals(Optional.of(2000),
+				sut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK).value().asOptional());
+		assertFalse(sut.hasWriteTasks());
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testWritableIgnoresReadback() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = new ComponentTest(sut) //
+				.addReference("componentManager", new DummyComponentManager(clock)) //
+				.addReference("setModbus", createBridge().withRegister(125, 2000).withClock(clock)) //
+				.activate(MyConfig.create() //
+						.setId("heatPump0") //
+						.setModbusId("modbus0") //
+						.setReadOnly(false) //
+						.build());
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+		clearWriteValues(sut);
+
+		// a Controller holds the setpoint; the readback does not change the
+		// write path
+		readAllLowPriorityTasks(test);
+		assertTrue(sut.hasWriteTasks());
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
 
 		sut.deactivate();
 	}

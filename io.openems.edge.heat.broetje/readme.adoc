@@ -42,7 +42,8 @@ This bundle integrates Broetje BLW NEO heat pumps (e.g. BLW NEO 12 B) with the N
 * `enabled` (Boolean): Enable/disable this component (default: true)
 * `modbus_id` (String): ID of the Modbus bridge to use (default: "modbus0")
 * `modbusUnitId` (Integer): Modbus Unit-ID of the heat pump (default: 1)
-* `readOnly` (Boolean): Read-only mode; no Modbus writes at all (default: true)
+* `readOnly` (Boolean): Read-only mode; no Modbus writes, except for restoring the own control (see `writeOwnControlOnDisable`) (default: true)
+* `writeOwnControlOnDisable` (Boolean): In read-only mode, restore the own control if registers 125/150 still hold a power setpoint or lock; if disabled, read-only mode never writes (default: true)
 * `minPower` / `maxPower` (Integer): Electric power range of the compressor [W] (default: 800/3500)
 * `minRunTimeSeconds` / `minOffTimeSeconds` (Integer): Minimum run/off times [s] declared as abilities (default: 1200/600)
 * `writeIntervalSeconds` (Integer): Minimum interval between two writes [s]; at least 5 s enforced in code, at most `keepAliveSeconds` (default: 5)
@@ -51,7 +52,9 @@ This bundle integrates Broetje BLW NEO heat pumps (e.g. BLW NEO 12 B) with the N
 
 === Control Behavior
 
-* Read-only (default): no FC6 write task exists, so no Modbus write access happens at all. The abilities are still reported ("shadow operation"), Controller decisions stay visible in the Controller Channels.
+* Read-only (default): as long as the device is in its own control, no FC6 write task exists, so no Modbus write access happens at all. The abilities are still reported ("shadow operation"), Controller decisions stay visible in the Controller Channels.
+* Readback: registers 125 and 149/150 are always read via FC3 (also in read-only mode) into the Channels `PowerSetpointReadback`, `GridOperatorReleaseValueReadback` and `GridOperatorReleaseActivateReadback`.
+* Restoring the own control in read-only mode (`writeOwnControlOnDisable`, default true): if the readback shows a power setpoint (register 125 != 0) or an active lock (register 150 != 0), e.g. after switching from writable to read-only mode or after an Edge restart or bundle update, the driver temporarily adds the FC6 tasks and writes the own control (register 125 = 0, register 150 = 0; rate-limited like all writes) until a readback after a confirmed write shows the own control. Afterwards the FC6 tasks are removed again. No action is reported in `Action` during this time. If `writeOwnControlOnDisable` is disabled, read-only mode never writes.
 * Fallback: if no Controller applies an action in a Cycle, the driver falls back to the heat pump's own control (register 125 = 0, register 150 = 0).
 * Write interval: a new setpoint is only calculated after the previous write was confirmed by the device and the write interval (at least 5 s) since this confirmation has passed. Setpoints that could not be written are discarded, they are never sent in a burst after the communication is back.
 * Write on change with keep-alive: a changed setpoint is written as soon as the write interval allows; an unchanged setpoint is repeated only after the keep-alive interval (default 8 s), as the NEO-RKM expects cyclic writes with a master timeout of at least 10 s. A write that the bridge neither confirms nor reports as failed within 30 s is discarded and calculated again. After the heat pump became available again, the first write is sent even if it equals the last confirmed one.
@@ -76,7 +79,8 @@ Measured on a BLW NEO 12 B with NEO-RKM in read-only mode (measurement window 10
 
 === Known Limitations
 
-* Deactivating the Component does not write a final own-control setpoint (deactivation is synchronous).
+* Deactivating the Component (`enabled = false`, Edge stop) does not write a final own-control setpoint (deactivation is synchronous and removes the Modbus protocol); the device keeps the last written values until its own timeout, if any. A remaining setpoint or lock is only released after the next activation in read-only mode with `writeOwnControlOnDisable`.
+* Readback (FC3 on registers 125/149/150) and restoring the own control in read-only mode are only verified against the simulator; on the real device it still has to be checked that the NEO-RKM allows FC3 on these registers and which values it reports without any write by OpenEMS.
 * The write path (power setpoint, grid operator lock) and the behavior of the device after a communication loss have not yet been verified on a real device.
 
 === Modbus Register Documentation
