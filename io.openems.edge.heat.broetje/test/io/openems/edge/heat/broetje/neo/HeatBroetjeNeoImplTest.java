@@ -72,30 +72,6 @@ class HeatBroetjeNeoImplTest {
 				.withRegisters(149, 0, 0); // grid operator release readback
 	}
 
-	private static ComponentTest createReadOnly(HeatBroetjeNeoImpl sut, DummyModbusBridge bridge, TimeLeapClock clock,
-			boolean writeOwnControlOnDisable) throws Exception {
-		return new ComponentTest(sut) //
-				.addReference("componentManager", new DummyComponentManager(clock)) //
-				.addReference("setModbus", bridge.withClock(clock)) //
-				.activate(MyConfig.create() //
-						.setId("heatPump0") //
-						.setModbusId("modbus0") //
-						.setWriteOwnControlOnDisable(writeOwnControlOnDisable) //
-						.build());
-	}
-
-	/**
-	 * Runs Cycles until all low priority read tasks were executed once.
-	 *
-	 * @param test the {@link ComponentTest}
-	 * @throws Exception on error
-	 */
-	private static void readAllLowPriorityTasks(ComponentTest test) throws Exception {
-		for (var i = 0; i < 5; i++) {
-			test.next(new TestCase());
-		}
-	}
-
 	private static ComponentTest createWritable(HeatBroetjeNeoImpl sut, TimeLeapClock clock) throws Exception {
 		return new ComponentTest(sut) //
 				.addReference("componentManager", new DummyComponentManager(clock)) //
@@ -948,14 +924,8 @@ class HeatBroetjeNeoImplTest {
 		return slots;
 	}
 
-	/**
-	 * Gets and resets the next write values of registers 125, 149 and 150 like the
-	 * Modbus bridge does when it executes the FC6 write tasks.
-	 *
-	 * @param sut the {@link HeatBroetjeNeoImpl}
-	 * @return the values; null if a register is not written
-	 * @throws Exception on error
-	 */
+	// gets and resets the write values of registers 125, 149 and 150 like the
+	// Modbus bridge when it executes the FC6 write tasks
 	private static List<Integer> writes(HeatBroetjeNeoImpl sut) throws Exception {
 		ModbusProtocol protocol = getValueViaReflection(sut, "protocol");
 		var writes = new ArrayList<Integer>();
@@ -968,5 +938,23 @@ class HeatBroetjeNeoImplTest {
 			writes.add(registers == null ? null : registers[0].getValue());
 		}
 		return writes;
+	}
+
+	private static ComponentTest createReadOnly(HeatBroetjeNeoImpl sut, DummyModbusBridge bridge, TimeLeapClock clock,
+			boolean writeOwnControlOnDisable) throws Exception {
+		return new ComponentTest(sut) //
+				.addReference("componentManager", new DummyComponentManager(clock)) //
+				.addReference("setModbus", bridge.withClock(clock)) //
+				.activate(MyConfig.create() //
+						.setId("heatPump0") //
+						.setModbusId("modbus0") //
+						.setWriteOwnControlOnDisable(writeOwnControlOnDisable) //
+						.build());
+	}
+
+	private static void readAllLowPriorityTasks(ComponentTest test) throws Exception {
+		for (var i = 0; i < 5; i++) {
+			test.next(new TestCase());
+		}
 	}
 }

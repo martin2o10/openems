@@ -25,10 +25,6 @@ class SetpointHandlerTest {
 		return new SetpointHandler(800, 3500, Duration.ofSeconds(10), Duration.ofSeconds(20));
 	}
 
-	private static SetpointHandler createDefaultHandler() {
-		return new SetpointHandler(800, 3500, Duration.ofSeconds(10), Duration.ofSeconds(8));
-	}
-
 	@Test
 	void powerIsWrittenToRegister125() {
 		var result = createHandler().calculate(new HeatPumpAction.Power(2000, false));
@@ -210,17 +206,23 @@ class SetpointHandlerTest {
 
 	@Test
 	void keepAliveHasLowerBound() {
-		var sut = new SetpointHandler(800, 3500, Duration.ofSeconds(5), Duration.ofSeconds(1));
+		var sut = new SetpointHandler(800, 3500, Duration.ofSeconds(10), Duration.ofSeconds(1));
 
-		assertEquals(SetpointHandler.MIN_WRITE_INTERVAL, sut.getKeepAlive());
+		assertNotNull(sut.apply(START, HeatPumpAction.OWN_CONTROL));
+		confirm(sut, START);
+		assertNull(sut.apply(START.plusSeconds(4), HeatPumpAction.OWN_CONTROL));
+		assertNotNull(sut.apply(START.plusSeconds(5), HeatPumpAction.OWN_CONTROL));
 	}
 
 	@Test
 	void writeIntervalIsNotLimitedByKeepAlive() {
 		var sut = new SetpointHandler(800, 3500, Duration.ofSeconds(10), Duration.ofSeconds(8));
 
-		assertEquals(Duration.ofSeconds(10), sut.getWriteInterval());
-		assertEquals(Duration.ofSeconds(8), sut.getKeepAlive());
+		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000, false)));
+		confirm(sut, START);
+
+		// the keep-alive after 8 s still repeats the old value
+		assertEquals(2000, sut.apply(START.plusSeconds(8), new HeatPumpAction.Power(3000, false)).powerSetpoint());
 	}
 
 	@Test
@@ -403,5 +405,9 @@ class SetpointHandlerTest {
 		for (var group : Group.values()) {
 			sut.onWriteConfirmed(group, now);
 		}
+	}
+
+	private static SetpointHandler createDefaultHandler() {
+		return new SetpointHandler(800, 3500, Duration.ofSeconds(10), Duration.ofSeconds(8));
 	}
 }

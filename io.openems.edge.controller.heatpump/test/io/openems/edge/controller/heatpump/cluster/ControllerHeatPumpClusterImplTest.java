@@ -143,26 +143,6 @@ class ControllerHeatPumpClusterImplTest {
 				.deactivate();
 	}
 
-	private static ControllerHeatPumpSingleImpl createSurplusSingle(DummyManagedHeatPump heatPump, Clock clock)
-			throws Exception {
-		final var single = new ControllerHeatPumpSingleImpl();
-		new ControllerTest(single) //
-				.addReference("componentManager", new DummyComponentManager(clock)) //
-				.addReference("heatPump", heatPump) //
-				.activate(io.openems.edge.controller.heatpump.single.MyConfig.create() //
-						.setId("ctrlHeatPumpSingle0") //
-						.setMode(Mode.SURPLUS) //
-						.build());
-		return single;
-	}
-
-	private static DummyManagedHeatPump createHeatPump() {
-		return new DummyManagedHeatPump("heatPump0") //
-				.withAbilities(new HeatPumpAbilities(new ApplyPower.Continuous(800, 3500), 1200, 600)) //
-				.withOperatingState(HeatPumpOperatingState.OFF) //
-				.withActivePower(0);
-	}
-
 	@Test
 	void missingGridMeasurementIsDebounced() throws Exception {
 		final var clock = TestUtils.createDummyClock();
@@ -284,5 +264,25 @@ class ControllerHeatPumpClusterImplTest {
 				.output(ControllerHeatPumpCluster.ChannelId.SURPLUS_POWER, 3500) //
 				.output(ControllerHeatPumpCluster.ChannelId.MEASUREMENT_MISSING, false));
 		test.deactivate();
+	}
+
+	private static ControllerHeatPumpSingleImpl createSurplusSingle(DummyManagedHeatPump heatPump, Clock clock)
+			throws Exception {
+		final var single = new ControllerHeatPumpSingleImpl();
+		new ControllerTest(single) //
+				.addReference("componentManager", new DummyComponentManager(clock)) //
+				.addReference("heatPump", heatPump) //
+				.activate(io.openems.edge.controller.heatpump.single.MyConfig.create() //
+						.setId("ctrlHeatPumpSingle0") //
+						.setMode(Mode.SURPLUS) //
+						.build());
+		return single;
+	}
+
+	private static DummyManagedHeatPump createHeatPump() {
+		return new DummyManagedHeatPump("heatPump0") //
+				.withAbilities(new HeatPumpAbilities(new ApplyPower.Continuous(800, 3500), 1200, 600)) //
+				.withOperatingState(HeatPumpOperatingState.OFF) //
+				.withActivePower(0);
 	}
 }

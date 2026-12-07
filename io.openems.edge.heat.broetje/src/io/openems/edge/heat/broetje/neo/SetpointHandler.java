@@ -342,10 +342,6 @@ public class SetpointHandler {
 		return this.writeInterval;
 	}
 
-	public Duration getKeepAlive() {
-		return this.keepAlive;
-	}
-
 	private boolean isLocked() {
 		var release = this.states.get(Group.RELEASE);
 		var value = release.pending != null ? release.pending : release.confirmed;

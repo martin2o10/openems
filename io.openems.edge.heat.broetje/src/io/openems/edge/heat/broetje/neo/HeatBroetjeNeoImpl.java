@@ -372,11 +372,6 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		}
 	}
 
-	/**
-	 * Evaluates the validity of the mandatory Channels, updates the
-	 * {@link AvailabilityWatchdog} and
-	 * {@link ManagedHeatPump.ChannelId#OPERATING_STATE}.
-	 */
 	private void onAfterProcessImage() {
 		var now = Instant.now(this.componentManager.getClock());
 		var communicationFailed = this.getModbusCommunicationFailedChannel().value().orElse(false);
@@ -415,45 +410,6 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		setValue(this, ManagedHeatPump.ChannelId.OPERATING_STATE, this.operatingState);
 	}
 
-	/**
-	 * In read-only mode: starts restoring the own control if the readback of
-	 * registers 125/150 shows a power setpoint or lock, and ends it once the
-	 * readback shows the own control.
-	 */
-	private void updateRelease() {
-		var config = this.config;
-		if (config == null || !config.readOnly() || !config.writeOwnControlOnDisable()) {
-			return;
-		}
-		Integer powerSetpoint = this.channelValue(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK);
-		Integer releaseActivate = this.channelValue(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK);
-		if (!this.valid || powerSetpoint == null || releaseActivate == null) {
-			// device state unknown: keep the current state
-			return;
-		}
-		var ownControl = new SetpointHandler.Result(powerSetpoint, null, releaseActivate).isOwnControl();
-		if (!this.releasePending && !ownControl) {
-			this.logWarn(this.log,
-					"Restore own control: register 125 = " + powerSetpoint + ", register 150 = " + releaseActivate);
-			this.releasePending = true;
-			this.setpointHandler.forgetLastWrite();
-			this.getModbusProtocol().addTasks(this.writeTasks);
-
-		} else if (this.releasePending && ownControl) {
-			this.logInfo(this.log, "Own control restored");
-			this.releasePending = false;
-			for (var task : this.writeTasks) {
-				this.getModbusProtocol().removeTask(task);
-			}
-			this.discardPendingWrites();
-		}
-	}
-
-	/**
-	 * Applies the OwnControl fallback if no Controller applied an action, derives
-	 * {@link Heat.ChannelId#STATUS} from the actions of this Cycle and resets the
-	 * per-Cycle flags.
-	 */
 	private void onBeforeWrite() {
 		var config = this.config;
 		if (config != null && !config.readOnly() && !this.actionApplied) {
@@ -514,15 +470,6 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		this.applyToDevice(action, true);
 	}
 
-	/**
-	 * Applies the action to the device, if it is available and the
-	 * {@link SetpointHandler} allows a write. After the heat pump became available
-	 * again, the OwnControl fallback is written first.
-	 *
-	 * @param action       the {@link HeatPumpAction}; null is treated as OwnControl
-	 * @param reportAction report the action in
-	 *                     {@link ManagedHeatPump.ChannelId#ACTION}?
-	 */
 	private void applyToDevice(HeatPumpAction action, boolean reportAction) {
 		if (!this.valid || !this.available) {
 			// no setpoints while the device is not reachable
@@ -531,6 +478,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 			}
 			return;
 		}
+		// after the heat pump became available again, the own control is written first
 		var effective = this.recoveryPending ? HeatPumpAction.OWN_CONTROL : action;
 		if (effective == null) {
 			effective = HeatPumpAction.OWN_CONTROL;
@@ -585,15 +533,6 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 				.anyMatch(WriteTask.class::isInstance);
 	}
 
-	private void clearReadback() {
-		setValue(this, HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK, null);
-		setValue(this, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE_READBACK, null);
-		setValue(this, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK, null);
-	}
-
-	/**
-	 * Drops all write values that were not yet sent to the device.
-	 */
 	private void discardPendingWrites() {
 		var setpointHandler = this.setpointHandler;
 		if (setpointHandler == null || !setpointHandler.isPending()) {
@@ -605,13 +544,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		}
 	}
 
-	/**
-	 * Sets the write values of the {@link SetpointHandler.Result}. Only the
-	 * {@link Group}s of the Result are set; a Group with a pending write keeps its
-	 * write value.
-	 *
-	 * @param result the {@link SetpointHandler.Result}
-	 */
+	// a Group with a pending write keeps its write value
 	private void writeResult(SetpointHandler.Result result) {
 		if (result.powerSetpoint() != null) {
 			this.setWriteValue(HeatBroetjeNeo.ChannelId.POWER_SETPOINT, result.powerSetpoint());
@@ -660,5 +593,42 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		} catch (OpenemsNamedException e) {
 			this.logError(this.log, "Unable to write setpoints: " + e.getMessage());
 		}
+	}
+
+	// read-only mode: restore the own control while the readback of registers
+	// 125/150 shows a power setpoint or lock
+	private void updateRelease() {
+		var config = this.config;
+		if (config == null || !config.readOnly() || !config.writeOwnControlOnDisable()) {
+			return;
+		}
+		Integer powerSetpoint = this.channelValue(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK);
+		Integer releaseActivate = this.channelValue(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK);
+		if (!this.valid || powerSetpoint == null || releaseActivate == null) {
+			// device state unknown: keep the current state
+			return;
+		}
+		var ownControl = new SetpointHandler.Result(powerSetpoint, null, releaseActivate).isOwnControl();
+		if (!this.releasePending && !ownControl) {
+			this.logWarn(this.log,
+					"Restore own control: register 125 = " + powerSetpoint + ", register 150 = " + releaseActivate);
+			this.releasePending = true;
+			this.setpointHandler.forgetLastWrite();
+			this.getModbusProtocol().addTasks(this.writeTasks);
+
+		} else if (this.releasePending && ownControl) {
+			this.logInfo(this.log, "Own control restored");
+			this.releasePending = false;
+			for (var task : this.writeTasks) {
+				this.getModbusProtocol().removeTask(task);
+			}
+			this.discardPendingWrites();
+		}
+	}
+
+	private void clearReadback() {
+		setValue(this, HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK, null);
+		setValue(this, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE_READBACK, null);
+		setValue(this, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK, null);
 	}
 }

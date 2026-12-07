@@ -15,7 +15,8 @@ public interface ControllerHeatPumpCluster extends OpenemsComponent {
 				.text("Surplus power available for heat pumps")//
 				.persistencePriority(PersistencePriority.HIGH)), //
 		MEASUREMENT_MISSING(Doc.of(Level.WARNING)//
-				.text("Grid or storage power measurement missing; no surplus is distributed")), //
+				.text("Grid or storage power measurement missing; no surplus is distributed")//
+				.persistencePriority(PersistencePriority.LOW)), //
 		;
 
 		private final Doc doc;

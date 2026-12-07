@@ -121,19 +121,8 @@ public class ControllerHeatPumpClusterImpl extends AbstractOpenemsComponent
 		}
 	}
 
-	/**
-	 * Gets the power measurement for the surplus calculation.
-	 *
-	 * <p>
-	 * A measurement is missing if the grid power is not available, or if a storage
-	 * exists and its discharge power is not available. Single missing Cycles are
-	 * bridged with the last complete measurement; after
-	 * {@link Config#missingMeasurementCycles()} Cycles in a row (or without any
-	 * complete measurement yet) no measurement is returned, so no surplus is
-	 * distributed.
-	 *
-	 * @return the {@link Measurement}; null if not available
-	 */
+	// null after Config#missingMeasurementCycles() Cycles without a complete
+	// measurement in a row, or without any complete measurement yet
 	private Measurement getMeasurement() {
 		var gridActivePower = this.sum.getGridActivePower().get();
 		// without a storage the Sum value is always undefined: no discharge
@@ -155,11 +144,6 @@ public class ControllerHeatPumpClusterImpl extends AbstractOpenemsComponent
 		return limitReached ? null : this.lastMeasurement;
 	}
 
-	/**
-	 * Is a storage part of the {@link Sum}?.
-	 *
-	 * @return true if at least one enabled storage is added to the Sum
-	 */
 	private boolean hasEss() {
 		return this.componentManager.getEnabledComponentsOfType(SymmetricEss.class).stream() //
 				.anyMatch(ess -> !(ess instanceof SumOptions options) || options.addToSum());
