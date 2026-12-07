@@ -1,0 +1,91 @@
+= Broetje BLW NEO Heat Pump
+
+Monitoring and control of the Broetje BLW NEO heat pump via the NEO-RKM communication module (Modbus TCP).
+
+== Overview
+
+This bundle integrates Broetje BLW NEO heat pumps (e.g. BLW NEO 12 B) with the NEO-RKM Modbus module into OpenEMS as a `ManagedHeatPump`. In the default read-only mode it only reads status, temperatures and energy values; the heat pump stays in its own control. If `readOnly` is disabled, Controllers can apply `HeatPumpAction`s per Cycle: the electric power setpoint (register 125, demand profile 3), the grid operator lock (registers 149/150) or a fallback to the heat pump's own control (register 150 = 0). Writes are at least 5 s apart as required by the NEO-RKM; the grid operator lock is written with priority.
+
+== Supported Devices
+
+.Broetje BLW NEO with NEO-RKM
+* **Type**: Air-to-water heat pump with Modbus communication module
+* **Communication**: Modbus TCP (default port 502, Unit-ID 1)
+* **Control**: Continuous electric power setpoint (register 125) and EVU lock (registers 149/150); the internal control of the heat pump (frost protection, comfort) always has precedence
+* **Monitoring**: Temperatures, pressures, power, thermal power, COP, energy, operating state
+* **Documentation**: NEO-RKM installation manual 7734937, chapter 7.1 tables 4+5
+
+== Components
+
+=== Broetje BLW NEO Heat Pump
+
+*Name*: Heat Broetje BLW NEO
+
+*Factory-PID*: `Heat.Broetje.Neo`
+
+.Implemented Natures/Interfaces
+* HeatBroetjeNeo
+* ManagedHeatPump
+* Heat
+* ElectricityMeter
+* ModbusComponent
+* OpenemsComponent
+* TimedataProvider
+* EventHandler
+
+*Description*: Modbus interface for Broetje BLW NEO heat pumps via NEO-RKM. Read-only by default; the write path (power setpoint and grid operator lock) is only active when read-only mode is disabled.
+
+.*Configuration*:
+
+* `id` (String): Component ID for unique identification (default: "heatPump0")
+* `alias` (String): Human-readable alias for the component
+* `enabled` (Boolean): Enable/disable this component (default: true)
+* `modbus_id` (String): ID of the Modbus bridge to use (default: "modbus0")
+* `modbusUnitId` (Integer): Modbus Unit-ID of the heat pump (default: 1)
+* `readOnly` (Boolean): Read-only mode; no Modbus writes (default: true)
+* `writeOwnControlOnDisable` (Boolean): In read-only mode, restore the own control if registers 125/150 still hold a power setpoint or lock; opt-in after verifying the readback on the device (default: false)
+* `minPower` / `maxPower` (Integer): Electric power range of the compressor [W] (default: 800/3500)
+* `minRunTimeSeconds` / `minOffTimeSeconds` (Integer): Minimum run/off times [s] declared as abilities (default: 1200/600)
+* `writeIntervalSeconds` (Integer): Minimum interval for a changed power setpoint [s]; at least 5 s enforced in code (default: 10)
+* `keepAliveSeconds` (Integer): Interval for repeating unchanged values [s] (cyclic writing required by the NEO-RKM); must be below the master timeout configured on the device (default: 8)
+* `readPressures`, `readSourceTemperatures`, `readRefrigerantTemperatures`, `readPumpFlags`, `readFlowRate`, `readFreshWaterTemperature`, `readDelayedOutdoorTemperature`, `readMixerCircuitSetpoints`, `readExpansionValve`, `readOperatingHours`, `readHoldingRegisters`, `readSpeedSetpoint`, `readExternalRequest`, `readExternalSensorOverrides`, `readSecondStage` (Boolean): Poll optional register groups (default: false)
+
+=== Control Behavior
+
+* Read-only (default): no FC6 write task exists, so no Modbus write access happens at all (with `writeOwnControlOnDisable`: except while the own control is restored). The abilities are still reported ("shadow operation"), Controller decisions stay visible in the Controller Channels.
+* Readback: registers 125/149/150 are read back via FC3 (in read-only mode only with `writeOwnControlOnDisable`).
+* Restoring the own control: with `writeOwnControlOnDisable`, read-only mode writes the own control while the readback shows a power setpoint or lock, and stops writing once the readback shows the own control.
+* Fallback: if no Controller applies an action in a Cycle, the driver falls back to the heat pump's own control (register 125 = 0, register 150 = 0).
+* Write timing: writes are grouped in slots at least 5 s apart. The grid operator lock and release take priority over the power setpoint, which is written on change after `writeIntervalSeconds`; all registers are repeated after `keepAliveSeconds`.
+* Lost writes: a write counts only when the bridge confirms it; failed or unconfirmed writes are repeated in the next slot, never in a burst. After the heat pump became available again, the own control is written first.
+* Availability watchdog: the Modbus bridge sets `ModbusCommunicationFailed` only after ten debounced failures in a row and pauses a defective device with increasing waiting times; in tests against a simulator this took about two minutes after a refused connection and more than three minutes if the device silently disappeared. The driver therefore watches its mandatory Channels itself (register 25 compressor running, register 70 electric power):
+** while they are invalid, no setpoints are calculated and pending write values are discarded
+** if no valid read happened for 30 s, the heat pump is not available: `getHeatPumpAbilities()` returns null, so Controllers stop controlling it
+** once it is available again (and after start-up), the first write is the own-control fallback (register 125 = 0, register 150 = 0); Controller actions follow only after this write was confirmed
+
+=== Verified Device Behavior
+
+Measured on a BLW NEO 12 B with NEO-RKM in read-only mode (measurement window 10 minutes):
+
+* Modbus TCP is disabled on the NEO-RKM by factory default and has to be enabled on the device.
+* 13 polls over 69 Channels with 0 Modbus errors and 0 FC6 requests (read-only mode verified).
+* Energy registers are in kWh; the Channels are in Wh via `SCALE_FACTOR_3` (register 68 = 1221 kWh, matching 1221.9 kWh in the device web UI).
+* Register 70 is the total electric consumption of the heat pump, not only of the compressor (measured 3.62 kW, device web UI 3.63 kW).
+* Thermal power (registers 74/75) is read as doubleword without block errors (7.8 to 8.1 kW).
+* Operating hours: register 42-43 counts domestic hot water (WW) operation, register 44-45 heating (HZG) operation, unit h (NEO-RKM manual 7734937, tab. 4, SP 171/172; verified on device: 235 h WW / 830 h HZG).
+* Temperature raw values of -500 and below mean "no sensor" and are suppressed; the device reported -1000 on register 31.
+* The device web UI stayed stable while the Edge was connected.
+* The NEO-RKM requires a write interval of at least 5 s.
+
+=== Known Limitations
+
+* Deactivating the Component does not write a final own-control setpoint; a remaining setpoint or lock is released after the next activation in read-only mode with `writeOwnControlOnDisable`.
+* Readback and restoring the own control are only verified against the simulator so far.
+* The write path (power setpoint, grid operator lock) and the behavior of the device after a communication loss have not yet been verified on a real device.
+
+=== Modbus Register Documentation
+
+* NEO-RKM installation manual 7734937, chapter 7.1, tables 4+5
+* https://github.com/AndyKausG/ha-broetje-neo[ha-broetje-neo Home Assistant integration (External Link)]
+
+https://github.com/OpenEMS/openems/tree/develop/io.openems.edge.heat.broetje[Source Code icon:github[]]
