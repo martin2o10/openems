@@ -13,7 +13,7 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
  * <li>A requested {@link HeatPumpAction.Power} is only applied after a start
  * delay (to ignore short surplus peaks, e.g. from clouds) and after the minimum
  * off time of the compressor. Force requests skip the start delay, but not
- * after {@link #reset()}, e.g. a communication failure.
+ * after {@link #reset(Instant)}, e.g. a communication failure.
  * <li>Once applied, the power is held at least at minimum power until the
  * minimum run time is over.
  * <li>A {@link HeatPumpAction.Lock} is always applied immediately.
@@ -105,15 +105,25 @@ public class AntiCycling {
 	}
 
 	/**
-	 * Resets the internal state, e.g. when the heat pump becomes unavailable
-	 * (communication failure); afterwards a new power request has to pass the start
-	 * delay (even for force requests) and the minimum off time again.
+	 * Resets the internal state, e.g. when the heat pump is unavailable
+	 * (communication failure, or no valid data yet after an Edge start).
+	 *
+	 * <p>
+	 * The compressor state during the unavailability is unknown, so it is treated
+	 * as stopped at {@code now}. The caller is expected to call this method in
+	 * every Cycle of the unavailability; the minimum off time therefore counts from
+	 * the end of the unavailability. Afterwards a new power request has to pass the
+	 * minimum off time and the start delay (even for force requests). If the
+	 * compressor runs under own control after the unavailability, the minimum off
+	 * time does not apply.
+	 *
+	 * @param now the current time
 	 */
-	public void reset() {
+	public void reset(Instant now) {
 		this.powerApplied = false;
 		this.powerAppliedSince = null;
 		this.powerRequestedSince = null;
-		this.compressorStoppedAt = null;
+		this.compressorStoppedAt = now;
 		this.wasRunning = false;
 		this.startDelayRequired = true;
 	}

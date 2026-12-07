@@ -44,7 +44,9 @@ import io.openems.edge.bridge.modbus.api.element.UnsignedWordElement;
 import io.openems.edge.bridge.modbus.api.task.FC3ReadRegistersTask;
 import io.openems.edge.bridge.modbus.api.task.FC4ReadInputRegistersTask;
 import io.openems.edge.bridge.modbus.api.task.FC6WriteRegisterTask;
+import io.openems.edge.bridge.modbus.api.task.Task;
 import io.openems.edge.bridge.modbus.api.task.Task.ExecuteState;
+import io.openems.edge.bridge.modbus.api.task.WriteTask;
 import io.openems.edge.common.channel.IntegerWriteChannel;
 import io.openems.edge.common.component.ComponentManager;
 import io.openems.edge.common.component.OpenemsComponent;
@@ -57,6 +59,7 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAbilities;
 import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
 import io.openems.edge.heat.api.ManagedHeatPump;
 import io.openems.edge.heat.api.Status;
+import io.openems.edge.heat.broetje.neo.SetpointHandler.Group;
 import io.openems.edge.meter.api.ElectricityMeter;
 import io.openems.edge.timedata.api.Timedata;
 import io.openems.edge.timedata.api.TimedataProvider;
@@ -132,6 +135,13 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	 * fallback was confirmed by the device.
 	 */
 	private volatile boolean recoveryPending = false;
+	/**
+	 * True in read-only mode while the readback shows a power setpoint or lock that
+	 * has to be released by writing the own control.
+	 */
+	private volatile boolean releasePending = false;
+	/** The FC6 write tasks; added to the protocol only when writes are allowed. */
+	private List<Task> writeTasks = List.of();
 	private HeatPumpOperatingState operatingState = HeatPumpOperatingState.UNDEFINED;
 
 	public HeatBroetjeNeoImpl() {
@@ -155,14 +165,18 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	private void applyConfig(Config config) {
 		this.config = config;
 		this.setpointHandler = new SetpointHandler(config.minPower(), config.maxPower(),
-				Duration.ofSeconds(config.writeIntervalSeconds()));
+				Duration.ofSeconds(config.writeIntervalSeconds()), Duration.ofSeconds(config.keepAliveSeconds()));
 	}
 
 	@Override
 	@Deactivate
 	protected void deactivate() {
-		// deactivate is synchronous, a final OwnControl write is not possible;
-		// documented open point: behavior on deactivation/communication loss
+		// deactivate is synchronous and removes the protocol, so a final OwnControl
+		// write is not possible here. A remaining setpoint or lock is released after
+		// the next activation in read-only mode via the readback of registers
+		// 125/150 (see Config#writeOwnControlOnDisable); 'enabled = false' or an
+		// Edge stop write nothing. Open point: behavior of the device on write
+		// silence
 		super.deactivate();
 	}
 
@@ -233,19 +247,36 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 					m(HeatBroetjeNeo.ChannelId.SECOND_STAGE_148, new UnsignedWordElement(148))));
 		}
 
-		// Write path: only active in non-read-only mode; in read-only mode no
-		// FC6 task exists, so no Modbus write access happens at all.
-		// Lock and OwnControl also reset register 125 (power setpoint) - see
-		// SetpointHandler. Every executed write reports its result, so the
-		// write interval is anchored to confirmed writes.
-		if (!config.readOnly()) {
+		// Write path: active in non-read-only mode. In read-only mode the FC6
+		// tasks are created, but added to the protocol only while the own control
+		// is restored (see updateRelease()); otherwise no FC6 task exists, so no
+		// Modbus write access happens at all. Lock and OwnControl also reset
+		// register 125 (power setpoint) - see SetpointHandler. Every executed
+		// write reports its result, so the write interval is anchored to
+		// confirmed writes.
+		if (!config.readOnly() || config.writeOwnControlOnDisable()) {
+			// Readback of the write registers (FC3 only), also in read-only mode,
+			// to detect a setpoint or lock that is still active. Not read in
+			// read-only mode without restoring the own control: a failed read
+			// marks the whole device as defective
 			protocol.addTasks(//
-					new FC6WriteRegisterTask(this::onWriteExecuted, 125, //
+					new FC3ReadRegistersTask(125, Priority.LOW, //
+							m(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK, new UnsignedWordElement(125))), //
+					new FC3ReadRegistersTask(149, Priority.LOW, //
+							m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE_READBACK,
+									new UnsignedWordElement(149)), //
+							m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK,
+									new UnsignedWordElement(150))));
+			this.writeTasks = List.of(//
+					new FC6WriteRegisterTask(state -> this.onWriteExecuted(Group.POWER, state), 125, //
 							m(HeatBroetjeNeo.ChannelId.POWER_SETPOINT, new UnsignedWordElement(125))), //
-					new FC6WriteRegisterTask(this::onWriteExecuted, 149, //
+					new FC6WriteRegisterTask(state -> this.onWriteExecuted(Group.RELEASE, state), 149, //
 							m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE, new UnsignedWordElement(149))), //
-					new FC6WriteRegisterTask(this::onWriteExecuted, 150, //
+					new FC6WriteRegisterTask(state -> this.onWriteExecuted(Group.RELEASE, state), 150, //
 							m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE, new UnsignedWordElement(150))));
+		}
+		if (!config.readOnly()) {
+			protocol.addTasks(this.writeTasks);
 		}
 		return protocol;
 	}
@@ -341,11 +372,6 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		}
 	}
 
-	/**
-	 * Evaluates the validity of the mandatory Channels, updates the
-	 * {@link AvailabilityWatchdog} and
-	 * {@link ManagedHeatPump.ChannelId#OPERATING_STATE}.
-	 */
 	private void onAfterProcessImage() {
 		var now = Instant.now(this.componentManager.getClock());
 		var communicationFailed = this.getModbusCommunicationFailedChannel().value().orElse(false);
@@ -363,11 +389,14 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 			this.discardPendingWrites();
 		}
 		if (available && !this.available) {
-			// available (again): the first write is the OwnControl fallback
+			// available (again): the device state is unknown; the first write is
+			// the OwnControl fallback, even if it equals the last confirmed write
 			this.recoveryPending = true;
+			this.setpointHandler.forgetLastWrite();
 		}
 		this.valid = valid;
 		this.available = available;
+		this.updateRelease();
 
 		this.operatingState = communicationFailed //
 				? HeatPumpOperatingState.UNDEFINED //
@@ -381,15 +410,13 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		setValue(this, ManagedHeatPump.ChannelId.OPERATING_STATE, this.operatingState);
 	}
 
-	/**
-	 * Applies the OwnControl fallback if no Controller applied an action, derives
-	 * {@link Heat.ChannelId#STATUS} from the actions of this Cycle and resets the
-	 * per-Cycle flags.
-	 */
 	private void onBeforeWrite() {
 		var config = this.config;
 		if (config != null && !config.readOnly() && !this.actionApplied) {
-			this.applyToDevice(HeatPumpAction.OWN_CONTROL);
+			this.applyToDevice(HeatPumpAction.OWN_CONTROL, true);
+		} else if (config != null && config.readOnly() && this.releasePending) {
+			// read-only mode: restore the own control; no action is reported
+			this.applyToDevice(HeatPumpAction.OWN_CONTROL, false);
 		}
 		setValue(this, Heat.ChannelId.STATUS, mapStatus(this.operatingState, this.powerActionApplied));
 		this.actionApplied = false;
@@ -440,29 +467,32 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 			return;
 		}
 		this.actionApplied = true;
-		this.applyToDevice(action);
+		this.applyToDevice(action, true);
 	}
 
-	/**
-	 * Applies the action to the device, if it is available and the
-	 * {@link SetpointHandler} allows a write. After the heat pump became available
-	 * again, the OwnControl fallback is written first.
-	 *
-	 * @param action the {@link HeatPumpAction}; null is treated as OwnControl
-	 */
-	private void applyToDevice(HeatPumpAction action) {
+	private void applyToDevice(HeatPumpAction action, boolean reportAction) {
 		if (!this.valid || !this.available) {
 			// no setpoints while the device is not reachable
-			this._setAction(null);
+			if (reportAction) {
+				this._setAction(null);
+			}
 			return;
 		}
+		// after the heat pump became available again, the own control is written first
 		var effective = this.recoveryPending ? HeatPumpAction.OWN_CONTROL : action;
 		if (effective == null) {
 			effective = HeatPumpAction.OWN_CONTROL;
 		}
-		this._setAction(effective);
-		this.powerActionApplied = effective instanceof HeatPumpAction.Power;
-		var result = this.setpointHandler.apply(Instant.now(this.componentManager.getClock()), effective);
+		if (reportAction) {
+			this._setAction(effective);
+			this.powerActionApplied = effective instanceof HeatPumpAction.Power;
+		}
+		var now = Instant.now(this.componentManager.getClock());
+		for (var group : this.setpointHandler.discardTimedOutPending(now)) {
+			// the bridge reported neither success nor failure: drop the old values
+			this.clearWriteValues(group);
+		}
+		var result = this.setpointHandler.apply(now, effective);
 		if (result != null) {
 			this.writeResult(result);
 		}
@@ -471,52 +501,58 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	/**
 	 * Called by the Modbus bridge after a write task was executed.
 	 *
+	 * @param group the {@link Group} of the write task
 	 * @param state the {@link ExecuteState}
 	 */
-	void onWriteExecuted(ExecuteState state) {
+	void onWriteExecuted(Group group, ExecuteState state) {
 		var setpointHandler = this.setpointHandler;
 		if (setpointHandler == null) {
 			return;
 		}
 		switch (state) {
 		case ExecuteState.Ok _ -> {
-			setpointHandler.onWriteConfirmed(Instant.now(this.componentManager.getClock()));
+			setpointHandler.onWriteConfirmed(group, Instant.now(this.componentManager.getClock()));
 			this.recoveryPending = false;
+			if (this.releasePending) {
+				// only a readback after this write may end the release
+				this.clearReadback();
+			}
 		}
-		case ExecuteState.Error _ -> setpointHandler.discardPending();
+		case ExecuteState.Error _ -> setpointHandler.discardPending(group);
 		case ExecuteState.NoOp _ -> doNothing();
 		}
 	}
 
 	/**
-	 * Drops all write values that were not yet sent to the device.
+	 * Does the Modbus protocol currently contain a write task?.
+	 *
+	 * @return true if FC6 write access is possible
 	 */
+	boolean hasWriteTasks() {
+		return this.getModbusProtocol().getTaskManager().getTasks().stream() //
+				.anyMatch(WriteTask.class::isInstance);
+	}
+
 	private void discardPendingWrites() {
 		var setpointHandler = this.setpointHandler;
 		if (setpointHandler == null || !setpointHandler.isPending()) {
 			return;
 		}
-		setpointHandler.discardPending();
-		this.writeResult(new SetpointHandler.Result(null, null, null));
+		for (var group : Group.values()) {
+			setpointHandler.discardPending(group);
+			this.clearWriteValues(group);
+		}
 	}
 
-	/**
-	 * Sets the write values of the {@link SetpointHandler.Result}; registers that
-	 * are not part of the Result are reset, so no value of a previous Result is
-	 * written.
-	 *
-	 * @param result the {@link SetpointHandler.Result}
-	 */
+	// a Group with a pending write keeps its write value
 	private void writeResult(SetpointHandler.Result result) {
-		try {
-			this.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT)
-					.setNextWriteValue(result.powerSetpoint());
-			this.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE)
-					.setNextWriteValue(result.gridOperatorReleaseValue());
-			this.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE)
-					.setNextWriteValue(result.gridOperatorReleaseActivate());
-		} catch (OpenemsNamedException e) {
-			this.logError(this.log, "Unable to write setpoints: " + e.getMessage());
+		if (result.powerSetpoint() != null) {
+			this.setWriteValue(HeatBroetjeNeo.ChannelId.POWER_SETPOINT, result.powerSetpoint());
+		}
+		if (result.gridOperatorReleaseActivate() != null) {
+			this.setWriteValue(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE, result.gridOperatorReleaseValue());
+			this.setWriteValue(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE,
+					result.gridOperatorReleaseActivate());
 		}
 	}
 
@@ -539,5 +575,60 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 				.append(this.isReadOnly() ? "|ReadOnly" : "") //
 				.append(this.available ? "" : "|Unavailable") //
 				.toString();
+	}
+
+	private void clearWriteValues(Group group) {
+		switch (group) {
+		case POWER -> this.setWriteValue(HeatBroetjeNeo.ChannelId.POWER_SETPOINT, null);
+		case RELEASE -> {
+			this.setWriteValue(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE, null);
+			this.setWriteValue(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE, null);
+		}
+		}
+	}
+
+	private void setWriteValue(HeatBroetjeNeo.ChannelId channelId, Integer value) {
+		try {
+			this.<IntegerWriteChannel>channel(channelId).setNextWriteValue(value);
+		} catch (OpenemsNamedException e) {
+			this.logError(this.log, "Unable to write setpoints: " + e.getMessage());
+		}
+	}
+
+	// read-only mode: restore the own control while the readback of registers
+	// 125/150 shows a power setpoint or lock
+	private void updateRelease() {
+		var config = this.config;
+		if (config == null || !config.readOnly() || !config.writeOwnControlOnDisable()) {
+			return;
+		}
+		Integer powerSetpoint = this.channelValue(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK);
+		Integer releaseActivate = this.channelValue(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK);
+		if (!this.valid || powerSetpoint == null || releaseActivate == null) {
+			// device state unknown: keep the current state
+			return;
+		}
+		var ownControl = new SetpointHandler.Result(powerSetpoint, null, releaseActivate).isOwnControl();
+		if (!this.releasePending && !ownControl) {
+			this.logWarn(this.log,
+					"Restore own control: register 125 = " + powerSetpoint + ", register 150 = " + releaseActivate);
+			this.releasePending = true;
+			this.setpointHandler.forgetLastWrite();
+			this.getModbusProtocol().addTasks(this.writeTasks);
+
+		} else if (this.releasePending && ownControl) {
+			this.logInfo(this.log, "Own control restored");
+			this.releasePending = false;
+			for (var task : this.writeTasks) {
+				this.getModbusProtocol().removeTask(task);
+			}
+			this.discardPendingWrites();
+		}
+	}
+
+	private void clearReadback() {
+		setValue(this, HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK, null);
+		setValue(this, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE_READBACK, null);
+		setValue(this, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK, null);
 	}
 }

@@ -31,6 +31,9 @@ import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 	@AttributeDefinition(name = "Read-Only mode", description = "Only read values; never write setpoints to the heat pump. Default true: no Modbus write access at all.")
 	boolean readOnly() default true;
 
+	@AttributeDefinition(name = "Restore own control in read-only mode", description = "In read-only mode: if registers 125/150 still hold a power setpoint or lock (e.g. after switching to read-only mode), write the own control (register 125 = 0, register 150 = 0) until the readback confirms it; afterwards no write access. If disabled, read-only mode neither reads back nor writes registers 125/149/150. Default false: an update does not change existing read-only installations; enable only after verifying FC3 readback of registers 125/149/150 on the device")
+	boolean writeOwnControlOnDisable() default false;
+
 	@AttributeDefinition(name = "Min. electric power [W]", description = "Lowest electric power the compressor can modulate to (see datasheet)")
 	int minPower() default 800;
 
@@ -43,8 +46,33 @@ import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 	@AttributeDefinition(name = "Min. off time [s]", description = "Minimum compressor off time before a restart")
 	int minOffTimeSeconds() default 600;
 
-	@AttributeDefinition(name = "Write interval [s]", description = "Interval for cyclic writes; the NEO-RKM requires at least 5 s (enforced in code)")
+	/**
+	 * Minimum interval for a changed power setpoint since the last confirmed write.
+	 * At least 5 s (Broetje NEO-RKM manual 7734937, section Modbus: "not faster
+	 * than every 5 s"), enforced in code. Unchanged values are repeated according
+	 * to {@link #keepAliveSeconds()}.
+	 *
+	 * @return the write interval [s]
+	 */
+	@AttributeDefinition(name = "Write interval [s]", description = "Minimum interval for a changed power setpoint; at least 5 s as required by the NEO-RKM (enforced in code)")
 	int writeIntervalSeconds() default 10;
+
+	/**
+	 * Maximum interval between two writes of an unchanged setpoint.
+	 *
+	 * <p>
+	 * Source: Broetje installation manual NEO-RKM, document 7734937, section
+	 * Modbus: "write cyclically, not faster than every 5 s, master timeout &gt;= 10
+	 * s". The device monitors the master with a timeout that is configured on the
+	 * device; this interval must stay below the master timeout configured there.
+	 * The default of 8 s fits the documented minimum of 10 s with a reserve of 2 s
+	 * for Cycle jitter and bridge latency; with a longer timeout on the device a
+	 * higher value is possible.
+	 *
+	 * @return the keep-alive interval [s]
+	 */
+	@AttributeDefinition(name = "Keep-alive interval [s]", description = "Maximum interval between two writes of an unchanged setpoint (cyclic writing as required by the Broetje NEO-RKM manual 7734937, section Modbus); must be below the master timeout configured on the NEO-RKM (at least 10 s)")
+	int keepAliveSeconds() default 8;
 
 	@AttributeDefinition(name = "Read pressures", description = "Poll optional pressure registers 21/22")
 	boolean readPressures() default false;

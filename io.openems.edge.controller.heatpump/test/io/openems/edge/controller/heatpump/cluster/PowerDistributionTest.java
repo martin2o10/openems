@@ -36,6 +36,21 @@ class PowerDistributionTest {
 	}
 
 	@Test
+	void noSurplusWithoutMeasurement() {
+		var params = List.of(params("0", Mode.SURPLUS, 0, CONTINUOUS), params("1", Mode.FORCE, 0, CONTINUOUS));
+
+		for (var result : List.of(//
+				PowerDistribution.calculate(params, null, 0), // grid measurement missing
+				PowerDistribution.calculate(params, -4500, null), // storage measurement missing
+				PowerDistribution.calculate(params, null, null))) {
+			assertEquals(0, result.surplus());
+			assertEquals(HeatPumpAction.OWN_CONTROL, result.actions().get("0"));
+			// FORCE is not affected
+			assertEquals(new HeatPumpAction.Power(3500, true), result.actions().get("1"));
+		}
+	}
+
+	@Test
 	void ownControlByDefault() {
 		var result = PowerDistribution.calculate(List.of(params("0", Mode.OWN_CONTROL, 0, CONTINUOUS)), -5000, 0);
 

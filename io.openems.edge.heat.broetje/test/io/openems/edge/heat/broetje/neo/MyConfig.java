@@ -10,6 +10,7 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 		private String id;
 		private String modbusId;
 		private boolean readOnly = true;
+		private boolean writeOwnControlOnDisable = false;
 		private boolean readPressures = false;
 		private boolean readOperatingHours = false;
 
@@ -28,6 +29,11 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 
 		public Builder setReadOnly(boolean readOnly) {
 			this.readOnly = readOnly;
+			return this;
+		}
+
+		public Builder setWriteOwnControlOnDisable(boolean writeOwnControlOnDisable) {
+			this.writeOwnControlOnDisable = writeOwnControlOnDisable;
 			return this;
 		}
 
@@ -83,6 +89,11 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 	}
 
 	@Override
+	public boolean writeOwnControlOnDisable() {
+		return this.builder.writeOwnControlOnDisable;
+	}
+
+	@Override
 	public int minPower() {
 		return 800;
 	}
@@ -105,6 +116,11 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 	@Override
 	public int writeIntervalSeconds() {
 		return 10;
+	}
+
+	@Override
+	public int keepAliveSeconds() {
+		return 8;
 	}
 
 	@Override
