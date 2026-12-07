@@ -451,14 +451,14 @@ class HeatBroetjeNeoImplTest {
 				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
 		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
 
-		// confirmed: after the write interval the Controller action is written
+		// confirmed: after the write interval (5 s) the Controller action is written
 		sut.onWriteExecuted(ExecuteState.OK);
 		test.next(new TestCase() //
-				.timeleap(clock, 5, ChronoUnit.SECONDS) //
+				.timeleap(clock, 4, ChronoUnit.SECONDS) //
 				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
 		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
 		test.next(new TestCase() //
-				.timeleap(clock, 5, ChronoUnit.SECONDS) //
+				.timeleap(clock, 1, ChronoUnit.SECONDS) //
 				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
 		assertEquals(Optional.of(3500), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
 
@@ -486,7 +486,7 @@ class HeatBroetjeNeoImplTest {
 		assertEquals(Optional.of(3000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
 		sut.onWriteExecuted(ExecuteState.OK);
 
-		clock.leap(5, ChronoUnit.SECONDS);
+		clock.leap(4, ChronoUnit.SECONDS);
 		sut.apply(new HeatPumpAction.Power(3500, false));
 		assertEquals(Optional.of(3000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
 
@@ -516,5 +516,119 @@ class HeatBroetjeNeoImplTest {
 		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
 
 		sut.deactivate();
+	}
+
+	@Test
+	void testUnchangedSetpointIsWrittenOnlyAsKeepAlive() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+
+		clock.leap(10, ChronoUnit.SECONDS);
+		sut.apply(new HeatPumpAction.Power(2000, false));
+		assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		sut.onWriteExecuted(ExecuteState.OK);
+		clearWriteValues(sut);
+
+		// the same action is applied in every Cycle: no write before the keep-alive
+		// interval (8 s) ...
+		for (var i = 0; i < 7; i++) {
+			clock.leap(1, ChronoUnit.SECONDS);
+			sut.apply(new HeatPumpAction.Power(2000, false));
+			assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		}
+
+		// ... and a keep-alive write afterwards
+		clock.leap(1, ChronoUnit.SECONDS);
+		sut.apply(new HeatPumpAction.Power(2000, false));
+		assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testOwnControlFallbackIsWrittenOnlyAsKeepAlive() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+		clearWriteValues(sut);
+
+		// no Controller applies an action: the fallback is not repeated in every
+		// Cycle
+		test.next(new TestCase().timeleap(clock, 5, ChronoUnit.SECONDS));
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(Optional.empty(), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
+		test.next(new TestCase().timeleap(clock, 3, ChronoUnit.SECONDS));
+		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testUnconfirmedWriteTimesOut() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+
+		clock.leap(10, ChronoUnit.SECONDS);
+		sut.apply(new HeatPumpAction.Power(2000, false));
+		assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+
+		// the bridge neither confirms nor reports a failure: nothing new before the
+		// pending timeout
+		clock.leap(29, ChronoUnit.SECONDS);
+		sut.apply(new HeatPumpAction.Power(3000, false));
+		assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+
+		// after the pending timeout the old values are dropped and the current
+		// action is written
+		clock.leap(1, ChronoUnit.SECONDS);
+		sut.apply(new HeatPumpAction.Power(3000, false));
+		assertEquals(Optional.of(3000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+
+		sut.deactivate();
+	}
+
+	@Test
+	void testRecoveryWritesOwnControlEvenIfUnchanged() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+		clearWriteValues(sut);
+
+		// short unavailability; OwnControl was the last confirmed write
+		test.next(invalid(new TestCase().timeleap(clock, 1, ChronoUnit.SECONDS)));
+		test.next(invalid(new TestCase().timeleap(clock, 31, ChronoUnit.SECONDS)));
+		assertNull(sut.getHeatPumpAbilities());
+
+		// recovery: the device state is unknown, so OwnControl is written again
+		// without waiting for the keep-alive interval
+		test.next(new TestCase().timeleap(clock, 1, ChronoUnit.SECONDS));
+		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
+
+		sut.deactivate();
+	}
+
+	/**
+	 * Resets the write values, like the Modbus bridge does after a write.
+	 *
+	 * @param sut the {@link HeatBroetjeNeoImpl}
+	 * @throws Exception on error
+	 */
+	private static void clearWriteValues(HeatBroetjeNeoImpl sut) throws Exception {
+		sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT).setNextWriteValue(null);
+		sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE).setNextWriteValue(null);
+		sut.<IntegerWriteChannel>channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE)
+				.setNextWriteValue(null);
 	}
 }

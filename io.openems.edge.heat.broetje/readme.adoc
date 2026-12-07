@@ -45,7 +45,8 @@ This bundle integrates Broetje BLW NEO heat pumps (e.g. BLW NEO 12 B) with the N
 * `readOnly` (Boolean): Read-only mode; no Modbus writes at all (default: true)
 * `minPower` / `maxPower` (Integer): Electric power range of the compressor [W] (default: 800/3500)
 * `minRunTimeSeconds` / `minOffTimeSeconds` (Integer): Minimum run/off times [s] declared as abilities (default: 1200/600)
-* `writeIntervalSeconds` (Integer): Write interval [s]; minimum 5 s enforced in code (default: 10)
+* `writeIntervalSeconds` (Integer): Minimum interval between two writes [s]; at least 5 s enforced in code, at most `keepAliveSeconds` (default: 5)
+* `keepAliveSeconds` (Integer): Maximum interval between two writes of an unchanged setpoint [s]; below the master timeout of the NEO-RKM of at least 10 s (default: 8)
 * `readPressures`, `readSourceTemperatures`, `readRefrigerantTemperatures`, `readPumpFlags`, `readFlowRate`, `readFreshWaterTemperature`, `readDelayedOutdoorTemperature`, `readMixerCircuitSetpoints`, `readExpansionValve`, `readOperatingHours`, `readHoldingRegisters`, `readSpeedSetpoint`, `readExternalRequest`, `readExternalSensorOverrides`, `readSecondStage` (Boolean): Poll optional register groups (default: false)
 
 === Control Behavior
@@ -53,6 +54,7 @@ This bundle integrates Broetje BLW NEO heat pumps (e.g. BLW NEO 12 B) with the N
 * Read-only (default): no FC6 write task exists, so no Modbus write access happens at all. The abilities are still reported ("shadow operation"), Controller decisions stay visible in the Controller Channels.
 * Fallback: if no Controller applies an action in a Cycle, the driver falls back to the heat pump's own control (register 125 = 0, register 150 = 0).
 * Write interval: a new setpoint is only calculated after the previous write was confirmed by the device and the write interval (at least 5 s) since this confirmation has passed. Setpoints that could not be written are discarded, they are never sent in a burst after the communication is back.
+* Write on change with keep-alive: a changed setpoint is written as soon as the write interval allows; an unchanged setpoint is repeated only after the keep-alive interval (default 8 s), as the NEO-RKM expects cyclic writes with a master timeout of at least 10 s. A write that the bridge neither confirms nor reports as failed within 30 s is discarded and calculated again. After the heat pump became available again, the first write is sent even if it equals the last confirmed one.
 * Availability watchdog: the Modbus bridge sets `ModbusCommunicationFailed` only after ten debounced failures in a row and pauses a defective device with increasing waiting times; in tests against a simulator this took about two minutes after a refused connection and more than three minutes if the device silently disappeared. The driver therefore watches its mandatory Channels itself (register 25 compressor running, register 70 electric power):
 ** while they are invalid, no setpoints are calculated and pending write values are discarded
 ** if no valid read happened for 30 s, the heat pump is not available: `getHeatPumpAbilities()` returns null, so Controllers stop controlling it

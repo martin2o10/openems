@@ -104,7 +104,12 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 
 	@Override
 	public int writeIntervalSeconds() {
-		return 10;
+		return 5;
+	}
+
+	@Override
+	public int keepAliveSeconds() {
+		return 8;
 	}
 
 	@Override

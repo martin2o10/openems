@@ -18,7 +18,11 @@ class SetpointHandlerTest {
 	private static final Instant START = Instant.parse("2026-11-06T12:00:00Z");
 
 	private static SetpointHandler createHandler() {
-		return new SetpointHandler(800, 3500, Duration.ofSeconds(10));
+		return new SetpointHandler(800, 3500, Duration.ofSeconds(10), Duration.ofSeconds(20));
+	}
+
+	private static SetpointHandler createDefaultHandler() {
+		return new SetpointHandler(800, 3500, Duration.ofSeconds(5), Duration.ofSeconds(8));
 	}
 
 	@Test
@@ -87,6 +91,15 @@ class SetpointHandlerTest {
 		assertNull(result.gridOperatorReleaseValue());
 		assertEquals(0, result.gridOperatorReleaseActivate());
 		assertFalse(result.isLocked());
+		assertTrue(result.isOwnControl());
+	}
+
+	@Test
+	void powerAndLockAreNotOwnControl() {
+		assertFalse(createHandler().calculate(new HeatPumpAction.Power(2000, false)).isOwnControl());
+		assertFalse(createHandler().calculate(HeatPumpAction.LOCK).isOwnControl());
+		// a power below the minimum is written as 0 and hands control back
+		assertTrue(createHandler().calculate(new HeatPumpAction.Power(500, false)).isOwnControl());
 	}
 
 	@Test
@@ -175,8 +188,113 @@ class SetpointHandlerTest {
 
 	@Test
 	void writeIntervalHasLowerBound() {
-		var sut = new SetpointHandler(800, 3500, Duration.ofSeconds(1));
+		var sut = new SetpointHandler(800, 3500, Duration.ofSeconds(1), Duration.ofSeconds(8));
 
 		assertEquals(SetpointHandler.MIN_WRITE_INTERVAL, sut.getWriteInterval());
+	}
+
+	@Test
+	void keepAliveHasLowerBound() {
+		var sut = new SetpointHandler(800, 3500, Duration.ofSeconds(5), Duration.ofSeconds(1));
+
+		assertEquals(SetpointHandler.MIN_WRITE_INTERVAL, sut.getKeepAlive());
+		assertEquals(SetpointHandler.MIN_WRITE_INTERVAL, sut.getWriteInterval());
+	}
+
+	@Test
+	void writeIntervalIsLimitedToKeepAlive() {
+		var sut = new SetpointHandler(800, 3500, Duration.ofSeconds(10), Duration.ofSeconds(8));
+
+		assertEquals(Duration.ofSeconds(8), sut.getWriteInterval());
+		assertEquals(Duration.ofSeconds(8), sut.getKeepAlive());
+	}
+
+	@Test
+	void unchangedResultIsWrittenOnlyAsKeepAlive() {
+		var sut = createDefaultHandler();
+		var power = new HeatPumpAction.Power(2000, false);
+
+		assertNotNull(sut.apply(START, power));
+		sut.onWriteConfirmed(START);
+
+		// same action before the keep-alive interval: no write
+		assertNull(sut.apply(START.plusSeconds(5), power));
+		assertNull(sut.apply(START.plusSeconds(7), power));
+
+		// keep-alive interval passed: the unchanged Result is written again
+		assertEquals(2000, sut.apply(START.plusSeconds(8), power).powerSetpoint());
+		sut.onWriteConfirmed(START.plusSeconds(8));
+		assertNull(sut.apply(START.plusSeconds(13), power));
+		assertNotNull(sut.apply(START.plusSeconds(16), power));
+	}
+
+	@Test
+	void ownControlIsWrittenOnlyAsKeepAlive() {
+		var sut = createDefaultHandler();
+
+		assertNotNull(sut.apply(START, HeatPumpAction.OWN_CONTROL));
+		sut.onWriteConfirmed(START);
+		assertNull(sut.apply(START.plusSeconds(5), null));
+		assertNotNull(sut.apply(START.plusSeconds(8), null));
+	}
+
+	@Test
+	void changedResultIsWrittenAfterWriteInterval() {
+		var sut = createDefaultHandler();
+
+		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000, false)));
+		sut.onWriteConfirmed(START);
+
+		assertNull(sut.apply(START.plusSeconds(4), new HeatPumpAction.Power(3000, false)));
+		assertEquals(3000, sut.apply(START.plusSeconds(5), new HeatPumpAction.Power(3000, false)).powerSetpoint());
+		assertEquals(2000, sut.getLastConfirmedResult().powerSetpoint());
+		sut.onWriteConfirmed(START.plusSeconds(5));
+		assertEquals(3000, sut.getLastConfirmedResult().powerSetpoint());
+	}
+
+	@Test
+	void pendingWriteTimesOut() {
+		var sut = createDefaultHandler();
+		var power = new HeatPumpAction.Power(2000, false);
+
+		// the bridge neither confirms nor reports a failure
+		assertNotNull(sut.apply(START, power));
+		assertFalse(sut.discardTimedOutPending(START.plusSeconds(29)));
+		assertNull(sut.apply(START.plusSeconds(29), power));
+		assertTrue(sut.isPending());
+
+		// after the pending timeout the write is discarded and calculated again
+		assertTrue(sut.discardTimedOutPending(START.plus(SetpointHandler.PENDING_TIMEOUT)));
+		assertFalse(sut.isPending());
+		assertEquals(2000, sut.apply(START.plus(SetpointHandler.PENDING_TIMEOUT), power).powerSetpoint());
+	}
+
+	@Test
+	void forgetLastWriteForcesNextWrite() {
+		var sut = createDefaultHandler();
+
+		assertNotNull(sut.apply(START, HeatPumpAction.OWN_CONTROL));
+		sut.onWriteConfirmed(START);
+		assertNull(sut.apply(START.plusSeconds(5), HeatPumpAction.OWN_CONTROL));
+
+		sut.forgetLastWrite();
+		assertNull(sut.getLastConfirmedResult());
+		assertNotNull(sut.apply(START.plusSeconds(5), HeatPumpAction.OWN_CONTROL));
+	}
+
+	@Test
+	void failedWriteForcesNextWrite() {
+		var sut = createDefaultHandler();
+		var power = new HeatPumpAction.Power(2000, false);
+
+		assertNotNull(sut.apply(START, power));
+		sut.onWriteConfirmed(START);
+
+		// a write of the same value fails: the device state is unknown, so the next
+		// Result is written without waiting for the keep-alive interval
+		sut.forgetLastWrite();
+		assertNotNull(sut.apply(START.plusSeconds(5), power));
+		sut.discardPending();
+		assertNotNull(sut.apply(START.plusSeconds(6), power));
 	}
 }

@@ -155,7 +155,11 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	private void applyConfig(Config config) {
 		this.config = config;
 		this.setpointHandler = new SetpointHandler(config.minPower(), config.maxPower(),
-				Duration.ofSeconds(config.writeIntervalSeconds()));
+				Duration.ofSeconds(config.writeIntervalSeconds()), Duration.ofSeconds(config.keepAliveSeconds()));
+		var writeInterval = this.setpointHandler.getWriteInterval().toSeconds();
+		if (config.writeIntervalSeconds() > writeInterval) {
+			this.logWarn(this.log, "Write interval is limited to the keep-alive interval: " + writeInterval + " s");
+		}
 	}
 
 	@Override
@@ -363,8 +367,10 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 			this.discardPendingWrites();
 		}
 		if (available && !this.available) {
-			// available (again): the first write is the OwnControl fallback
+			// available (again): the device state is unknown; the first write is
+			// the OwnControl fallback, even if it equals the last confirmed write
 			this.recoveryPending = true;
+			this.setpointHandler.forgetLastWrite();
 		}
 		this.valid = valid;
 		this.available = available;
@@ -462,7 +468,12 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		}
 		this._setAction(effective);
 		this.powerActionApplied = effective instanceof HeatPumpAction.Power;
-		var result = this.setpointHandler.apply(Instant.now(this.componentManager.getClock()), effective);
+		var now = Instant.now(this.componentManager.getClock());
+		if (this.setpointHandler.discardTimedOutPending(now)) {
+			// the bridge reported neither success nor failure: drop the old values
+			this.writeResult(new SetpointHandler.Result(null, null, null));
+		}
+		var result = this.setpointHandler.apply(now, effective);
 		if (result != null) {
 			this.writeResult(result);
 		}

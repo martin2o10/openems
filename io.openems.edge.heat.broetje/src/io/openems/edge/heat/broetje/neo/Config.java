@@ -43,8 +43,26 @@ import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 	@AttributeDefinition(name = "Min. off time [s]", description = "Minimum compressor off time before a restart")
 	int minOffTimeSeconds() default 600;
 
-	@AttributeDefinition(name = "Write interval [s]", description = "Interval for cyclic writes; the NEO-RKM requires at least 5 s (enforced in code)")
-	int writeIntervalSeconds() default 10;
+	/**
+	 * Minimum interval between two writes. The NEO-RKM must not be written faster
+	 * than every 5 s; this lower bound is enforced in code, the keep-alive interval
+	 * is the upper bound.
+	 *
+	 * @return the write interval [s]
+	 */
+	@AttributeDefinition(name = "Write interval [s]", description = "Minimum interval between two writes; at least 5 s as required by the NEO-RKM (enforced in code), at most the keep-alive interval")
+	int writeIntervalSeconds() default 5;
+
+	/**
+	 * Maximum interval between two writes of an unchanged setpoint. The NEO-RKM
+	 * expects cyclic writes with a master timeout of at least 10 s; 8 s keeps a
+	 * reserve of 2 s for Cycle jitter and bridge latency and is above the minimum
+	 * write interval of 5 s.
+	 *
+	 * @return the keep-alive interval [s]
+	 */
+	@AttributeDefinition(name = "Keep-alive interval [s]", description = "Maximum interval between two writes of an unchanged setpoint; must stay below the master timeout of the NEO-RKM (at least 10 s)")
+	int keepAliveSeconds() default 8;
 
 	@AttributeDefinition(name = "Read pressures", description = "Poll optional pressure registers 21/22")
 	boolean readPressures() default false;

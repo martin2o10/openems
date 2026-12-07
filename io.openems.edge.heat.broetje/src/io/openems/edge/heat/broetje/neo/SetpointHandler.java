@@ -23,6 +23,18 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
  * <p>
  * Register 125 is therefore always reset when the external request ends, so no
  * stale power setpoint remains active on the device.
+ *
+ * <p>
+ * Write timing ({@link #apply(Instant, HeatPumpAction)}):
+ *
+ * <ul>
+ * <li>a changed Result is written at the earliest after the write interval
+ * since the last confirmed write (at least {@link #MIN_WRITE_INTERVAL});
+ * <li>an unchanged Result is repeated only as keep-alive, at the latest after
+ * the keep-alive interval since the last confirmed write;
+ * <li>a write that is neither confirmed nor reported as failed within
+ * {@link #PENDING_TIMEOUT} is discarded, so the handler never blocks.
+ * </ul>
  */
 public class SetpointHandler {
 
@@ -45,24 +57,63 @@ public class SetpointHandler {
 			return this.gridOperatorReleaseActivate != null && this.gridOperatorReleaseActivate == 1
 					&& this.gridOperatorReleaseValue != null && this.gridOperatorReleaseValue == 0;
 		}
+
+		/**
+		 * Does this result hand control back to the heat pump (no power setpoint, no
+		 * lock)?.
+		 *
+		 * @return true for own control
+		 */
+		public boolean isOwnControl() {
+			return this.powerSetpoint != null && this.powerSetpoint == 0 //
+					&& this.gridOperatorReleaseActivate != null && this.gridOperatorReleaseActivate == 0;
+		}
 	}
 
 	/** Minimum write interval required by the NEO-RKM. */
 	public static final Duration MIN_WRITE_INTERVAL = Duration.ofSeconds(5);
 
+	/**
+	 * Time after which a write that was neither confirmed nor reported as failed by
+	 * the Modbus bridge is discarded. Covers several bridge Cycles including
+	 * retries; afterwards the Result is calculated and written again.
+	 */
+	public static final Duration PENDING_TIMEOUT = Duration.ofSeconds(30);
+
 	private final int minPower;
 	private final int maxPower;
 	private final Duration writeInterval;
+	private final Duration keepAlive;
 
 	private Instant lastConfirmedWrite = null;
-	private boolean pending = false;
+	private Result lastConfirmedResult = null;
+	private Result pendingResult = null;
+	private Instant pendingSince = null;
 
-	public SetpointHandler(int minPower, int maxPower, Duration writeInterval) {
+	/**
+	 * Creates a {@link SetpointHandler}.
+	 *
+	 * @param minPower      the minimum electric power [W]
+	 * @param maxPower      the maximum electric power [W]
+	 * @param writeInterval the minimum interval between two writes; at least
+	 *                      {@link #MIN_WRITE_INTERVAL}, at most the keep-alive
+	 *                      interval
+	 * @param keepAlive     the maximum interval between two writes of an unchanged
+	 *                      Result; at least {@link #MIN_WRITE_INTERVAL}
+	 */
+	public SetpointHandler(int minPower, int maxPower, Duration writeInterval, Duration keepAlive) {
 		this.minPower = minPower;
 		this.maxPower = maxPower;
-		this.writeInterval = writeInterval.compareTo(MIN_WRITE_INTERVAL) < 0 //
-				? MIN_WRITE_INTERVAL //
-				: writeInterval;
+		this.keepAlive = max(keepAlive, MIN_WRITE_INTERVAL);
+		this.writeInterval = min(max(writeInterval, MIN_WRITE_INTERVAL), this.keepAlive);
+	}
+
+	private static Duration max(Duration a, Duration b) {
+		return a.compareTo(b) < 0 ? b : a;
+	}
+
+	private static Duration min(Duration a, Duration b) {
+		return a.compareTo(b) > 0 ? b : a;
 	}
 
 	/**
@@ -95,14 +146,16 @@ public class SetpointHandler {
 	}
 
 	/**
-	 * Calculates the register values, but only if no previous write is still
-	 * pending and the write interval since the last confirmed write has passed.
+	 * Calculates the register values, but only if they should be written now.
 	 *
 	 * <p>
-	 * The write interval is anchored to the last write that was confirmed by the
-	 * device ({@link #onWriteConfirmed(Instant)}), not to the time of the
-	 * calculation. Values that could not be written (e.g. during a communication
-	 * failure) therefore never pile up and are never sent in a burst.
+	 * Nothing is written while a previous write is still pending or the write
+	 * interval since the last confirmed write has not passed. An unchanged Result
+	 * is only repeated after the keep-alive interval. The intervals are anchored to
+	 * the last write that was confirmed by the device
+	 * ({@link #onWriteConfirmed(Instant)}), not to the time of the calculation.
+	 * Values that could not be written (e.g. during a communication failure)
+	 * therefore never pile up and are never sent in a burst.
 	 *
 	 * @param now    the current {@link Instant}
 	 * @param action the {@link HeatPumpAction}; null is treated as
@@ -110,14 +163,34 @@ public class SetpointHandler {
 	 * @return the {@link Result} or null if nothing should be written now
 	 */
 	public synchronized Result apply(Instant now, HeatPumpAction action) {
-		if (this.pending) {
+		if (this.pendingResult != null) {
 			return null;
 		}
 		if (this.lastConfirmedWrite != null && now.isBefore(this.lastConfirmedWrite.plus(this.writeInterval))) {
 			return null;
 		}
-		this.pending = true;
-		return this.calculate(action);
+		var result = this.calculate(action);
+		if (result.equals(this.lastConfirmedResult) && now.isBefore(this.lastConfirmedWrite.plus(this.keepAlive))) {
+			return null;
+		}
+		this.pendingResult = result;
+		this.pendingSince = now;
+		return result;
+	}
+
+	/**
+	 * Discards a pending write that was neither confirmed nor reported as failed
+	 * within {@link #PENDING_TIMEOUT}.
+	 *
+	 * @param now the current {@link Instant}
+	 * @return true if a pending write was discarded
+	 */
+	public synchronized boolean discardTimedOutPending(Instant now) {
+		if (this.pendingResult == null || now.isBefore(this.pendingSince.plus(PENDING_TIMEOUT))) {
+			return false;
+		}
+		this.discardPending();
+		return true;
 	}
 
 	/**
@@ -127,15 +200,31 @@ public class SetpointHandler {
 	 */
 	public synchronized void onWriteConfirmed(Instant now) {
 		this.lastConfirmedWrite = now;
-		this.pending = false;
+		if (this.pendingResult != null) {
+			this.lastConfirmedResult = this.pendingResult;
+		}
+		this.pendingResult = null;
+		this.pendingSince = null;
 	}
 
 	/**
 	 * The pending write failed or was discarded; a new {@link Result} may be
 	 * calculated once the write interval since the last confirmed write has passed.
+	 * It is written even if unchanged, as the device state is unknown.
 	 */
 	public synchronized void discardPending() {
-		this.pending = false;
+		this.pendingResult = null;
+		this.pendingSince = null;
+		this.lastConfirmedResult = null;
+	}
+
+	/**
+	 * Forgets the last confirmed {@link Result}, so the next {@link Result} is
+	 * written even if unchanged (e.g. after a communication failure, when the
+	 * device state is unknown).
+	 */
+	public synchronized void forgetLastWrite() {
+		this.lastConfirmedResult = null;
 	}
 
 	/**
@@ -144,10 +233,23 @@ public class SetpointHandler {
 	 * @return true if pending
 	 */
 	public synchronized boolean isPending() {
-		return this.pending;
+		return this.pendingResult != null;
+	}
+
+	/**
+	 * Gets the last {@link Result} that was confirmed by the device.
+	 *
+	 * @return the {@link Result}; null if unknown
+	 */
+	public synchronized Result getLastConfirmedResult() {
+		return this.lastConfirmedResult;
 	}
 
 	public Duration getWriteInterval() {
 		return this.writeInterval;
+	}
+
+	public Duration getKeepAlive() {
+		return this.keepAlive;
 	}
 }
