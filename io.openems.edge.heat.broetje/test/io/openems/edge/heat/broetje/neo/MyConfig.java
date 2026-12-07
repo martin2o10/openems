@@ -10,7 +10,7 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 		private String id;
 		private String modbusId;
 		private boolean readOnly = true;
-		private boolean writeOwnControlOnDisable = true;
+		private boolean writeOwnControlOnDisable = false;
 		private boolean readPressures = false;
 		private boolean readOperatingHours = false;
 

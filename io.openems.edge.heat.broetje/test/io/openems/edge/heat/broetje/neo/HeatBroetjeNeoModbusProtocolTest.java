@@ -116,41 +116,35 @@ class HeatBroetjeNeoModbusProtocolTest {
 	}
 
 	@Test
-	void testNoWriteTaskInReadOnly() {
-		// the write channels are prepared for restoring the own control, but no
-		// FC6 task is part of the protocol
+	void testDefaultReadOnlyNeitherReadsBackNorWrites() {
+		// same requests as before the readback: no FC6 task, no readback
 		assertFalse(this.sut.hasWriteTasks());
+		assertNull(this.sut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK).getMetaInfo());
+		assertNull(this.sut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK).getMetaInfo());
+		assertNull(this.sut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT).getMetaInfo());
+		assertNull(this.sut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE).getMetaInfo());
+		assertNull(this.sut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE).getMetaInfo());
 	}
 
 	@Test
-	void testWriteChannelsNotMappedInReadOnlyWithoutRestore() throws Exception {
-		var readOnlySut = activatedSut(MyConfig.create() //
+	void testReadbackMappedInReadOnlyWithRestore() throws Exception {
+		var restoreSut = activatedSut(MyConfig.create() //
 				.setId("heatPump0") //
 				.setModbusId("modbus0") //
-				.setWriteOwnControlOnDisable(false) //
+				.setWriteOwnControlOnDisable(true) //
 				.build());
 		try {
-			assertFalse(readOnlySut.hasWriteTasks());
-			// neither read back nor written: same requests as before the readback
-			assertNull(readOnlySut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK).getMetaInfo());
-			assertNull(readOnlySut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK)
-					.getMetaInfo());
-			assertNull(readOnlySut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT).getMetaInfo());
-			assertNull(readOnlySut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE).getMetaInfo());
-			assertNull(readOnlySut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE).getMetaInfo());
+			// the write channels are prepared, but no FC6 task is part of the protocol
+			assertFalse(restoreSut.hasWriteTasks());
+			assertEquals(new ChannelMetaInfo(125),
+					restoreSut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK).getMetaInfo());
+			assertEquals(new ChannelMetaInfo(149),
+					restoreSut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE_READBACK).getMetaInfo());
+			assertEquals(new ChannelMetaInfo(150),
+					restoreSut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK).getMetaInfo());
 		} finally {
-			readOnlySut.deactivate();
+			restoreSut.deactivate();
 		}
-	}
-
-	@Test
-	void testReadbackMappedInReadOnly() {
-		assertEquals(new ChannelMetaInfo(125),
-				this.sut.channel(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK).getMetaInfo());
-		assertEquals(new ChannelMetaInfo(149),
-				this.sut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE_READBACK).getMetaInfo());
-		assertEquals(new ChannelMetaInfo(150),
-				this.sut.channel(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE_READBACK).getMetaInfo());
 	}
 
 	@Test

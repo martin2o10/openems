@@ -18,8 +18,9 @@ class ConfigTest {
 	}
 
 	@Test
-	void writeOwnControlOnDisableDefaultsToTrue() throws Exception {
-		assertEquals(Boolean.TRUE, Config.class.getMethod("writeOwnControlOnDisable").getDefaultValue());
+	void writeOwnControlOnDisableDefaultsToFalse() throws Exception {
+		// an update must not change existing read-only installations
+		assertEquals(Boolean.FALSE, Config.class.getMethod("writeOwnControlOnDisable").getDefaultValue());
 	}
 
 	@Test

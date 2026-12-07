@@ -31,8 +31,8 @@ import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 	@AttributeDefinition(name = "Read-Only mode", description = "Only read values; never write setpoints to the heat pump. Default true: no Modbus write access at all.")
 	boolean readOnly() default true;
 
-	@AttributeDefinition(name = "Restore own control in read-only mode", description = "In read-only mode: if registers 125/150 still hold a power setpoint or lock (e.g. after switching to read-only mode), write the own control (register 125 = 0, register 150 = 0) until the readback confirms it; afterwards no write access. If disabled, read-only mode neither reads back nor writes registers 125/149/150")
-	boolean writeOwnControlOnDisable() default true;
+	@AttributeDefinition(name = "Restore own control in read-only mode", description = "In read-only mode: if registers 125/150 still hold a power setpoint or lock (e.g. after switching to read-only mode), write the own control (register 125 = 0, register 150 = 0) until the readback confirms it; afterwards no write access. If disabled, read-only mode neither reads back nor writes registers 125/149/150. Default false: an update does not change existing read-only installations; enable only after verifying FC3 readback of registers 125/149/150 on the device")
+	boolean writeOwnControlOnDisable() default false;
 
 	@AttributeDefinition(name = "Min. electric power [W]", description = "Lowest electric power the compressor can modulate to (see datasheet)")
 	int minPower() default 800;
