@@ -47,4 +47,22 @@ describe("Chart constants", () => {
             stepSize: null,
         });
     });
+
+    it("#getScaleOptions with maxHeadroom", () => {
+        const yAxis: HistoryUtils.yAxes = {
+            unit: YAxisType.TEMPERATURE,
+            position: "left",
+            yAxisId: ChartAxis.LEFT,
+            scale: { maxHeadroom: 0.1 },
+        };
+        const datasets: ChartDataset[] = [{ data: [5, 30, 48], label: "temperatures", yAxisID: ChartAxis.LEFT }];
+
+        // highest value 48 + 10 % headroom -> 52.8 -> rounded up to 53
+        expect(ChartConstants.getScaleOptions(datasets, yAxis, "bar")?.max).toBe(53);
+        expect(ChartConstants.getScaleOptions(datasets, yAxis, "bar")?.min).toBe(0);
+
+        // without maxHeadroom the axis maximum stays the highest value (48)
+        const plainYAxis: HistoryUtils.yAxes = { ...yAxis, scale: undefined };
+        expect(ChartConstants.getScaleOptions(datasets, plainYAxis, "bar")?.max).toBe(48);
+    });
 });
