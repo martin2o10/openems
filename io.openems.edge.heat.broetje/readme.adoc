@@ -61,7 +61,7 @@ This bundle integrates Broetje BLW NEO heat pumps (e.g. BLW NEO 12 B) with the N
 * Availability watchdog: the Modbus bridge sets `ModbusCommunicationFailed` only after ten debounced failures in a row and pauses a defective device with increasing waiting times; in tests against a simulator this took about two minutes after a refused connection and more than three minutes if the device silently disappeared. The driver therefore watches its mandatory Channels itself (register 25 compressor running, register 70 electric power):
 ** while they are invalid, no setpoints are calculated and pending write values are discarded
 ** if no valid read happened for 30 s, the heat pump is not available: `getHeatPumpAbilities()` returns null, so Controllers stop controlling it
-** once it is available again (and after start-up), the first write is the own-control fallback (register 125 = 0, register 150 = 0); Controller actions follow only after this write was confirmed
+** once it is available again (and after start-up), the first write is the own-control fallback (register 125 = 0, register 150 = 0); Controller actions follow only after this write was confirmed for both the power setpoint and the release
 
 === Verified Device Behavior
 

@@ -652,6 +652,49 @@ class HeatBroetjeNeoImplTest {
 	}
 
 	@Test
+	void testRecoveryEndsOnlyAfterBothGroupsConfirmed() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+
+		test.next(invalid(new TestCase().timeleap(clock, 1, ChronoUnit.SECONDS)));
+		test.next(invalid(new TestCase().timeleap(clock, 60, ChronoUnit.SECONDS)));
+
+		// recovery: the OwnControl fallback is written for both Groups
+		test.next(new TestCase() //
+				.timeleap(clock, 1, ChronoUnit.SECONDS) //
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, false))));
+		assertEquals(Arrays.asList(0, null, 0), writes(sut));
+
+		// only the power setpoint confirmed the own control: Controller actions are
+		// still blocked
+		sut.onWriteExecuted(Group.POWER, ExecuteState.OK);
+		test.next(new TestCase() //
+				.timeleap(clock, 5, ChronoUnit.SECONDS) //
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, false))) //
+				.onExecuteWriteCallbacks(() -> assertEquals(HeatPumpActionType.OWN_CONTROL, action(sut))) //
+				.output(Heat.ChannelId.STATUS, Status.STANDBY));
+		// the unconfirmed release is written again after its pending timeout, still
+		// with the own control
+		assertEquals(Arrays.asList(0, null, 0), writes(sut));
+
+		// the release confirmed as well: the Controller action follows
+		sut.onWriteExecuted(Group.POWER, ExecuteState.OK);
+		sut.onWriteExecuted(Group.RELEASE, ExecuteState.OK);
+		test.next(new TestCase() //
+				.timeleap(clock, 5, ChronoUnit.SECONDS) //
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, false))) //
+				.onExecuteWriteCallbacks(() -> assertEquals(HeatPumpActionType.POWER, action(sut))));
+		// the write interval since the first confirmation of the own control (10 s)
+		// has passed: the power setpoint is written together with the release
+		assertEquals(Arrays.asList(3500, 1, 0), writes(sut));
+
+		sut.deactivate();
+	}
+
+	@Test
 	void testRecoveryWritesOwnControlEvenIfUnchanged() throws Exception {
 		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
 		var sut = new HeatBroetjeNeoImpl();
