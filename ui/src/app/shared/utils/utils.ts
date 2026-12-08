@@ -858,11 +858,6 @@ export namespace HistoryUtils {
         scale?: {
             /** Default: false, if true scale starts at minimum value of all datasets assigned to this yaxis */
             dynamicScale?: boolean;
-            /**
-             * Optional headroom above the highest value of all datasets assigned to this yaxis, as a fraction (e.g. 0.1
-             * for 10 %), so the topmost curve does not touch the top grid line. Default: 0
-             */
-            maxHeadroom?: number;
         };
     };
 

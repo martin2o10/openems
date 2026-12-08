@@ -698,7 +698,7 @@ export namespace ChartConstants {
                 }
             });
 
-        const scaleOptions =
+        return (
             Object.values(stackMap).reduce(
                 (arr: { min: number; max: number; stepSize: number }, dataset: ChartDataset) => {
                     let currMin: number | null;
@@ -736,23 +736,8 @@ export namespace ChartConstants {
                     return arr;
                 },
                 { min: null, max: null, stepSize: null },
-            ) ?? null;
-
-        // Optional headroom above the highest value of all stacks (e.g. 10 %), so the
-        // topmost curve does not touch the top grid line; applied once to the overall maximum
-        const maxHeadroom = yAxis?.scale?.maxHeadroom ?? 0;
-        if (maxHeadroom > 0 && scaleOptions?.max != null && scaleOptions.min != null) {
-            const max = Math.ceil(scaleOptions.max * (1 + maxHeadroom));
-            return {
-                min: scaleOptions.min,
-                max: max,
-                stepSize: Math.max(
-                    scaleOptions.stepSize ?? 0,
-                    ChartConstants.calculateStepSize(scaleOptions.min, max) ?? 0,
-                ),
-            };
-        }
-        return scaleOptions;
+            ) ?? null
+        );
     }
 
     /**

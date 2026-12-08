@@ -299,19 +299,6 @@ export namespace DummyConfig {
             ],
         };
 
-        export const HEAT_BROETJE_NEO: Factory = {
-            id: "Heat.Broetje.Neo",
-            natureIds: [
-                "io.openems.edge.heat.broetje.neo.HeatBroetjeNeo",
-                "io.openems.edge.heat.api.ManagedHeatPump",
-                "io.openems.edge.heat.api.Heat",
-                "io.openems.edge.meter.api.ElectricityMeter",
-                "io.openems.edge.bridge.modbus.api.ModbusComponent",
-                "io.openems.edge.common.component.OpenemsComponent",
-                "io.openems.edge.timedata.api.TimedataProvider",
-            ],
-        };
-
         export const CONTROLLER_IO_HEATINGELEMENT: Factory = {
             id: "Controller.IO.HeatingElement",
             natureIds: [
@@ -863,22 +850,6 @@ export namespace DummyConfig {
             channels: {},
         });
 
-        export const HEAT_BROETJE_NEO = (
-            id: string,
-            alias?: string,
-            properties: { [key: string]: any } = {},
-        ): Component => ({
-            id: id,
-            alias: alias ?? id,
-            factory: Factory.HEAT_BROETJE_NEO,
-            properties: {
-                enabled: true,
-                readOnly: true,
-                ...properties,
-            },
-            channels: {},
-        });
-
         export const CONTROLLER_IO_HEATINGELEMENT = (
             id: string = "ctrlIoHeatingElement0",
             alias?: string,
@@ -1125,7 +1096,7 @@ export namespace DummyConfig {
 // identifier `Factory` is also used in namespace
 
 type Factory = {
-    id: TEnumKeys<typeof WidgetFactory> | "Heat.Broetje.Neo"; // not a WidgetFactory entry; displayed via its nature
+    id: TEnumKeys<typeof WidgetFactory>;
     natureIds: string[];
 };
 
