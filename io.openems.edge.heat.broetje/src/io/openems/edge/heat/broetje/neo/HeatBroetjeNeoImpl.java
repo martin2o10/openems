@@ -118,6 +118,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	@Reference(//
 			policy = STATIC, policyOption = GREEDY, cardinality = MANDATORY, //
 			target = "(&(id=${config.modbus_id})(enabled=true))")
+	@Override
 	protected void setModbus(BridgeModbus modbus) {
 		super.setModbus(modbus);
 	}
@@ -372,7 +373,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 
 	private void onAfterProcessImage() {
 		var now = Instant.now(this.componentManager.getClock());
-		var communicationFailed = this.getModbusCommunicationFailedChannel().value().orElse(false);
+		boolean communicationFailed = this.getModbusCommunicationFailedChannel().value().orElse(false);
 		// Register 25 (compressor running) and register 70 (electric power) are
 		// read in every Cycle; the bridge invalidates them after a failed read
 		var isValid = !communicationFailed //

@@ -148,12 +148,11 @@ public class SimulatorHeatPumpImpl extends AbstractOpenemsComponent implements S
 		Integer limit = null;
 		boolean force = false;
 		switch (action) {
-		case HeatPumpAction.OwnControl _ -> {
-		}
+		case HeatPumpAction.OwnControl _ -> doNothing(); // own control: no target and no limit
 		case HeatPumpAction.Lock _ -> limit = 0;
-		case HeatPumpAction.Power p -> {
-			target = p.power();
-			force = p.force();
+		case HeatPumpAction.Power(var power, var forced) -> {
+			target = power;
+			force = forced;
 		}
 		}
 		this.model.step(Duration.between(this.lastStep, now), target, limit, force);

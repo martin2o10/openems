@@ -156,7 +156,7 @@ public class SetpointHandler {
 			// does so remains up to its own control"); there is
 			// no register equivalent on the Broetje - register 127 as a force mapping was
 			// considered and rejected; force remains request semantics
-			var clamped = Math.max(0, Math.min(p.power(), this.maxPower));
+			var clamped = Math.clamp(p.power(), 0, Math.max(0, this.maxPower));
 			var power = clamped < this.minPower ? 0 : clamped;
 			// explicitly release a previous lock: 149 = 1 (grid operator release value),
 			// 150 = 0 (lock inactive)

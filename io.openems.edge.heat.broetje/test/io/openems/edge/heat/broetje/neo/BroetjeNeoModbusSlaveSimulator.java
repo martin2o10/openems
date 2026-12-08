@@ -221,7 +221,7 @@ public class BroetjeNeoModbusSlaveSimulator {
 			while (!Thread.currentThread().isInterrupted()) {
 				try {
 					Thread.sleep(COUNTER_UPDATE_INTERVAL_MS);
-				} catch (InterruptedException e) {
+				} catch (InterruptedException _) {
 					Thread.currentThread().interrupt();
 					break;
 				}

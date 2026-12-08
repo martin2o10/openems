@@ -30,7 +30,7 @@ public class AvailabilityWatchdog {
 	 */
 	public static final Duration TIMEOUT = Duration.ofSeconds(30);
 
-	private final Duration timeout;
+	private final Duration validityTimeout;
 
 	private Instant lastValid = null;
 
@@ -39,7 +39,7 @@ public class AvailabilityWatchdog {
 	}
 
 	protected AvailabilityWatchdog(Duration timeout) {
-		this.timeout = timeout;
+		this.validityTimeout = timeout;
 	}
 
 	/**
@@ -61,6 +61,6 @@ public class AvailabilityWatchdog {
 	 * @return true if the last valid read is not older than the timeout
 	 */
 	public boolean isAvailable(Instant now) {
-		return this.lastValid != null && !now.isAfter(this.lastValid.plus(this.timeout));
+		return this.lastValid != null && !now.isAfter(this.lastValid.plus(this.validityTimeout));
 	}
 }

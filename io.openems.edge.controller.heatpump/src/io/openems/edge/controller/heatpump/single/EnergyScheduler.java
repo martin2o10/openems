@@ -4,6 +4,7 @@ import static io.openems.common.jsonrpc.serialization.JsonSerializerUtil.jsonObj
 import static io.openems.common.utils.JsonUtils.buildJsonObject;
 import static java.lang.Math.clamp;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 import com.google.common.collect.ImmutableList;
@@ -146,6 +147,25 @@ public class EnergyScheduler {
 	}
 
 	/**
+	 * Gets the {@link Mode}s offered to the Energy Scheduler: both
+	 * {@link Mode#SURPLUS} and {@link Mode#FORCE} in {@link Mode#SMART} mode,
+	 * otherwise only the configured Mode ({@link Mode#OWN_CONTROL} without
+	 * {@link Config}).
+	 *
+	 * @param config the {@link Config}; possibly null
+	 * @return the {@link Mode}s
+	 */
+	protected static List<Mode> getModes(Config config) {
+		if (config == null) {
+			return List.of(Mode.OWN_CONTROL);
+		}
+		if (config.mode() != Mode.SMART) {
+			return List.of(config.mode());
+		}
+		return List.of(Mode.SURPLUS, Mode.FORCE);
+	}
+
+	/**
 	 * Builds the {@link EnergyScheduleHandler}.
 	 *
 	 * @param parent         the parent {@link OpenemsComponent}
@@ -160,10 +180,7 @@ public class EnergyScheduler {
 				.setSerializer(Config.serializer(), configSupplier) //
 
 				.setModes(() -> {
-					var config = configSupplier.get();
-					var modes = config == null || config.mode() != Mode.SMART //
-							? ImmutableList.of(config == null ? Mode.OWN_CONTROL : config.mode()) //
-							: ImmutableList.of(Mode.SURPLUS, Mode.FORCE);
+					var modes = getModes(configSupplier.get());
 					return new SingleModes<>(//
 							new Modes.Channels(//
 									new ChannelAddress(parent.id(),

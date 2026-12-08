@@ -169,7 +169,8 @@ class HeatPumpModel {
 			result = p.minPower();
 		}
 		if (activePowerLimit != null) {
-			result = Math.min(result, Math.max(0, activePowerLimit));
+			// result is never negative here
+			result = Math.clamp(activePowerLimit, 0, result);
 		}
 		return result < p.minPower() ? 0 : result;
 	}
@@ -203,7 +204,7 @@ class HeatPumpModel {
 		var p = this.parameters;
 		var thermal = this.getHeatLoss() + this.getHeatCapacity() * p.hysteresis();
 		var electric = (int) Math.round(thermal / this.cop);
-		return Math.max(p.minPower(), Math.min(p.maxPower(), electric));
+		return Math.clamp(electric, p.minPower(), Math.max(p.minPower(), p.maxPower()));
 	}
 
 	private double calculateCop() {
@@ -215,7 +216,7 @@ class HeatPumpModel {
 			return MAX_COP;
 		}
 		var rawCop = p.carnotEfficiency() * (sink + CELSIUS_TO_KELVIN) / lift;
-		return Math.max(MIN_COP, Math.min(MAX_COP, rawCop));
+		return Math.clamp(rawCop, MIN_COP, MAX_COP);
 	}
 
 	/**
