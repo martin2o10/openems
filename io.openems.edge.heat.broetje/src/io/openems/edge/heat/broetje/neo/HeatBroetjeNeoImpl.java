@@ -14,7 +14,10 @@ import static org.osgi.service.component.annotations.ReferencePolicyOption.GREED
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.osgi.service.component.ComponentContext;
 import org.osgi.service.component.annotations.Activate;
@@ -132,9 +135,11 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	private volatile boolean available = false;
 	/**
 	 * True after the heat pump became available again, until the OwnControl
-	 * fallback was confirmed by the device.
+	 * fallback was confirmed by the device for all {@link Group}s.
 	 */
 	private volatile boolean recoveryPending = false;
+	/** The {@link Group}s that confirmed the OwnControl fallback of a recovery. */
+	private final Set<Group> recoveryConfirmed = ConcurrentHashMap.newKeySet();
 	/**
 	 * True in read-only mode while the readback shows a power setpoint or lock that
 	 * has to be released by writing the own control.
@@ -391,6 +396,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		if (available && !this.available) {
 			// available (again): the device state is unknown; the first write is
 			// the OwnControl fallback, even if it equals the last confirmed write
+			this.recoveryConfirmed.clear();
 			this.recoveryPending = true;
 			this.setpointHandler.forgetLastWrite();
 		}
@@ -518,7 +524,12 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		switch (state) {
 		case ExecuteState.Ok _ -> {
 			setpointHandler.onWriteConfirmed(group, Instant.now(this.componentManager.getClock()));
-			this.recoveryPending = false;
+			if (this.recoveryPending) {
+				// Controller actions only after both the power setpoint and the release
+				// confirmed the own control
+				this.recoveryConfirmed.add(group);
+				this.recoveryPending = !this.recoveryConfirmed.containsAll(EnumSet.allOf(Group.class));
+			}
 			if (this.releasePending) {
 				// only a readback after this write may end the release
 				this.clearReadback();
