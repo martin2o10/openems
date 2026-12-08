@@ -637,11 +637,7 @@ export namespace ChartConstants {
                 display: yAxis.displayGrid ?? true,
             },
             ...(scaleOptions?.min !== null && { min: scaleOptions.min }),
-            // an explicit 'max' would override Chart.js 'suggestedMax', so the
-            // suggested maximum is applied as lower bound to the calculated max
-            ...((scaleOptions?.max !== null || yAxis.suggestedMax != null) && {
-                max: Math.max(scaleOptions?.max ?? -Infinity, yAxis.suggestedMax ?? -Infinity),
-            }),
+            ...(scaleOptions?.max !== null && { max: scaleOptions.max }),
             ticks: {
                 color: getComputedStyle(document.documentElement).getPropertyValue("--ion-color-text"),
                 padding: 5,
