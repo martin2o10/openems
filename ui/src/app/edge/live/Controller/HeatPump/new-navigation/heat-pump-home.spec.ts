@@ -28,7 +28,10 @@ describe("ControllerHeatPumpHomeComponent", () => {
         const edge = DummyConfig.dummyEdge({});
 
         expect(
-            OeFormlyViewTester.apply(ControllerHeatPumpHomeComponent.generateView(testContext.translate, component, edge), VIEW_CONTEXT()),
+            OeFormlyViewTester.apply(
+                ControllerHeatPumpHomeComponent.generateView(testContext.translate, component, edge),
+                VIEW_CONTEXT(),
+            ),
         ).toEqual({
             title: "Broetje BLW NEO",
             lines: [

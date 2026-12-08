@@ -8,14 +8,7 @@
           </ion-card-header>
           <ion-card-content>
             @for (field of section.fields; track field.channel) {
-              <oe-modal-line
-                [name]="field.name"
-                [channelAddress]="field.channel"
-                [converter]="field.converter"
-                [filter]="field.filter"
-                [leftColumnWidth]="60"
-              >
-              </oe-modal-line>
+              <oe-modal-line [name]="field.name" [channelAddress]="field.channel" [converter]="field.converter" [filter]="field.filter" [leftColumnWidth]="60"> </oe-modal-line>
             }
           </ion-card-content>
         </ion-card>
