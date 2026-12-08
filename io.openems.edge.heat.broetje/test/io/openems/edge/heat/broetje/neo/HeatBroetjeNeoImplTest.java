@@ -4,6 +4,7 @@ import static io.openems.common.utils.ReflectionUtils.getValueViaReflection;
 import static io.openems.edge.common.test.TestUtils.withValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -241,11 +242,6 @@ class HeatBroetjeNeoImplTest {
 		assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
 		executeWrites(sut, ExecuteState.OK);
 
-		clock.leap(10, ChronoUnit.SECONDS);
-		sut.apply(HeatPumpAction.LOCK);
-		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE));
-		assertEquals(Optional.of(1), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
-
 		sut.deactivate();
 	}
 
@@ -298,9 +294,10 @@ class HeatBroetjeNeoImplTest {
 				.onAfterControllersCallbacks(() -> sut.apply(HeatPumpAction.OWN_CONTROL)) //
 				.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.SPACE_HEATING) //
 				.output(Heat.ChannelId.STATUS, Status.STANDBY));
-		test.next(new TestCase("Lock by the Controller is not EXCESS") //
+		test.next(new TestCase("Lock by the Controller is rejected: own control, not EXCESS") //
 				.timeleap(clock, 10, ChronoUnit.SECONDS) //
 				.onAfterControllersCallbacks(() -> sut.apply(HeatPumpAction.LOCK)) //
+				.onExecuteWriteCallbacks(() -> assertEquals(HeatPumpActionType.OWN_CONTROL, action(sut))) //
 				.output(Heat.ChannelId.STATUS, Status.STANDBY));
 
 		sut.deactivate();
@@ -514,31 +511,6 @@ class HeatBroetjeNeoImplTest {
 	}
 
 	@Test
-	void testApplyLockThenPowerReleasesLock() throws Exception {
-		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
-		var sut = new HeatBroetjeNeoImpl();
-		var test = createWritable(sut, clock);
-		test.next(new TestCase());
-		confirmWrites(test, sut);
-
-		// Lock: registers 149 = 0, 150 = 1
-		clock.leap(10, ChronoUnit.SECONDS);
-		sut.apply(HeatPumpAction.LOCK);
-		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE));
-		assertEquals(Optional.of(1), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
-		executeWrites(sut, ExecuteState.OK);
-
-		// Power after Lock must explicitly release the lock: (power, 1, 0)
-		clock.leap(10, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(2000, false));
-		assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
-		assertEquals(Optional.of(1), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_VALUE));
-		assertEquals(Optional.of(0), writeValue(sut, HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE));
-
-		sut.deactivate();
-	}
-
-	@Test
 	void testUnchangedSetpointIsWrittenOnlyAsKeepAlive() throws Exception {
 		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
 		var sut = new HeatBroetjeNeoImpl();
@@ -626,102 +598,57 @@ class HeatBroetjeNeoImplTest {
 	}
 
 	@Test
-	void testLockIsWrittenImmediatelyDespiteThrottle() throws Exception {
-		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
-		var sut = new HeatBroetjeNeoImpl();
-		var test = createWritable(sut, clock);
-		test.next(new TestCase());
-		confirmWrites(test, sut);
-
-		clock.leap(10, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(2000, false));
-		assertEquals(Arrays.asList(2000, 1, 0), writes(sut));
-		executeWrites(sut, ExecuteState.OK);
-
-		// the write interval of register 125 does not delay the lock; only the slot
-		// interval of 5 s applies
-		for (var i = 0; i < 4; i++) {
-			clock.leap(1, ChronoUnit.SECONDS);
-			sut.apply(HeatPumpAction.LOCK);
-			assertEquals(NO_WRITE, writes(sut));
-		}
-		clock.leap(1, ChronoUnit.SECONDS);
-		sut.apply(HeatPumpAction.LOCK);
-		assertEquals(Arrays.asList(0, 0, 1), writes(sut));
-
-		sut.deactivate();
-	}
-
-	@Test
-	void testLockIsRetriedIfWriteIsLost() throws Exception {
-		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
-		var sut = new HeatBroetjeNeoImpl();
-		var test = createWritable(sut, clock);
-		test.next(new TestCase());
-		confirmWrites(test, sut);
-
-		clock.leap(10, ChronoUnit.SECONDS);
-		sut.apply(HeatPumpAction.LOCK);
-		assertEquals(Arrays.asList(0, 0, 1), writes(sut));
-
-		// the bridge reports an error for the lock: retried in the next slot
-		sut.onWriteExecuted(Group.POWER, ExecuteState.OK);
-		sut.onWriteExecuted(Group.RELEASE, new ExecuteState.Error(new Exception("timeout")));
-		for (var i = 0; i < 4; i++) {
-			clock.leap(1, ChronoUnit.SECONDS);
-			sut.apply(HeatPumpAction.LOCK);
-			assertEquals(NO_WRITE, writes(sut));
-		}
-		clock.leap(1, ChronoUnit.SECONDS);
-		sut.apply(HeatPumpAction.LOCK);
-		assertEquals(Arrays.asList(0, 0, 1), writes(sut));
-
-		// the confirmation is missing: retried after the release pending timeout
-		sut.onWriteExecuted(Group.POWER, ExecuteState.OK);
-		for (var i = 0; i < 4; i++) {
-			clock.leap(1, ChronoUnit.SECONDS);
-			sut.apply(HeatPumpAction.LOCK);
-			assertEquals(NO_WRITE, writes(sut));
-		}
-		clock.leap(1, ChronoUnit.SECONDS);
-		sut.apply(HeatPumpAction.LOCK);
-		assertEquals(Arrays.asList(0, 0, 1), writes(sut));
-
-		sut.deactivate();
-	}
-
-	@Test
-	void testPowerIsWrittenInNextSlotAfterRelease() throws Exception {
-		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
-		var sut = new HeatBroetjeNeoImpl();
-		var test = createWritable(sut, clock);
-		test.next(new TestCase());
-		confirmWrites(test, sut);
-
-		clock.leap(10, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(2000, false));
-		executeWrites(sut, ExecuteState.OK);
-		clock.leap(5, ChronoUnit.SECONDS);
-		sut.apply(HeatPumpAction.LOCK);
-		assertEquals(Arrays.asList(0, 0, 1), writes(sut));
-		executeWrites(sut, ExecuteState.OK);
-
-		// release: register 125 is written in the next slot, without waiting for the
-		// write interval since the reset of register 125 during the lock
-		clock.leap(5, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(2500, false));
-		assertEquals(Arrays.asList(2500, 1, 0), writes(sut));
-
-		sut.deactivate();
-	}
-
-	@Test
 	void testIdleSlotsAreExactlyKeepAliveApart() throws Exception {
 		// after an initial OwnControl slot at 0 s; keep-alive 8 s
 		assertEquals(List.of(8L, 16L, 24L, 32L, 40L, 48L, 56L), idleSlots(HeatPumpAction.OWN_CONTROL));
-		assertEquals(List.of(5L, 13L, 21L, 29L, 37L, 45L, 53L), idleSlots(HeatPumpAction.LOCK));
 		// release at 5 s, power setpoint after the write interval at 10 s
 		assertEquals(List.of(5L, 10L, 18L, 26L, 34L, 42L, 50L, 58L), idleSlots(new HeatPumpAction.Power(2000, false)));
+	}
+
+	@Test
+	void testLockIsRejectedAndRegister150IsNeverSetTo1() throws Exception {
+		var clock = new TimeLeapClock(START, ZoneOffset.UTC);
+		var sut = new HeatBroetjeNeoImpl();
+		var test = createWritable(sut, clock);
+		test.next(new TestCase());
+		confirmWrites(test, sut);
+
+		// a running power setpoint first, so a lock would change registers 149/150
+		test.next(new TestCase() //
+				.timeleap(clock, 10, ChronoUnit.SECONDS) //
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(2000, false))) //
+				.onExecuteWriteCallbacks(() -> {
+					assertEquals(Arrays.asList(2000, 1, 0), writes(sut));
+					executeWrites(sut, ExecuteState.OK);
+				}));
+
+		// the lock via registers 149/150 is not verified on a real device yet: over
+		// several slots and keep-alives only the own control is written and reported
+		var slots = new ArrayList<List<Integer>>();
+		for (var second = 1; second <= 30; second++) {
+			var written = new ArrayList<List<Integer>>();
+			test.next(new TestCase() //
+					.timeleap(clock, 1, ChronoUnit.SECONDS) //
+					.onAfterControllersCallbacks(() -> sut.apply(HeatPumpAction.LOCK)) //
+					.onExecuteWriteCallbacks(() -> {
+						written.add(writes(sut));
+						executeWrites(sut, ExecuteState.OK);
+						assertEquals(HeatPumpActionType.OWN_CONTROL, action(sut));
+					}) //
+					.output(Heat.ChannelId.STATUS, Status.STANDBY));
+			var writes = written.get(0);
+			assertNotEquals(Integer.valueOf(1), writes.get(2));
+			assertNotEquals(Integer.valueOf(0), writes.get(1));
+			if (!writes.equals(NO_WRITE)) {
+				slots.add(writes);
+			}
+		}
+		// until the write interval has passed, a keep-alive repeats the confirmed
+		// power setpoint; afterwards the own control is written
+		assertTrue(slots.size() >= 3, "slots: " + slots);
+		assertEquals(Arrays.asList(0, null, 0), slots.getLast());
+
+		sut.deactivate();
 	}
 
 	@Test

@@ -131,7 +131,7 @@ public final class HeatPumpProfile {
 		}
 
 		/**
-		 * The heat pump is locked (e.g. grid operator lock, SG-Ready state 1).
+		 * Blocking request (SG-Ready state 1): the heat pump should not run.
 		 */
 		public static record Lock() implements HeatPumpAction {
 

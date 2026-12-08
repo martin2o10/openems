@@ -23,11 +23,13 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
  * <ul>
  * <li>{@link HeatPumpAction.OwnControl} (or no action) deactivates the external
  * request (register 150 = 0) and resets the power setpoint (register 125 = 0).
- * <li>{@link HeatPumpAction.Lock} locks the heat pump via the grid operator
- * release (register 149 = 0, register 150 = 1) and resets the power setpoint
- * (register 125 = 0).
  * <li>{@link HeatPumpAction.Power} writes the clamped electric power setpoint
- * to register 125; a power below the minimum is written as 0.
+ * to register 125; a power below the minimum is written as 0. It also releases
+ * a grid operator lock that remained on the device (register 149 = 1, register
+ * 150 = 0).
+ * <li>{@link HeatPumpAction.Lock} is not written: the lock via registers
+ * 149/150 is not verified on a real device yet, so it is handled like
+ * {@link HeatPumpAction.OwnControl}.
  * </ul>
  *
  * <p>
@@ -42,14 +44,12 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
  * contains every Group without a pending write.
  *
  * <ul>
- * <li>a changed or unknown grid operator release (lock or release) is written
- * in the next slot; it is not delayed by the write interval of the power
- * setpoint. Entering the lock resets the write interval of the power setpoint,
- * so the power setpoint is written in the next slot after the release;
+ * <li>a changed or unknown grid operator release is written in the next slot;
+ * it is not delayed by the write interval of the power setpoint;
  * <li>a changed power setpoint is written at the earliest after the write
- * interval since its last confirmed change outside a lock; until then a slot
- * repeats the confirmed power setpoint; an unknown power setpoint (after a
- * failed write or a communication loss) in the next slot;
+ * interval since its last confirmed change; until then a slot repeats the
+ * confirmed power setpoint; an unknown power setpoint (after a failed write or
+ * a communication loss) in the next slot;
  * <li>keep-alive: if no slot was written for the keep-alive interval, all
  * Groups are written again in one slot;
  * <li>a write that is neither confirmed nor reported as failed within the
@@ -77,16 +77,6 @@ public class SetpointHandler {
 	 * @param gridOperatorReleaseActivate register 150; null means "do not write"
 	 */
 	public record Result(Integer powerSetpoint, Integer gridOperatorReleaseValue, Integer gridOperatorReleaseActivate) {
-
-		/**
-		 * Is the heat pump locked by this result?.
-		 *
-		 * @return true if locked
-		 */
-		public boolean isLocked() {
-			return this.gridOperatorReleaseActivate != null && this.gridOperatorReleaseActivate == 1
-					&& this.gridOperatorReleaseValue != null && this.gridOperatorReleaseValue == 0;
-		}
 
 		/**
 		 * Does this result hand control back to the heat pump (no power setpoint, no
@@ -135,10 +125,7 @@ public class SetpointHandler {
 
 	/** The last slot; anchor of the slot interval and of the keep-alive. */
 	private Instant lastSlot = null;
-	/**
-	 * The last confirmed change of the power setpoint outside a lock; null after
-	 * entering a lock.
-	 */
+	/** The last confirmed change of the power setpoint. */
 	private Instant lastPowerWrite = null;
 
 	/**
@@ -170,11 +157,6 @@ public class SetpointHandler {
 	 * @return the {@link Result}
 	 */
 	public Result calculate(HeatPumpAction action) {
-		if (action instanceof HeatPumpAction.Lock) {
-			// EVU lock: register 149 = 0, register 150 = 1; reset register 125 so
-			// no stale power setpoint remains active during the lock
-			return new Result(0, 0, 1);
-		}
 		if (action instanceof HeatPumpAction.Power p) {
 			// 'force' is request semantics ("please run at maximum power; whether it
 			// does so remains up to its own control"); there is
@@ -186,8 +168,9 @@ public class SetpointHandler {
 			// 150 = 0 (lock inactive)
 			return new Result(power, 1, 0);
 		}
-		// OwnControl or no action: deactivate the external request and reset the
-		// power setpoint (register 125 = 0)
+		// OwnControl, Lock (not verified on a real device yet, never written) or no
+		// action: deactivate the external request and reset the power setpoint
+		// (register 125 = 0)
 		return new Result(0, null, 0);
 	}
 
@@ -212,7 +195,6 @@ public class SetpointHandler {
 		var release = this.states.get(Group.RELEASE);
 		var releaseTarget = new Result(null, target.gridOperatorReleaseValue(), target.gridOperatorReleaseActivate());
 		var releaseDue = release.pending == null && !matchesRelease(releaseTarget, release.confirmed);
-		var lockEntry = releaseDue && releaseTarget.isLocked();
 
 		var power = this.states.get(Group.POWER);
 		var powerTarget = new Result(target.powerSetpoint(), null, null);
@@ -222,8 +204,7 @@ public class SetpointHandler {
 			if (power.confirmed == null) {
 				powerDue = true;
 			} else if (!powerTarget.equals(power.confirmed)) {
-				powerDue = lockEntry || this.lastPowerWrite == null
-						|| !now.isBefore(this.lastPowerWrite.plus(this.writeInterval));
+				powerDue = this.lastPowerWrite == null || !now.isBefore(this.lastPowerWrite.plus(this.writeInterval));
 				if (!powerDue) {
 					// throttled: a slot repeats the confirmed power setpoint
 					powerWrite = power.confirmed;
@@ -236,9 +217,6 @@ public class SetpointHandler {
 			return null;
 		}
 
-		if (lockEntry) {
-			this.lastPowerWrite = null;
-		}
 		this.lastSlot = now;
 		if (writePower) {
 			power.pending = powerWrite;
@@ -299,7 +277,7 @@ public class SetpointHandler {
 		// intervals are anchored to confirmed writes, so a delayed write never
 		// leads to a burst
 		this.lastSlot = this.lastSlot == null || this.lastSlot.isBefore(now) ? now : this.lastSlot;
-		if (group == Group.POWER && !this.isLocked() && !state.confirmed.equals(previous)) {
+		if (group == Group.POWER && !state.confirmed.equals(previous)) {
 			// a keep-alive of an unchanged value does not restart the write interval
 			this.lastPowerWrite = now;
 		}
@@ -340,12 +318,6 @@ public class SetpointHandler {
 
 	public Duration getWriteInterval() {
 		return this.writeInterval;
-	}
-
-	private boolean isLocked() {
-		var release = this.states.get(Group.RELEASE);
-		var value = release.pending != null ? release.pending : release.confirmed;
-		return value != null && value.isLocked();
 	}
 
 	// register 149 = null means "any value"

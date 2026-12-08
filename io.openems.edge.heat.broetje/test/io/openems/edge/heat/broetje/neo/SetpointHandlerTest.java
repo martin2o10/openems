@@ -30,24 +30,10 @@ class SetpointHandlerTest {
 		var result = createHandler().calculate(new HeatPumpAction.Power(2000, false));
 
 		assertEquals(2000, result.powerSetpoint());
-		// a Power action explicitly releases a previous lock: 149 = 1, 150 = 0
+		// a Power action explicitly releases a lock that remained on the device:
+		// 149 = 1, 150 = 0
 		assertEquals(1, result.gridOperatorReleaseValue());
 		assertEquals(0, result.gridOperatorReleaseActivate());
-		assertFalse(result.isLocked());
-	}
-
-	@Test
-	void powerAfterLockReleasesTheLock() {
-		var sut = createHandler();
-
-		var lock = sut.calculate(HeatPumpAction.LOCK);
-		assertTrue(lock.isLocked());
-
-		var power = sut.calculate(new HeatPumpAction.Power(2000, false));
-		assertEquals(2000, power.powerSetpoint());
-		assertEquals(1, power.gridOperatorReleaseValue());
-		assertEquals(0, power.gridOperatorReleaseActivate());
-		assertFalse(power.isLocked());
 	}
 
 	@Test
@@ -74,13 +60,13 @@ class SetpointHandlerTest {
 	}
 
 	@Test
-	void lockWritesRegisters149And150() {
+	void lockIsNotWrittenAndFallsBackToOwnControl() {
+		// the lock via registers 149/150 is not verified on a real device yet: it is
+		// never written, register 150 stays 0
 		var result = createHandler().calculate(HeatPumpAction.LOCK);
 
-		assertEquals(0, result.powerSetpoint());
-		assertEquals(0, result.gridOperatorReleaseValue());
-		assertEquals(1, result.gridOperatorReleaseActivate());
-		assertTrue(result.isLocked());
+		assertEquals(createHandler().calculate(HeatPumpAction.OWN_CONTROL), result);
+		assertEquals(0, result.gridOperatorReleaseActivate());
 	}
 
 	@Test
@@ -90,14 +76,12 @@ class SetpointHandlerTest {
 		assertEquals(0, result.powerSetpoint());
 		assertNull(result.gridOperatorReleaseValue());
 		assertEquals(0, result.gridOperatorReleaseActivate());
-		assertFalse(result.isLocked());
 		assertTrue(result.isOwnControl());
 	}
 
 	@Test
-	void powerAndLockAreNotOwnControl() {
+	void powerIsNotOwnControl() {
 		assertFalse(createHandler().calculate(new HeatPumpAction.Power(2000, false)).isOwnControl());
-		assertFalse(createHandler().calculate(HeatPumpAction.LOCK).isOwnControl());
 		// a power below the minimum is written as 0 and hands control back
 		assertTrue(createHandler().calculate(new HeatPumpAction.Power(500, false)).isOwnControl());
 	}
@@ -108,7 +92,6 @@ class SetpointHandlerTest {
 
 		assertEquals(0, result.powerSetpoint());
 		assertEquals(0, result.gridOperatorReleaseActivate());
-		assertFalse(result.isLocked());
 	}
 
 	@Test
@@ -121,31 +104,17 @@ class SetpointHandlerTest {
 		var ownControl = sut.calculate(HeatPumpAction.OWN_CONTROL);
 		assertEquals(0, ownControl.powerSetpoint());
 		assertEquals(0, ownControl.gridOperatorReleaseActivate());
-		assertFalse(ownControl.isLocked());
-	}
-
-	@Test
-	void lockAfterPowerResetsRegister125() {
-		var sut = createHandler();
-
-		var power = sut.calculate(new HeatPumpAction.Power(2000, false));
-		assertEquals(2000, power.powerSetpoint());
-
-		var lock = sut.calculate(HeatPumpAction.LOCK);
-		assertEquals(0, lock.powerSetpoint());
-		assertEquals(0, lock.gridOperatorReleaseValue());
-		assertEquals(1, lock.gridOperatorReleaseActivate());
-		assertTrue(lock.isLocked());
 	}
 
 	@Test
 	void slotsAreAtLeastMinWriteIntervalApart() {
 		var sut = createHandler();
 
-		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000, false)));
+		assertNotNull(sut.apply(START, HeatPumpAction.OWN_CONTROL));
 		confirm(sut, START);
-		assertNull(sut.apply(START.plusMillis(4999), HeatPumpAction.LOCK));
-		assertTrue(sut.apply(START.plusSeconds(5), HeatPumpAction.LOCK).isLocked());
+		// the changed release is due immediately, but only after the slot interval
+		assertNull(sut.apply(START.plusMillis(4999), new HeatPumpAction.Power(2000, false)));
+		assertNotNull(sut.apply(START.plusSeconds(5), new HeatPumpAction.Power(2000, false)));
 	}
 
 	@Test
@@ -257,8 +226,7 @@ class SetpointHandlerTest {
 
 	@Test
 	void idleSlotsAreExactlyKeepAliveApart() {
-		for (var action : new HeatPumpAction[] { new HeatPumpAction.Power(2000, false), HeatPumpAction.OWN_CONTROL,
-				HeatPumpAction.LOCK }) {
+		for (var action : new HeatPumpAction[] { new HeatPumpAction.Power(2000, false), HeatPumpAction.OWN_CONTROL }) {
 			var sut = createDefaultHandler();
 			var slots = new ArrayList<Long>();
 			for (var second = 0; second <= 40; second++) {
@@ -274,59 +242,6 @@ class SetpointHandlerTest {
 			}
 			assertEquals(List.of(0L, 8L, 16L, 24L, 32L, 40L), slots, action.toString());
 		}
-	}
-
-	@Test
-	void lockIsWrittenInNextSlotDespiteWriteInterval() {
-		var sut = createDefaultHandler();
-
-		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000, false)));
-		confirm(sut, START);
-
-		assertNull(sut.apply(START.plusSeconds(4), HeatPumpAction.LOCK));
-		assertEquals(new SetpointHandler.Result(0, 0, 1), sut.apply(START.plusSeconds(5), HeatPumpAction.LOCK));
-	}
-
-	@Test
-	void lockIsRetriedInNextSlotAfterFailedWrite() {
-		var sut = createDefaultHandler();
-
-		assertNotNull(sut.apply(START, HeatPumpAction.LOCK));
-		sut.onWriteConfirmed(Group.POWER, START);
-		sut.discardPending(Group.RELEASE);
-
-		assertNull(sut.apply(START.plusSeconds(4), HeatPumpAction.LOCK));
-		assertEquals(new SetpointHandler.Result(0, 0, 1), sut.apply(START.plusSeconds(5), HeatPumpAction.LOCK));
-	}
-
-	@Test
-	void lockIsRetriedAfterReleasePendingTimeout() {
-		var sut = createDefaultHandler();
-
-		assertNotNull(sut.apply(START, HeatPumpAction.LOCK));
-		sut.onWriteConfirmed(Group.POWER, START);
-
-		// the bridge neither confirms nor reports a failure
-		assertEquals(Set.of(), sut.discardTimedOutPending(START.plusSeconds(4)));
-		assertNull(sut.apply(START.plusSeconds(4), HeatPumpAction.LOCK));
-		var timeout = START.plus(SetpointHandler.RELEASE_PENDING_TIMEOUT);
-		assertEquals(Set.of(Group.RELEASE), sut.discardTimedOutPending(timeout));
-		assertTrue(sut.apply(timeout, HeatPumpAction.LOCK).isLocked());
-	}
-
-	@Test
-	void lockEntryResetsWriteIntervalOfPower() {
-		var sut = createDefaultHandler();
-
-		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000, false)));
-		confirm(sut, START);
-		assertNotNull(sut.apply(START.plusSeconds(5), HeatPumpAction.LOCK));
-		confirm(sut, START.plusSeconds(5));
-
-		// release in the next slot: the power setpoint follows without waiting for
-		// the write interval
-		assertEquals(new SetpointHandler.Result(2500, 1, 0),
-				sut.apply(START.plusSeconds(10), new HeatPumpAction.Power(2500, false)));
 	}
 
 	@Test

@@ -250,8 +250,8 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		// Write path: active in non-read-only mode. In read-only mode the FC6
 		// tasks are created, but added to the protocol only while the own control
 		// is restored (see updateRelease()); otherwise no FC6 task exists, so no
-		// Modbus write access happens at all. Lock and OwnControl also reset
-		// register 125 (power setpoint) - see SetpointHandler. Every executed
+		// Modbus write access happens at all. OwnControl also resets register 125
+		// (power setpoint) - see SetpointHandler. Every executed
 		// write reports its result, so the write interval is anchored to
 		// confirmed writes.
 		if (!config.readOnly() || config.writeOwnControlOnDisable()) {
@@ -464,6 +464,12 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		if (config == null || config.readOnly()) {
 			// read-only mode: never write to the device and never report an
 			// action that was not applied
+			return;
+		}
+		if (action instanceof HeatPumpAction.Lock) {
+			// the lock via registers 149/150 is not verified on a real device yet:
+			// rejected and not reported; the own-control fallback of this Cycle is
+			// written and reported instead
 			return;
 		}
 		this.actionApplied = true;

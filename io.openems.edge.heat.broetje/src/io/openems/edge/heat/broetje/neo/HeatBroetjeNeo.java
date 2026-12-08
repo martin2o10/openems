@@ -68,9 +68,9 @@ public interface HeatBroetjeNeo extends OpenemsComponent {
 		COEFFICIENT_OF_PERFORMANCE(Doc.of(OpenemsType.DOUBLE)//
 				.persistencePriority(PersistencePriority.HIGH)), //
 		/**
-		 * Grid operator (EVU) release; register 32, flag (value > 0). Read-only: never
-		 * changed by this driver except via the documented Lock action (registers
-		 * 149/150).
+		 * Grid operator (EVU) release; register 32, flag (value > 0). Read-only: this
+		 * driver never locks the heat pump (registers 149/150); a power setpoint
+		 * releases a lock that remained on the device.
 		 */
 		GRID_OPERATOR_RELEASE(Doc.of(OpenemsType.BOOLEAN)//
 				.persistencePriority(PersistencePriority.HIGH)//
