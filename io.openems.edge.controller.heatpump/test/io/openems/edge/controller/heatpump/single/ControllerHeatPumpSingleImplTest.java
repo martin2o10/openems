@@ -75,7 +75,7 @@ class ControllerHeatPumpSingleImplTest {
 				.next(new TestCase("Not evaluated by a cluster (e.g. not in ctrl_ids)") //
 						.output(ControllerHeatPumpSingle.ChannelId.NOT_EVALUATED_BY_CLUSTER, true)) //
 				.next(new TestCase("Evaluated by a cluster") //
-						.onExecuteControllersCallbacks(() -> sut.getParams()) //
+						.onExecuteControllersCallbacks(sut::getParams) //
 						.output(ControllerHeatPumpSingle.ChannelId.NOT_EVALUATED_BY_CLUSTER, false)) //
 				.next(new TestCase("Not evaluated again") //
 						.output(ControllerHeatPumpSingle.ChannelId.NOT_EVALUATED_BY_CLUSTER, true));

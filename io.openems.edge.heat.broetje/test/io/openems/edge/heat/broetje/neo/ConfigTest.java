@@ -1,7 +1,6 @@
 package io.openems.edge.heat.broetje.neo;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -34,11 +33,11 @@ class ConfigTest {
 	}
 
 	@Test
-	void optionalRegisterGroupsDefaultToOff() throws Exception {
+	void optionalRegisterGroupsDefaultToOff() {
 		for (var method : Config.class.getDeclaredMethods()) {
 			var name = method.getName();
 			if (name.startsWith("read") && !name.equals("readOnly") && method.getReturnType() == boolean.class) {
-				assertTrue(Boolean.FALSE.equals(method.getDefaultValue()), name + " must default to false");
+				assertEquals(Boolean.FALSE, method.getDefaultValue(), name + " must default to false");
 			}
 		}
 	}

@@ -279,7 +279,7 @@ class SetpointHandlerTest {
 	@Test
 	void pendingTimeoutIsBelowMasterTimeout() {
 		// a lost write is repeated before the master timeout of the device (>= 10 s)
-		assertEquals(Duration.ofSeconds(5), SetpointHandler.PENDING_TIMEOUT);
+		assertEquals(SetpointHandler.PENDING_TIMEOUT, Duration.ofSeconds(5));
 		assertTrue(SetpointHandler.PENDING_TIMEOUT.plus(SetpointHandler.MIN_WRITE_INTERVAL)
 				.compareTo(Duration.ofSeconds(10)) <= 0);
 	}
