@@ -98,10 +98,10 @@ public class ControllerHeatPumpClusterImpl extends AbstractOpenemsComponent
 	@Override
 	public void run() {
 		var order = Arrays.asList(this.config.ctrl_ids());
-		var ctrls = this.ctrls.stream() //
+		var sortedCtrls = this.ctrls.stream() //
 				.sorted(Comparator.comparingInt(c -> order.indexOf(c.id()))) //
 				.toList();
-		var params = ctrls.stream() //
+		var params = sortedCtrls.stream() //
 				.map(ControllerHeatPumpSingle::getParams) //
 				.filter(Objects::nonNull) //
 				.toList();
@@ -114,7 +114,7 @@ public class ControllerHeatPumpClusterImpl extends AbstractOpenemsComponent
 		setValue(this, ControllerHeatPumpCluster.ChannelId.SURPLUS_POWER, distribution.surplus());
 
 		for (var p : params) {
-			var ctrl = ctrls.stream().filter(c -> c.id().equals(p.ctrlSingleId())).findFirst().orElse(null);
+			var ctrl = sortedCtrls.stream().filter(c -> c.id().equals(p.ctrlSingleId())).findFirst().orElse(null);
 			if (ctrl != null) {
 				ctrl.apply(p.mode(), distribution.actions().get(p.ctrlSingleId()));
 			}

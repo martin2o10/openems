@@ -188,10 +188,10 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 
 	@Override
 	protected ModbusProtocol defineModbusProtocol() {
-		var config = this.config;
+		var currentConfig = this.config;
 		var protocol = new ModbusProtocol(this, //
 				new FC4ReadInputRegistersTask(10, Priority.HIGH, //
-						this.statusElements(config).toArray(new ModbusElement[0])), //
+						this.statusElements(currentConfig).toArray(new ModbusElement[0])), //
 				new FC4ReadInputRegistersTask(60, Priority.HIGH, //
 						// each UINT32 doubleword element covers two registers
 						m(HeatBroetjeNeo.ChannelId.THERMAL_ENERGY_HEATING, new UnsignedDoublewordElement(60),
@@ -214,12 +214,12 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 						m(HeatBroetjeNeo.ChannelId.OPERATING_MODE, new UnsignedWordElement(100))));
 
 		// Optional register groups, each polled only if enabled
-		if (config.readOperatingHours()) {
+		if (currentConfig.readOperatingHours()) {
 			protocol.addTask(new FC4ReadInputRegistersTask(42, Priority.LOW, //
 					m(HeatBroetjeNeo.ChannelId.OPERATING_HOURS_1, new UnsignedDoublewordElement(42)), //
 					m(HeatBroetjeNeo.ChannelId.OPERATING_HOURS_2, new UnsignedDoublewordElement(44))));
 		}
-		if (config.readHoldingRegisters()) {
+		if (currentConfig.readHoldingRegisters()) {
 			protocol.addTask(new FC3ReadRegistersTask(101, Priority.LOW, //
 					m(HeatBroetjeNeo.ChannelId.HOLDING_101, new UnsignedWordElement(101)), //
 					m(HeatBroetjeNeo.ChannelId.HOLDING_102, new UnsignedWordElement(102)), //
@@ -228,17 +228,17 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 					m(HeatBroetjeNeo.ChannelId.HOLDING_105, new UnsignedWordElement(105)), //
 					m(HeatBroetjeNeo.ChannelId.HOLDING_106, new UnsignedWordElement(106))));
 		}
-		if (config.readExternalRequest()) {
+		if (currentConfig.readExternalRequest()) {
 			protocol.addTask(new FC3ReadRegistersTask(117, Priority.LOW, //
 					m(HeatBroetjeNeo.ChannelId.EXTERNAL_REQUEST_117, new UnsignedWordElement(117), FLAG)));
 			protocol.addTask(new FC3ReadRegistersTask(127, Priority.LOW, //
 					m(HeatBroetjeNeo.ChannelId.EXTERNAL_REQUEST_127, new UnsignedWordElement(127), FLAG)));
 		}
-		if (config.readSpeedSetpoint()) {
+		if (currentConfig.readSpeedSetpoint()) {
 			protocol.addTask(new FC3ReadRegistersTask(126, Priority.LOW, //
 					m(HeatBroetjeNeo.ChannelId.COMPRESSOR_SPEED_SETPOINT, new SignedWordElement(126))));
 		}
-		if (config.readExternalSensorOverrides()) {
+		if (currentConfig.readExternalSensorOverrides()) {
 			protocol.addTask(new FC3ReadRegistersTask(129, Priority.LOW, //
 					m(HeatBroetjeNeo.ChannelId.SENSOR_OVERRIDE_129, new SignedWordElement(129)), //
 					m(HeatBroetjeNeo.ChannelId.SENSOR_OVERRIDE_130, new SignedWordElement(130)), //
@@ -247,7 +247,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 					m(HeatBroetjeNeo.ChannelId.SENSOR_OVERRIDE_133, new SignedWordElement(133)), //
 					m(HeatBroetjeNeo.ChannelId.SENSOR_OVERRIDE_134, new SignedWordElement(134))));
 		}
-		if (config.readSecondStage()) {
+		if (currentConfig.readSecondStage()) {
 			protocol.addTask(new FC3ReadRegistersTask(147, Priority.LOW, //
 					m(HeatBroetjeNeo.ChannelId.SECOND_STAGE_147, new UnsignedWordElement(147)), //
 					m(HeatBroetjeNeo.ChannelId.SECOND_STAGE_148, new UnsignedWordElement(148))));
@@ -260,7 +260,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		// (power setpoint) - see SetpointHandler. Every executed
 		// write reports its result, so the write interval is anchored to
 		// confirmed writes.
-		if (!config.readOnly() || config.writeOwnControlOnDisable()) {
+		if (!currentConfig.readOnly() || currentConfig.writeOwnControlOnDisable()) {
 			// Readback of the write registers (FC3 only), also in read-only mode,
 			// to detect a setpoint or lock that is still active. Not read in
 			// read-only mode without restoring the own control: a failed read
@@ -281,7 +281,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 					new FC6WriteRegisterTask(state -> this.onWriteExecuted(Group.RELEASE, state), 150, //
 							m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE_ACTIVATE, new UnsignedWordElement(150))));
 		}
-		if (!config.readOnly()) {
+		if (!currentConfig.readOnly()) {
 			protocol.addTasks(this.writeTasks);
 		}
 		return protocol;
@@ -374,26 +374,26 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		var communicationFailed = this.getModbusCommunicationFailedChannel().value().orElse(false);
 		// Register 25 (compressor running) and register 70 (electric power) are
 		// read in every Cycle; the bridge invalidates them after a failed read
-		var valid = !communicationFailed //
+		var isValid = !communicationFailed //
 				&& this.channel(HeatBroetjeNeo.ChannelId.COMPRESSOR_RUNNING).value().isDefined() //
 				&& this.getActivePower().isDefined();
-		this.watchdog.update(now, valid);
-		var available = !communicationFailed && this.watchdog.isAvailable(now);
+		this.watchdog.update(now, isValid);
+		var isAvailable = !communicationFailed && this.watchdog.isAvailable(now);
 
-		if (!valid) {
+		if (!isValid) {
 			// nothing can be written now; drop values that would otherwise be
 			// sent with a delay once the communication is back
 			this.discardPendingWrites();
 		}
-		if (available && !this.available) {
+		if (isAvailable && !this.available) {
 			// available (again): the device state is unknown; the first write is
 			// the OwnControl fallback, even if it equals the last confirmed write
 			this.recoveryConfirmed.clear();
 			this.recoveryPending = true;
 			this.setpointHandler.forgetLastWrite();
 		}
-		this.valid = valid;
-		this.available = available;
+		this.valid = isValid;
+		this.available = isAvailable;
 		this.updateRelease();
 
 		this.operatingState = communicationFailed //
@@ -409,10 +409,10 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	}
 
 	private void onBeforeWrite() {
-		var config = this.config;
-		if (config != null && !config.readOnly() && !this.actionApplied) {
+		var currentConfig = this.config;
+		if (currentConfig != null && !currentConfig.readOnly() && !this.actionApplied) {
 			this.applyToDevice(HeatPumpAction.OWN_CONTROL, true);
-		} else if (config != null && config.readOnly() && this.releasePending) {
+		} else if (currentConfig != null && currentConfig.readOnly() && this.releasePending) {
 			// read-only mode: restore the own control; no action is reported
 			this.applyToDevice(HeatPumpAction.OWN_CONTROL, false);
 		}
@@ -446,20 +446,20 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 
 	@Override
 	public HeatPumpAbilities getHeatPumpAbilities() {
-		var config = this.config;
-		if (config == null || !this.available) {
+		var currentConfig = this.config;
+		if (currentConfig == null || !this.available) {
 			return null;
 		}
 		// Abilities are also reported in read-only mode ("shadow operation"):
 		// they describe the device, not the write permission
-		ApplyPower applyPower = new ApplyPower.Continuous(config.minPower(), config.maxPower());
-		return new HeatPumpAbilities(applyPower, config.minRunTimeSeconds(), config.minOffTimeSeconds());
+		ApplyPower applyPower = new ApplyPower.Continuous(currentConfig.minPower(), currentConfig.maxPower());
+		return new HeatPumpAbilities(applyPower, currentConfig.minRunTimeSeconds(), currentConfig.minOffTimeSeconds());
 	}
 
 	@Override
 	public void apply(HeatPumpAction action) {
-		var config = this.config;
-		if (config == null || config.readOnly()) {
+		var currentConfig = this.config;
+		if (currentConfig == null || currentConfig.readOnly()) {
 			// read-only mode: never write to the device and never report an
 			// action that was not applied
 			return;
@@ -509,13 +509,13 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	 * @param state the {@link ExecuteState}
 	 */
 	void onWriteExecuted(Group group, ExecuteState state) {
-		var setpointHandler = this.setpointHandler;
-		if (setpointHandler == null) {
+		var handler = this.setpointHandler;
+		if (handler == null) {
 			return;
 		}
 		switch (state) {
 		case ExecuteState.Ok _ -> {
-			setpointHandler.onWriteConfirmed(group, Instant.now(this.componentManager.getClock()));
+			handler.onWriteConfirmed(group, Instant.now(this.componentManager.getClock()));
 			if (this.recoveryPending) {
 				// Controller actions only after both the power setpoint and the release
 				// confirmed the own control
@@ -527,7 +527,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 				this.clearReadback();
 			}
 		}
-		case ExecuteState.Error _ -> setpointHandler.discardPending(group);
+		case ExecuteState.Error _ -> handler.discardPending(group);
 		case ExecuteState.NoOp _ -> doNothing();
 		}
 	}
@@ -543,12 +543,12 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	}
 
 	private void discardPendingWrites() {
-		var setpointHandler = this.setpointHandler;
-		if (setpointHandler == null || !setpointHandler.isPending()) {
+		var handler = this.setpointHandler;
+		if (handler == null || !handler.isPending()) {
 			return;
 		}
 		for (var group : Group.values()) {
-			setpointHandler.discardPending(group);
+			handler.discardPending(group);
 			this.clearWriteValues(group);
 		}
 	}
@@ -607,8 +607,8 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 	// read-only mode: restore the own control while the readback of registers
 	// 125/150 shows a power setpoint or lock
 	private void updateRelease() {
-		var config = this.config;
-		if (config == null || !config.readOnly() || !config.writeOwnControlOnDisable()) {
+		var currentConfig = this.config;
+		if (currentConfig == null || !currentConfig.readOnly() || !currentConfig.writeOwnControlOnDisable()) {
 			return;
 		}
 		Integer powerSetpoint = this.channelValue(HeatBroetjeNeo.ChannelId.POWER_SETPOINT_READBACK);

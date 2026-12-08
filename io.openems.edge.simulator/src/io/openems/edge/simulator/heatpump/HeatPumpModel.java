@@ -214,8 +214,8 @@ class HeatPumpModel {
 		if (lift <= 1.0) {
 			return MAX_COP;
 		}
-		var cop = p.carnotEfficiency() * (sink + CELSIUS_TO_KELVIN) / lift;
-		return Math.max(MIN_COP, Math.min(MAX_COP, cop));
+		var rawCop = p.carnotEfficiency() * (sink + CELSIUS_TO_KELVIN) / lift;
+		return Math.max(MIN_COP, Math.min(MAX_COP, rawCop));
 	}
 
 	/**
