@@ -90,38 +90,43 @@ public interface HeatBroetjeNeo extends OpenemsComponent {
 		// Energy (always read)
 		/**
 		 * Thermal energy heating; register 60, UINT32, in kWh; channel is Wh (scaled
-		 * x1000).
+		 * x1000). Cumulated counter: historic data is aggregated as counter value
+		 * (maximum), as required for energy queries.
 		 */
 		THERMAL_ENERGY_HEATING(Doc.of(OpenemsType.LONG)//
-				.unit(Unit.WATT_HOURS)//
+				.unit(Unit.CUMULATED_WATT_HOURS)//
 				.persistencePriority(PersistencePriority.HIGH)), //
 		/**
 		 * Electric energy heating; register 62, UINT32, in kWh; channel is Wh (scaled
-		 * x1000).
+		 * x1000). Cumulated counter: historic data is aggregated as counter value
+		 * (maximum), as required for energy queries.
 		 */
 		ELECTRIC_ENERGY_HEATING(Doc.of(OpenemsType.LONG)//
-				.unit(Unit.WATT_HOURS)//
+				.unit(Unit.CUMULATED_WATT_HOURS)//
 				.persistencePriority(PersistencePriority.HIGH)), //
 		/**
 		 * Thermal energy domestic hot water; register 64, UINT32, in kWh; channel is Wh
-		 * (scaled x1000).
+		 * (scaled x1000). Cumulated counter: historic data is aggregated as counter
+		 * value (maximum), as required for energy queries.
 		 */
 		THERMAL_ENERGY_DHWS(Doc.of(OpenemsType.LONG)//
-				.unit(Unit.WATT_HOURS)//
+				.unit(Unit.CUMULATED_WATT_HOURS)//
 				.persistencePriority(PersistencePriority.HIGH)), //
 		/**
 		 * Electric energy domestic hot water; register 66, UINT32, in kWh; channel is
-		 * Wh (scaled x1000).
+		 * Wh (scaled x1000). Cumulated counter: historic data is aggregated as counter
+		 * value (maximum), as required for energy queries.
 		 */
 		ELECTRIC_ENERGY_DHWS(Doc.of(OpenemsType.LONG)//
-				.unit(Unit.WATT_HOURS)//
+				.unit(Unit.CUMULATED_WATT_HOURS)//
 				.persistencePriority(PersistencePriority.HIGH)), //
 		/**
 		 * Total thermal energy; register 72, UINT32, in kWh; channel is Wh (scaled
-		 * x1000).
+		 * x1000). Cumulated counter: historic data is aggregated as counter value
+		 * (maximum), as required for energy queries.
 		 */
 		THERMAL_ENERGY_TOTAL(Doc.of(OpenemsType.LONG)//
-				.unit(Unit.WATT_HOURS)//
+				.unit(Unit.CUMULATED_WATT_HOURS)//
 				.persistencePriority(PersistencePriority.HIGH)), //
 
 		// Optional register groups; each group is polled only if the

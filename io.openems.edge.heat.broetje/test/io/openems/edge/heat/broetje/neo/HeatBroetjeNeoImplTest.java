@@ -928,4 +928,15 @@ class HeatBroetjeNeoImplTest {
 			test.next(new TestCase());
 		}
 	}
+
+	@Test
+	void testEnergyCountersUseCumulatedUnit() {
+		var sut = new HeatBroetjeNeoImpl();
+		for (var channelId : List.of(HeatBroetjeNeo.ChannelId.THERMAL_ENERGY_HEATING,
+				HeatBroetjeNeo.ChannelId.ELECTRIC_ENERGY_HEATING, HeatBroetjeNeo.ChannelId.THERMAL_ENERGY_DHWS,
+				HeatBroetjeNeo.ChannelId.ELECTRIC_ENERGY_DHWS, HeatBroetjeNeo.ChannelId.THERMAL_ENERGY_TOTAL)) {
+			assertTrue(sut.channel(channelId).channelDoc().getUnit().isCumulated(),
+					channelId.name() + " must be a cumulated counter for energy queries");
+		}
+	}
 }
