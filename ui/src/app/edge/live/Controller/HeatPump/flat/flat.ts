@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { AbstractFlatWidget } from "src/app/shared/components/flat/abstract-flat-widget";
 import { Modal } from "src/app/shared/components/flat/flat";
-import { ChannelAddress, CurrentData, Utils } from "src/app/shared/shared";
+import { ChannelAddress, CurrentData } from "src/app/shared/shared";
 import { ControllerHeatPumpModalComponent } from "../modal/modal";
-import { CONVERT_COP, CONVERT_OPERATING_MODE_TO_LABEL, CONVERT_OPERATING_STATE_TO_LABEL, FACTORY_ID_HEAT_BROETJE_NEO, getFlatChannelAddresses, getOperatingStateColor, HeatPumpOperatingState, } from "../shared/shared";
+import { CONVERT_COP, CONVERT_HEAT_PUMP_POWER_TO_KILOWATT, CONVERT_OPERATING_MODE_TO_LABEL, CONVERT_OPERATING_STATE_TO_LABEL, FACTORY_ID_HEAT_BROETJE_NEO, getFlatChannelAddresses, getOperatingStateColor, HeatPumpOperatingState, } from "../shared/shared";
 
 @Component({
     selector: "oe-controller-heatpump",
@@ -18,7 +18,7 @@ export class ControllerHeatPumpComponent extends AbstractFlatWidget {
     protected channelValues: Record<string, number | boolean | null> = {};
 
     protected readonly FACTORY_ID_HEAT_BROETJE_NEO = FACTORY_ID_HEAT_BROETJE_NEO;
-    protected readonly CONVERT_WATT_TO_KILOWATT = Utils.CONVERT_WATT_TO_KILOWATT;
+    protected readonly CONVERT_WATT_TO_KILOWATT = CONVERT_HEAT_PUMP_POWER_TO_KILOWATT;
     protected readonly CONVERT_OPERATING_STATE_TO_LABEL = CONVERT_OPERATING_STATE_TO_LABEL(this.translate);
     protected readonly CONVERT_OPERATING_MODE_TO_LABEL = CONVERT_OPERATING_MODE_TO_LABEL(this.translate);
     protected readonly CONVERT_COP = CONVERT_COP;

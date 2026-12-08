@@ -88,8 +88,9 @@ export function getTemperaturesChartData(
                     order: 5,
                 },
             ];
-            // generic components only get the Heat nature temperature
-            return isHeatBroetjeNeo(component) ? series : [series[series.length - 1]];
+            // generic components only get the Heat nature temperature (the last series)
+            const heatTemperature = series.at(-1);
+            return isHeatBroetjeNeo(component) || heatTemperature == null ? series : [heatTemperature];
         },
         tooltip: {
             formatNumber: ChartConstants.NumberFormat.ZERO_TO_TWO,

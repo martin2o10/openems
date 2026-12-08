@@ -201,6 +201,31 @@ export const CONVERT_COP: Converter = (value): string => {
     return Converter.IF_NUMBER(value, (v) => formatNumber(v, Language.getCurrentLanguage().i18nLocaleKey, "1.0-1"));
 };
 
+/** Locale of the selected UI language, as used by the previous Utils converters. */
+function getSelectedLocale(): string {
+    return (Language.getByKey(localStorage.LANGUAGE) ?? Language.DEFAULT).i18nLocaleKey;
+}
+
+/**
+ * Converts a power value in [W] to [kW] with at most one decimal place; negative values are shown as 0 kW.
+ *
+ * Value 1234 -> "1,2 kW" (German locale). Value null -> "-".
+ */
+export const CONVERT_HEAT_PUMP_POWER_TO_KILOWATT: Converter = (raw): string => {
+    return Converter.IF_NUMBER(raw, (value) =>
+        value >= 0 ? formatNumber(value / 1000, getSelectedLocale(), "1.0-1") + " kW" : "0 kW",
+    );
+};
+
+/**
+ * Converts an energy value in [Wh] to [kWh] with at most one decimal place.
+ *
+ * Value 1500 -> "1,5 kWh" (German locale). Value null -> "-".
+ */
+export const CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS: Converter = (raw): string => {
+    return Converter.IF_NUMBER(raw, (value) => formatNumber(value / 1000, getSelectedLocale(), "1.0-1") + " kWh");
+};
+
 /**
  * Gets the ChannelAddresses shown on the flat live widget.
  *
@@ -301,8 +326,8 @@ export function getModalChannelAddresses(component: EdgeConfig.Component): Chann
 
 export namespace SharedControllerHeatPump {
     /**
-     * Gets the navigation tree of a managed heat pump for the new navigation: a detail page showing all channel
-     * values, with a history sub-page showing the temperatures, power/energy and COP charts.
+     * Gets the navigation tree of a managed heat pump for the new navigation: a detail page showing all channel values,
+     * with a history sub-page showing the temperatures, power/energy and COP charts.
      *
      * @param translate The TranslateService
      * @param component The heat pump component
