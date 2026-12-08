@@ -65,4 +65,22 @@ describe("Chart constants", () => {
         const plainYAxis: HistoryUtils.yAxes = { ...yAxis, scale: undefined };
         expect(ChartConstants.getScaleOptions(datasets, plainYAxis, "bar")?.max).toBe(48);
     });
+
+    it("#getScaleOptions applies maxHeadroom once for several datasets", () => {
+        const yAxis: HistoryUtils.yAxes = {
+            unit: YAxisType.TEMPERATURE,
+            position: "left",
+            yAxisId: ChartAxis.LEFT,
+            scale: { maxHeadroom: 0.1 },
+        };
+        // highest value first, so a headroom applied per dataset would accumulate
+        const datasets: ChartDataset[] = [
+            { data: [5, 30, 48], label: "flow", yAxisID: ChartAxis.LEFT },
+            { data: [4, 20, 40], label: "return", yAxisID: ChartAxis.LEFT },
+            { data: [3, 10, 20], label: "outdoor", yAxisID: ChartAxis.LEFT },
+        ];
+
+        // highest value 48 + 10 % headroom -> 52.8 -> rounded up to 53
+        expect(ChartConstants.getScaleOptions(datasets, yAxis, "line")?.max).toBe(53);
+    });
 });
