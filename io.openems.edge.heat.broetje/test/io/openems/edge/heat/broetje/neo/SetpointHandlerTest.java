@@ -253,16 +253,35 @@ class SetpointHandlerTest {
 		assertNotNull(sut.apply(START, power));
 		sut.onWriteConfirmed(Group.RELEASE, START);
 
-		// keep-alive slots contain only the release while 125 is pending
-		assertEquals(new SetpointHandler.Result(null, 1, 0), sut.apply(START.plusSeconds(8), power));
-		sut.onWriteConfirmed(Group.RELEASE, START.plusSeconds(8));
-		assertEquals(Set.of(), sut.discardTimedOutPending(START.plusSeconds(29)));
+		assertEquals(Set.of(), sut.discardTimedOutPending(START.plusSeconds(4)));
 
 		// after the pending timeout the write is discarded and calculated again
 		var timeout = START.plus(SetpointHandler.PENDING_TIMEOUT);
 		assertEquals(Set.of(Group.POWER), sut.discardTimedOutPending(timeout));
 		assertFalse(sut.isPending());
 		assertEquals(2000, sut.apply(timeout, power).powerSetpoint());
+	}
+
+	@Test
+	void releasePendingTimesOut() {
+		var sut = createDefaultHandler();
+
+		// the bridge neither confirms nor reports a failure for registers 149/150
+		assertNotNull(sut.apply(START, HeatPumpAction.OWN_CONTROL));
+		sut.onWriteConfirmed(Group.POWER, START);
+		assertEquals(Set.of(), sut.discardTimedOutPending(START.plusSeconds(4)));
+
+		var timeout = START.plus(SetpointHandler.PENDING_TIMEOUT);
+		assertEquals(Set.of(Group.RELEASE), sut.discardTimedOutPending(timeout));
+		assertEquals(0, sut.apply(timeout, HeatPumpAction.OWN_CONTROL).gridOperatorReleaseActivate());
+	}
+
+	@Test
+	void pendingTimeoutIsBelowMasterTimeout() {
+		// a lost write is repeated before the master timeout of the device (>= 10 s)
+		assertEquals(Duration.ofSeconds(5), SetpointHandler.PENDING_TIMEOUT);
+		assertTrue(SetpointHandler.PENDING_TIMEOUT.plus(SetpointHandler.MIN_WRITE_INTERVAL)
+				.compareTo(Duration.ofSeconds(10)) <= 0);
 	}
 
 	@Test

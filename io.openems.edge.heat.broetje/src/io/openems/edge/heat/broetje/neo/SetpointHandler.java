@@ -53,9 +53,8 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
  * <li>keep-alive: if no slot was written for the keep-alive interval, all
  * Groups are written again in one slot;
  * <li>a write that is neither confirmed nor reported as failed within the
- * pending timeout of its Group ({@link #PENDING_TIMEOUT},
- * {@link #RELEASE_PENDING_TIMEOUT}) is discarded and written again in the next
- * slot.
+ * pending timeout ({@link #PENDING_TIMEOUT}) is discarded and written again in
+ * the next slot.
  * </ul>
  */
 public class SetpointHandler {
@@ -94,22 +93,17 @@ public class SetpointHandler {
 	public static final Duration MIN_WRITE_INTERVAL = Duration.ofSeconds(5);
 
 	/**
-	 * Time after which a write of the power setpoint that was neither confirmed nor
-	 * reported as failed by the Modbus bridge is discarded. Covers several bridge
-	 * Cycles including retries; afterwards it is written again.
+	 * Time after which a write of any {@link Group} that was neither confirmed nor
+	 * reported as failed by the Modbus bridge is discarded and written again in the
+	 * next slot. The Modbus bridge confirms or fails a write within about 1.5 s
+	 * (Modbus/TCP timeout 500 ms, 2 retries), so a missing confirmation after 5 s
+	 * means a lost write. The repeated write must reach the device before its
+	 * master timeout (at least 10 s) expires; with 5 s it is sent in the next slot,
+	 * still below the master timeout. If a write hangs even longer (e.g. while the
+	 * connection is established), it may be sent twice; this is accepted, as the
+	 * slot interval is kept and the repeated write is idempotent.
 	 */
-	public static final Duration PENDING_TIMEOUT = Duration.ofSeconds(30);
-
-	/**
-	 * Pending timeout of the grid operator release. The Modbus bridge confirms or
-	 * fails a write within about 1.5 s (Modbus/TCP timeout 500 ms, 2 retries), so a
-	 * missing confirmation after 5 s means a lost write; it is repeated in the next
-	 * slot and still well below the master timeout of the device (at least 10 s).
-	 * If a write hangs even longer (e.g. while the connection is established), it
-	 * may be sent twice; this is accepted, as the slot interval is kept and the
-	 * repeated write is idempotent.
-	 */
-	public static final Duration RELEASE_PENDING_TIMEOUT = Duration.ofSeconds(5);
+	public static final Duration PENDING_TIMEOUT = Duration.ofSeconds(5);
 
 	private static final class GroupState {
 		private Result confirmed = null;
@@ -243,8 +237,7 @@ public class SetpointHandler {
 		var discarded = EnumSet.noneOf(Group.class);
 		for (var group : Group.values()) {
 			var state = this.states.get(group);
-			var timeout = group == Group.RELEASE ? RELEASE_PENDING_TIMEOUT : PENDING_TIMEOUT;
-			if (state.pending != null && !now.isBefore(state.pendingSince.plus(timeout))) {
+			if (state.pending != null && !now.isBefore(state.pendingSince.plus(PENDING_TIMEOUT))) {
 				this.discardPending(group);
 				discarded.add(group);
 			}
