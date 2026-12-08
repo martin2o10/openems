@@ -147,18 +147,27 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 		return this.energyScheduleHandler;
 	}
 
-	private EnergyScheduler.Config createEnergySchedulerConfig() {
+	protected EnergyScheduler.Config createEnergySchedulerConfig() {
 		if (this.config == null || this.heatPump == null) {
 			return null;
 		}
+		if (this.heatPump.isReadOnly()) {
+			// read-only heat pump ("shadow operation"): actions are never applied, so
+			// only the own control is offered and no additional consumption is
+			// simulated
+			return this.createEnergySchedulerConfig(Mode.OWN_CONTROL, 0);
+		}
 		var abilities = this.heatPump.getHeatPumpAbilities();
 		var maxPower = abilities != null && abilities.canApplyPower() ? abilities.applyPower().maxPower() : 0;
+		return this.createEnergySchedulerConfig(this.config.mode(), maxPower);
+	}
+
+	private EnergyScheduler.Config createEnergySchedulerConfig(Mode mode, int maxPower) {
 		var capacity = EnergyScheduler.calculateStorageCapacity(this.config.storageVolume(),
 				this.config.minStorageTemperature(), this.config.maxStorageTemperature());
 		var energy = EnergyScheduler.calculateStorageEnergy(this.config.storageVolume(),
 				this.config.minStorageTemperature(), this.getStorageTemperature(), capacity);
-		return new EnergyScheduler.Config(this.config.mode(), maxPower, capacity, energy,
-				this.config.averageHeatDemand(),
+		return new EnergyScheduler.Config(mode, maxPower, capacity, energy, this.config.averageHeatDemand(),
 				EnergyScheduler.toCoefficientOfPerformance(this.config.estimatedCop()));
 	}
 

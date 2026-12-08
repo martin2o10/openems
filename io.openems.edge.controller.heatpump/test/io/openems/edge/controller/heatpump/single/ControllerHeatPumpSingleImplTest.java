@@ -10,6 +10,7 @@ import io.openems.common.test.TestUtils;
 import io.openems.edge.common.test.AbstractComponentTest.TestCase;
 import io.openems.edge.common.test.DummyComponentManager;
 import io.openems.edge.controller.test.ControllerTest;
+import io.openems.edge.energy.api.test.EnergyScheduleTester;
 import io.openems.edge.heat.api.HeatPumpOperatingState;
 import io.openems.edge.heat.api.HeatPumpProfile.ApplyPower;
 import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAbilities;
@@ -54,6 +55,37 @@ class ControllerHeatPumpSingleImplTest {
 									sut.channel(ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE).getNextValue()
 											.asEnum());
 						}));
+	}
+
+	@Test
+	void energySchedulerOffersOnlyOwnControlForReadOnlyHeatPump() throws Exception {
+		final var clock = TestUtils.createDummyClock();
+		final var heatPump = new DummyManagedHeatPump("heatPump0") //
+				.withAbilities(new HeatPumpAbilities(new ApplyPower.Continuous(800, 3500), 1200, 600)) //
+				.withOperatingState(HeatPumpOperatingState.OFF) //
+				.withActivePower(0) //
+				.withReadOnly(true);
+		final var sut = new ControllerHeatPumpSingleImpl();
+		new ControllerTest(sut) //
+				.addReference("componentManager", new DummyComponentManager(clock)) //
+				.addReference("heatPump", heatPump) //
+				.activate(MyConfig.create() //
+						.setId("ctrlHeatPumpSingle0") //
+						.setMode(Mode.SMART) //
+						.build());
+
+		var config = sut.createEnergySchedulerConfig();
+		assertEquals(Mode.OWN_CONTROL, config.mode());
+		assertEquals(0, config.maxPower());
+		// the storage covers the demand of the period: no additional consumption
+		var tester = EnergyScheduleTester.from(sut.getEnergyScheduleHandler());
+		assertEquals(0, tester.simulatePeriod().ef().getManagedConsumption("ctrlHeatPumpSingle0"));
+
+		// writable: the configured mode and the maximum power are offered
+		heatPump.withReadOnly(false);
+		config = sut.createEnergySchedulerConfig();
+		assertEquals(Mode.SMART, config.mode());
+		assertEquals(3500, config.maxPower());
 	}
 
 	@Test
