@@ -9,21 +9,42 @@ import { ControllerHeatPumpComponent } from "./flat";
  * heavy DI graph, so the pure logic is exercised via the prototype with a stub `this` context, like in the
  * Controller/Heat flat spec.
  */
+/** Access to the protected members of the component that are under test. */
+type FlatInternals = {
+    getChannelAddresses(): ChannelAddress[];
+    onCurrentData(currentData: CurrentData): void;
+    hasChannelValue(channel: string): boolean;
+};
+
+/** The state of the stub `this` context, typed for the assertions. */
+type FlatStub = FlatInternals & {
+    component: EdgeConfig.Component | null;
+    operatingState?: HeatPumpOperatingState | null;
+    stateColor?: string;
+    channelValues?: Record<string, number | boolean | null>;
+};
+
 describe("ControllerHeatPumpComponent", () => {
+    const internals = ControllerHeatPumpComponent.prototype as unknown as FlatInternals;
+
+    function createStub(component: EdgeConfig.Component | null): FlatStub {
+        const stub = Object.create(ControllerHeatPumpComponent.prototype) as FlatStub;
+        stub.component = component;
+        return stub;
+    }
+
     function callGetChannelAddresses(component: EdgeConfig.Component | null): ChannelAddress[] {
-        const stub = { component } as ControllerHeatPumpComponent;
-        return (ControllerHeatPumpComponent.prototype as any).getChannelAddresses.call(stub);
+        return internals.getChannelAddresses.call(createStub(component));
     }
 
     function callOnCurrentData(
         component: EdgeConfig.Component,
         currentData: CurrentData,
     ): { state: HeatPumpOperatingState | null; color: string } {
-        const stub: any = Object.create(ControllerHeatPumpComponent.prototype);
-        stub.component = component;
+        const stub = createStub(component);
         stub.operatingState = null;
         stub.stateColor = "";
-        (ControllerHeatPumpComponent.prototype as any).onCurrentData.call(stub, currentData);
+        internals.onCurrentData.call(stub, currentData);
         return { state: stub.operatingState, color: stub.stateColor };
     }
 
@@ -76,9 +97,8 @@ describe("ControllerHeatPumpComponent", () => {
         });
 
         it("does nothing when component is null", () => {
-            const stub: any = Object.create(ControllerHeatPumpComponent.prototype);
-            stub.component = null;
-            (ControllerHeatPumpComponent.prototype as any).onCurrentData.call(stub, dataWith({}));
+            const stub = createStub(null);
+            internals.onCurrentData.call(stub, dataWith({}));
             expect(stub.operatingState).toBeUndefined();
         });
     });
@@ -86,13 +106,12 @@ describe("ControllerHeatPumpComponent", () => {
     describe("#hasChannelValue()", () => {
         const component = DummyConfig.from(DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0")).components["heatPump0"];
 
-        function callOnCurrentDataWithValues(values: CurrentData["allComponents"]): any {
-            const stub: any = Object.create(ControllerHeatPumpComponent.prototype);
-            stub.component = component;
+        function callOnCurrentDataWithValues(values: CurrentData["allComponents"]): FlatStub {
+            const stub = createStub(component);
             stub.operatingState = null;
             stub.stateColor = "";
             stub.channelValues = {};
-            (ControllerHeatPumpComponent.prototype as any).onCurrentData.call(stub, {
+            internals.onCurrentData.call(stub, {
                 allComponents: values,
             } as CurrentData);
             return stub;
