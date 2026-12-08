@@ -101,7 +101,7 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 			return null;
 		}
 		return new Params(this.id(), this.getActualMode(), this.heatPump.getActivePower().get(), abilities,
-				this.heatPump.isReadOnly());
+				this.heatPump.isReadOnly(), this.antiCycling.isPowerApplied());
 	}
 
 	/**

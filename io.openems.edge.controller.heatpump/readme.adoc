@@ -13,7 +13,7 @@ The estimated COP of the Energy Scheduler is limited to at least 1.0 (configurat
 
 In `SMART` mode the Energy Scheduler chooses per period between `SURPLUS` and `FORCE`, based on a simple storage model (volume between minimum and maximum temperature, constant average heat demand, estimated COP).
 
-The surplus is calculated like for EVSE: a charging storage (`EssDischargePower` < 0) increases the available surplus, so the heat pump competes with the storage charging for surplus.
+The surplus is calculated like for EVSE: a charging storage (`EssDischargePower` < 0) increases the available surplus, so the heat pump competes with the storage charging for surplus. The consumption of a heat pump counts as available surplus only while the Controller requests power from it (`AntiCyclingState` `POWER` or `MIN_RUN_TIME`), not while it runs under its own control.
 
 Without a complete measurement (`GridActivePower`, and `EssDischargePower` if a storage exists) no surplus is distributed; short gaps are bridged for `missingMeasurementCycles` Cycles, then `MeasurementMissing` is set. `FORCE` is not affected.
 

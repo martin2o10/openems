@@ -18,8 +18,15 @@ class PowerDistributionTest {
 		return params(id, mode, activePower, applyPower, false);
 	}
 
+	// power is requested by default, so the consumption counts as surplus
 	private static Params params(String id, Mode mode, Integer activePower, ApplyPower applyPower, boolean readOnly) {
-		return new Params(id, mode, activePower, new HeatPumpAbilities(applyPower, 1200, 600), readOnly);
+		return params(id, mode, activePower, applyPower, readOnly, true);
+	}
+
+	private static Params params(String id, Mode mode, Integer activePower, ApplyPower applyPower, boolean readOnly,
+			boolean powerRequested) {
+		return new Params(id, mode, activePower, new HeatPumpAbilities(applyPower, 1200, 600), readOnly,
+				powerRequested);
 	}
 
 	private static final ApplyPower CONTINUOUS = new ApplyPower.Continuous(800, 3500);
@@ -33,6 +40,20 @@ class PowerDistributionTest {
 		assertEquals(3000, SurplusDistribution.calculateSurplus(params, -1500, -500));
 		// Own-control consumption of heat pump 1 is not taken as surplus
 		assertEquals(0, SurplusDistribution.calculateSurplus(params, 2500, 0));
+	}
+
+	@Test
+	void ownControlConsumptionIsNotSurplus() {
+		// heat pump runs with 3 kW under its own control, grid buy 500 W, no PV
+		var ownControl = List.of(params("0", Mode.SURPLUS, 3000, CONTINUOUS, false, false));
+		var result = PowerDistribution.calculate(ownControl, 500, 0);
+
+		assertEquals(0, result.surplus());
+		assertEquals(HeatPumpAction.OWN_CONTROL, result.actions().get("0"));
+
+		// the same consumption requested by the Controller is taken as surplus
+		var requested = List.of(params("0", Mode.SURPLUS, 3000, CONTINUOUS, false, true));
+		assertEquals(2500, PowerDistribution.calculate(requested, 500, 0).surplus());
 	}
 
 	@Test
