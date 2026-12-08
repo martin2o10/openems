@@ -1,8 +1,8 @@
 package io.openems.edge.heat.broetje.neo;
 
 import static io.openems.common.utils.FunctionUtils.doNothing;
-import static io.openems.edge.bridge.modbus.api.ElementToChannelConverters.SCALE_FACTOR_2;
-import static io.openems.edge.bridge.modbus.api.ElementToChannelConverters.SCALE_FACTOR_3;
+import static io.openems.edge.bridge.modbus.api.ElementToChannelConverter.SCALE_FACTOR_2;
+import static io.openems.edge.bridge.modbus.api.ElementToChannelConverter.SCALE_FACTOR_3;
 import static io.openems.edge.common.channel.ChannelUtils.setValue;
 import static io.openems.edge.meter.api.ElectricityMeter.calculatePhasesFromActivePower;
 import static org.osgi.service.component.annotations.ReferenceCardinality.MANDATORY;
