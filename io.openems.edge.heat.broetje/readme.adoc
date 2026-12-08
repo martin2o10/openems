@@ -63,6 +63,15 @@ This bundle integrates Broetje BLW NEO heat pumps (e.g. BLW NEO 12 B) with the N
 ** if no valid read happened for 30 s, the heat pump is not available: `getHeatPumpAbilities()` returns null, so Controllers stop controlling it
 ** once it is available again (and after start-up), the first write is the own-control fallback (register 125 = 0, register 150 = 0); Controller actions follow only after this write was confirmed for both the power setpoint and the release
 
+=== Before using write mode
+
+Write mode (`readOnly` disabled) is not verified on a real device yet. Before enabling it, check on the device:
+
+* Register 125 = 0 with demand profile 3: it is unclear whether this means "no request" or a power limit of 0 W.
+* Unit of register 125: the driver writes W; confirm that the device interprets the value in W.
+* Device settings: the PV selection has to be set to Modbus and "FU Soll Extern" has to be enabled (disabled by factory default).
+* Behavior when writes stop: no configurable master timeout was found in the device menu, so it is unclear how long the device keeps the last setpoint.
+
 === Verified Device Behavior
 
 Measured on a BLW NEO 12 B with NEO-RKM in read-only mode (measurement window 10 minutes):
