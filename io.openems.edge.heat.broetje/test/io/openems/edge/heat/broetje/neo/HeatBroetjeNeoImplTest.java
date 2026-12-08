@@ -400,13 +400,15 @@ class HeatBroetjeNeoImplTest {
 				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(2000, false))));
 		assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
 
-		// values stay valid for 20 s, the write is still unconfirmed: no new
-		// Result is calculated, so nothing piles up
+		// values stay valid for 20 s, the write is still unconfirmed: it is
+		// discarded after the pending timeout (5 s) and replaced by the current
+		// value in the next slot, so at most one write per slot is queued
 		for (var i = 0; i < 4; i++) {
+			clearWriteValues(sut);
 			test.next(new TestCase() //
 					.timeleap(clock, 5, ChronoUnit.SECONDS) //
 					.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3000, false))));
-			assertEquals(Optional.of(2000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
+			assertEquals(Optional.of(3000), writeValue(sut, HeatBroetjeNeo.ChannelId.POWER_SETPOINT));
 		}
 
 		// then the Channels are invalidated; the watchdog counts from the last
@@ -577,9 +579,8 @@ class HeatBroetjeNeoImplTest {
 		// failure for register 125
 		sut.onWriteExecuted(Group.RELEASE, ExecuteState.OK);
 
-		// register 125 is not written again before the pending timeout; keep-alive
-		// slots contain only the release
-		for (var second = 11; second < 40; second++) {
+		// register 125 is not written again before the pending timeout (5 s)
+		for (var second = 11; second < 15; second++) {
 			clock.leap(1, ChronoUnit.SECONDS);
 			sut.apply(new HeatPumpAction.Power(2000, false));
 			var writes = writes(sut);
@@ -589,7 +590,7 @@ class HeatBroetjeNeoImplTest {
 			}
 		}
 
-		// after the pending timeout (30 s) register 125 is written again
+		// after the pending timeout (5 s) register 125 is written again
 		clock.leap(1, ChronoUnit.SECONDS);
 		sut.apply(new HeatPumpAction.Power(2000, false));
 		assertEquals(2000, writes(sut).get(0));
