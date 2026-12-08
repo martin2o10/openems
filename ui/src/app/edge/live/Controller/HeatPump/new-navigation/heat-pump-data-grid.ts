@@ -5,14 +5,10 @@ import { ComponentsBaseModule } from "src/app/shared/components/components.modul
 import { Converter } from "src/app/shared/components/shared/converter";
 import { Filter } from "src/app/shared/components/shared/filter";
 import { OeFormlyField } from "src/app/shared/components/shared/oe-formly-component";
-import { EdgeConfig, Utils } from "src/app/shared/shared";
-import { CONVERT_BOOLEAN_TO_ON_OFF, CONVERT_COP, CONVERT_DEMAND_TO_LABEL, CONVERT_FAULT_TO_LABEL, CONVERT_OPERATING_MODE_TO_LABEL, CONVERT_THOUSANDTH_TO_PERCENT, isHeatBroetjeNeo, } from "../shared/shared";
+import { EdgeConfig } from "src/app/shared/shared";
+import { CONVERT_BOOLEAN_TO_ON_OFF, CONVERT_COP, CONVERT_DEMAND_TO_LABEL, CONVERT_FAULT_TO_LABEL, CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS, CONVERT_HEAT_PUMP_POWER_TO_KILOWATT, CONVERT_OPERATING_MODE_TO_LABEL, CONVERT_THOUSANDTH_TO_PERCENT, isHeatBroetjeNeo, } from "../shared/shared";
 
 export type HeatPumpValueConverter = NonNullable<OeFormlyField.ChannelLine["converter"]>;
-
-/** Null-safe variant of {@link Utils.CONVERT_TO_KILO_WATTHOURS} */
-const CONVERT_TO_KILO_WATTHOURS: HeatPumpValueConverter = (value) =>
-    value == null ? "-" : Utils.CONVERT_TO_KILO_WATTHOURS(value);
 
 export type HeatPumpDataField = {
     /** Translated label of the field */
@@ -88,14 +84,14 @@ export class ControllerHeatPumpDataGridComponent implements OnInit {
         });
 
         const powerAndEnergy: HeatPumpDataField[] = [
-            field("HEAT_PUMP.THERMAL_POWER", "ThermalPower", Utils.CONVERT_WATT_TO_KILOWATT),
-            field("HEAT_PUMP.ELECTRIC_POWER", "ActivePower", Utils.CONVERT_WATT_TO_KILOWATT),
+            field("HEAT_PUMP.THERMAL_POWER", "ThermalPower", CONVERT_HEAT_PUMP_POWER_TO_KILOWATT),
+            field("HEAT_PUMP.ELECTRIC_POWER", "ActivePower", CONVERT_HEAT_PUMP_POWER_TO_KILOWATT),
             field("HEAT_PUMP.COP", "CoefficientOfPerformance", CONVERT_COP),
-            field("HEAT_PUMP.CONSUMPTION_ENERGY", "ActiveConsumptionEnergy", CONVERT_TO_KILO_WATTHOURS),
+            field("HEAT_PUMP.CONSUMPTION_ENERGY", "ActiveConsumptionEnergy", CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS),
             field(
                 "HEAT_PUMP.REMAINING_HEAT_ENERGY",
                 "RemainingHeatEnergy",
-                Utils.CONVERT_TO_WATTHOURS,
+                Converter.CONVERT_TO_WATTHOURS(),
                 Filter.NOT_NULL_OR_UNDEFINED,
             ),
         ];
@@ -109,11 +105,27 @@ export class ControllerHeatPumpDataGridComponent implements OnInit {
 
         if (isHeatBroetjeNeo(component)) {
             powerAndEnergy.push(
-                field("HEAT_PUMP.ENERGY.THERMAL_HEATING", "ThermalEnergyHeating", CONVERT_TO_KILO_WATTHOURS),
-                field("HEAT_PUMP.ENERGY.ELECTRIC_HEATING", "ElectricEnergyHeating", CONVERT_TO_KILO_WATTHOURS),
-                field("HEAT_PUMP.ENERGY.THERMAL_DHWS", "ThermalEnergyDhws", CONVERT_TO_KILO_WATTHOURS),
-                field("HEAT_PUMP.ENERGY.ELECTRIC_DHWS", "ElectricEnergyDhws", CONVERT_TO_KILO_WATTHOURS),
-                field("HEAT_PUMP.ENERGY.THERMAL_TOTAL", "ThermalEnergyTotal", CONVERT_TO_KILO_WATTHOURS),
+                field(
+                    "HEAT_PUMP.ENERGY.THERMAL_HEATING",
+                    "ThermalEnergyHeating",
+                    CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS,
+                ),
+                field(
+                    "HEAT_PUMP.ENERGY.ELECTRIC_HEATING",
+                    "ElectricEnergyHeating",
+                    CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS,
+                ),
+                field("HEAT_PUMP.ENERGY.THERMAL_DHWS", "ThermalEnergyDhws", CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS),
+                field(
+                    "HEAT_PUMP.ENERGY.ELECTRIC_DHWS",
+                    "ElectricEnergyDhws",
+                    CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS,
+                ),
+                field(
+                    "HEAT_PUMP.ENERGY.THERMAL_TOTAL",
+                    "ThermalEnergyTotal",
+                    CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS,
+                ),
             );
 
             temperatures.push(

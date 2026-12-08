@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnDestroy } from "@angular/core";
 import { Subscription } from "rxjs";
+import { CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS, CONVERT_HEAT_PUMP_POWER_TO_KILOWATT, } from "src/app/edge/live/Controller/HeatPump/shared/shared";
 import { AbstractFlatWidget } from "src/app/shared/components/flat/abstract-flat-widget";
-import { ChannelAddress, Utils } from "src/app/shared/shared";
+import { ChannelAddress } from "src/app/shared/shared";
 
 @Component({
     selector: "controller-heatpump-history-widget",
@@ -11,7 +12,8 @@ import { ChannelAddress, Utils } from "src/app/shared/shared";
 })
 export class ControllerHeatPumpHistoryFlatComponent extends AbstractFlatWidget implements OnDestroy {
     protected consumptionEnergy: number | null = null;
-    protected readonly CONVERT_TO_KILO_WATTHOURS = Utils.CONVERT_TO_KILO_WATTHOURS;
+    protected readonly CONVERT_WATT_TO_KILOWATT = CONVERT_HEAT_PUMP_POWER_TO_KILOWATT;
+    protected readonly CONVERT_TO_KILO_WATTHOURS = CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS;
     private historyPeriodSubscription: Subscription | null = null;
 
     public override ngOnDestroy(): void {

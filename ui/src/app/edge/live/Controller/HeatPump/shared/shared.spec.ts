@@ -7,7 +7,7 @@ import { TestingUtils } from "src/app/shared/components/shared/testing/utils.spe
 import { ChannelAddress, EdgeConfig } from "src/app/shared/shared";
 import { Language } from "src/app/shared/type/language";
 import heatPumpEn from "../i18n/en.json";
-import { CONVERT_BOOLEAN_TO_ON_OFF, CONVERT_COP, CONVERT_DEMAND_TO_LABEL, CONVERT_FAULT_TO_LABEL, CONVERT_OPERATING_MODE_TO_LABEL, CONVERT_OPERATING_STATE_TO_LABEL, CONVERT_THOUSANDTH_TO_PERCENT, Demand, FACTORY_ID_HEAT_BROETJE_NEO, getFlatChannelAddresses, getModalChannelAddresses, getOperatingStateColor, HeatPumpOperatingState, isHeatBroetjeNeo, OperatingMode, SharedControllerHeatPump, } from "./shared";
+import { CONVERT_BOOLEAN_TO_ON_OFF, CONVERT_COP, CONVERT_DEMAND_TO_LABEL, CONVERT_FAULT_TO_LABEL, CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS, CONVERT_HEAT_PUMP_POWER_TO_KILOWATT, CONVERT_OPERATING_MODE_TO_LABEL, CONVERT_OPERATING_STATE_TO_LABEL, CONVERT_THOUSANDTH_TO_PERCENT, Demand, FACTORY_ID_HEAT_BROETJE_NEO, getFlatChannelAddresses, getModalChannelAddresses, getOperatingStateColor, HeatPumpOperatingState, isHeatBroetjeNeo, OperatingMode, SharedControllerHeatPump, } from "./shared";
 
 describe("SharedControllerHeatPump", () => {
     let translate: TranslateService;
@@ -121,6 +121,43 @@ describe("SharedControllerHeatPump", () => {
             expect(CONVERT_COP(null)).toBe("-");
             // e.g. German uses a comma as decimal separator
             expect(formatNumber(3.5, "de", "1.0-1")).toBe("3,5");
+        });
+    });
+
+    describe("power and energy converters", () => {
+        let previousLanguage: string | undefined;
+
+        beforeEach(() => {
+            previousLanguage = localStorage.LANGUAGE;
+            localStorage.LANGUAGE = "de";
+        });
+
+        afterEach(() => {
+            localStorage.LANGUAGE = previousLanguage;
+        });
+
+        it("CONVERT_HEAT_PUMP_POWER_TO_KILOWATT converts W to kW with one decimal place", () => {
+            expect(CONVERT_HEAT_PUMP_POWER_TO_KILOWATT(1234)).toBe("1,2 kW");
+            expect(CONVERT_HEAT_PUMP_POWER_TO_KILOWATT(1500)).toBe("1,5 kW");
+            expect(CONVERT_HEAT_PUMP_POWER_TO_KILOWATT(12_345)).toBe("12,3 kW");
+            expect(CONVERT_HEAT_PUMP_POWER_TO_KILOWATT(3000)).toBe("3 kW");
+            expect(CONVERT_HEAT_PUMP_POWER_TO_KILOWATT(0)).toBe("0 kW");
+            expect(CONVERT_HEAT_PUMP_POWER_TO_KILOWATT(-500)).toBe("0 kW");
+            expect(CONVERT_HEAT_PUMP_POWER_TO_KILOWATT(null)).toBe("-");
+        });
+
+        it("CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS converts Wh to kWh with one decimal place", () => {
+            expect(CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS(1500)).toBe("1,5 kWh");
+            expect(CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS(1_234_000)).toBe("1.234 kWh");
+            expect(CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS(5_050)).toBe("5,1 kWh");
+            expect(CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS(0)).toBe("0 kWh");
+            expect(CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS(null)).toBe("-");
+        });
+
+        it("uses the English locale if selected", () => {
+            localStorage.LANGUAGE = "en";
+            expect(CONVERT_HEAT_PUMP_POWER_TO_KILOWATT(1234)).toBe("1.2 kW");
+            expect(CONVERT_HEAT_PUMP_ENERGY_TO_KILOWATTHOURS(1_234_000)).toBe("1,234 kWh");
         });
     });
 
