@@ -7,42 +7,17 @@
       }
     </ion-buttons>
     <div class="ion-padding-horizontal ion-padding-top">
-      <ion-segment [value]="selectedTab" (ionChange)="setTab($event)">
-        <ion-segment-button value="temperatures">
-          <ion-label>{{ "HEAT_PUMP.HISTORY.TEMPERATURES" | translate }}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="powerEnergy">
-          <ion-label>{{ "HEAT_PUMP.HISTORY.POWER_AND_ENERGY" | translate }}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="cop">
-          <ion-label>{{ "HEAT_PUMP.HISTORY.COP" | translate }}</ion-label>
-        </ion-segment-button>
-      </ion-segment>
+      <oe-controller-heatpump-history-tabs [(selectedTab)]="selectedTab"></oe-controller-heatpump-history-tabs>
     </div>
     @switch (selectedTab) {
       @case ("temperatures") {
-        <oe-controller-heatpump-temperatures-chart
-          [isOnlyChart]="true"
-          [customChartHeightPercentage]="CHART_HEIGHT_PERCENTAGE"
-          [chartTitle]="component.alias"
-          [component]="component"
-        ></oe-controller-heatpump-temperatures-chart>
+        <oe-controller-heatpump-temperatures-chart [isOnlyChart]="true" [customChartHeightPercentage]="CHART_HEIGHT_PERCENTAGE" [chartTitle]="component.alias" [component]="component"></oe-controller-heatpump-temperatures-chart>
       }
       @case ("powerEnergy") {
-        <oe-controller-heatpump-power-energy-chart
-          [isOnlyChart]="true"
-          [customChartHeightPercentage]="CHART_HEIGHT_PERCENTAGE"
-          [chartTitle]="component.alias"
-          [component]="component"
-        ></oe-controller-heatpump-power-energy-chart>
+        <oe-controller-heatpump-power-energy-chart [isOnlyChart]="true" [customChartHeightPercentage]="CHART_HEIGHT_PERCENTAGE" [chartTitle]="component.alias" [component]="component"></oe-controller-heatpump-power-energy-chart>
       }
       @case ("cop") {
-        <oe-controller-heatpump-cop-chart
-          [isOnlyChart]="true"
-          [customChartHeightPercentage]="CHART_HEIGHT_PERCENTAGE"
-          [chartTitle]="component.alias"
-          [component]="component"
-        ></oe-controller-heatpump-cop-chart>
+        <oe-controller-heatpump-cop-chart [isOnlyChart]="true" [customChartHeightPercentage]="CHART_HEIGHT_PERCENTAGE" [chartTitle]="component.alias" [component]="component"></oe-controller-heatpump-cop-chart>
       }
     }
   </oe-navigation-view>
