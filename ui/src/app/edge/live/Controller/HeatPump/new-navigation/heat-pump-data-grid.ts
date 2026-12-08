@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, Input } from "@angular/core";
+import { IonicModule } from "@ionic/angular";
 import { TranslateService } from "@ngx-translate/core";
 import { ComponentsBaseModule } from "src/app/shared/components/components.module";
 import { Converter } from "src/app/shared/components/shared/converter";
@@ -58,7 +59,7 @@ export type HeatPumpDataSection = {
     ],
     standalone: true,
     changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [ComponentsBaseModule],
+    imports: [IonicModule, ComponentsBaseModule],
 })
 export class ControllerHeatPumpDataGridComponent implements OnInit {
     @Input({ required: true }) public component!: EdgeConfig.Component;
