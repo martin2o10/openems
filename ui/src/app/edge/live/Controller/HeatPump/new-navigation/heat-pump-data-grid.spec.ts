@@ -22,7 +22,14 @@ describe("ControllerHeatPumpDataGridComponent", () => {
 
     describe("Broetje BLW NEO", () => {
         it("+getSections() returns the three thematic cards", () => {
-            const component = new EdgeConfig.Component("heatPump0", "Broetje BLW NEO", true, false, "Heat.Broetje.Neo", {});
+            const component = new EdgeConfig.Component(
+                "heatPump0",
+                "Broetje BLW NEO",
+                true,
+                false,
+                "Heat.Broetje.Neo",
+                {},
+            );
             const sections = getSections(component);
 
             expect(sections.map((section) => section.title)).toEqual(["Power & energy", "Temperatures", "Operation"]);
@@ -61,11 +68,18 @@ describe("ControllerHeatPumpDataGridComponent", () => {
         });
 
         it("+getSections() appends optional registers to the matching cards", () => {
-            const component = new EdgeConfig.Component("heatPump0", "Broetje BLW NEO", true, false, "Heat.Broetje.Neo", {
-                readPressures: true,
-                readSourceTemperatures: true,
-                readOperatingHours: true,
-            });
+            const component = new EdgeConfig.Component(
+                "heatPump0",
+                "Broetje BLW NEO",
+                true,
+                false,
+                "Heat.Broetje.Neo",
+                {
+                    readPressures: true,
+                    readSourceTemperatures: true,
+                    readOperatingHours: true,
+                },
+            );
             const sections = getSections(component);
 
             expect(toNameAndChannel(sections[1].fields).slice(-2)).toEqual([
@@ -82,9 +96,17 @@ describe("ControllerHeatPumpDataGridComponent", () => {
         });
 
         it("+getSections() uses converting field converters", () => {
-            const component = new EdgeConfig.Component("heatPump0", "Broetje BLW NEO", true, false, "Heat.Broetje.Neo", {});
+            const component = new EdgeConfig.Component(
+                "heatPump0",
+                "Broetje BLW NEO",
+                true,
+                false,
+                "Heat.Broetje.Neo",
+                {},
+            );
             const fields = getSections(component).flatMap((section) => section.fields);
-            const byChannel = (channelId: string) => fields.find((field) => field.channel === "heatPump0/" + channelId);
+            const byChannel = (channelId: string) =>
+                fields.find((field) => field.channel === "heatPump0/" + channelId)!;
 
             expect(fields.every((field) => typeof field.converter === "function")).toBeTrue();
             // Formatting is locale-aware; tests run with the default language (German)
@@ -100,9 +122,16 @@ describe("ControllerHeatPumpDataGridComponent", () => {
         });
 
         it("+getSections() filters the remaining heat energy field to non-null values", () => {
-            const component = new EdgeConfig.Component("heatPump0", "Broetje BLW NEO", true, false, "Heat.Broetje.Neo", {});
+            const component = new EdgeConfig.Component(
+                "heatPump0",
+                "Broetje BLW NEO",
+                true,
+                false,
+                "Heat.Broetje.Neo",
+                {},
+            );
             const fields = getSections(component).flatMap((section) => section.fields);
-            const remainingHeatEnergy = fields.find((field) => field.channel === "heatPump0/RemainingHeatEnergy");
+            const remainingHeatEnergy = fields.find((field) => field.channel === "heatPump0/RemainingHeatEnergy")!;
 
             expect(remainingHeatEnergy.filter).toBeDefined();
             expect(remainingHeatEnergy.filter!(500)).toBeTrue();
