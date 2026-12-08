@@ -1,5 +1,6 @@
 package io.openems.edge.controller.heatpump.single;
 
+import static io.openems.common.utils.FunctionUtils.doNothing;
 import static io.openems.edge.common.channel.ChannelUtils.setValue;
 import static io.openems.edge.energy.api.handler.RescheduleMode.OPTIMIZE_CURRENT_PERIOD;
 
@@ -109,6 +110,7 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 		}
 		case EdgeEventConstants.TOPIC_CYCLE_AFTER_CONTROLLERS ->
 			setValue(this, ControllerHeatPumpSingle.ChannelId.NOT_EVALUATED_BY_CLUSTER, !this.evaluatedByCluster);
+		default -> doNothing();
 		}
 	}
 

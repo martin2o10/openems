@@ -366,6 +366,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		switch (event.getTopic()) {
 		case EdgeEventConstants.TOPIC_CYCLE_AFTER_PROCESS_IMAGE -> this.onAfterProcessImage();
 		case EdgeEventConstants.TOPIC_CYCLE_BEFORE_WRITE -> this.onBeforeWrite();
+		default -> doNothing();
 		}
 	}
 

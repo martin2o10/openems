@@ -1,5 +1,6 @@
 package io.openems.edge.simulator.heatpump;
 
+import static io.openems.common.utils.FunctionUtils.doNothing;
 import static io.openems.edge.common.channel.ChannelUtils.setValue;
 import static org.osgi.service.component.annotations.ReferenceCardinality.OPTIONAL;
 import static org.osgi.service.component.annotations.ReferencePolicy.DYNAMIC;
@@ -115,6 +116,7 @@ public class SimulatorHeatPumpImpl extends AbstractOpenemsComponent implements S
 		case EdgeEventConstants.TOPIC_CYCLE_BEFORE_PROCESS_IMAGE -> this.simulate();
 		case EdgeEventConstants.TOPIC_CYCLE_AFTER_PROCESS_IMAGE ->
 			this.calculateConsumptionEnergy.update(this.getActivePower().get());
+		default -> doNothing();
 		}
 	}
 
