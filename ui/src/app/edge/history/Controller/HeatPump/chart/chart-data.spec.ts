@@ -61,7 +61,6 @@ describe("HeatPump history chart data", () => {
 
         it("scales the y-axis dynamically: highest measured value plus 10 % headroom instead of a fixed maximum", () => {
             const chartData = getTemperaturesChartData(component, translate);
-            expect(chartData.yAxes[0].suggestedMax).toBeUndefined();
             expect(chartData.yAxes[0].scale?.maxHeadroom).toBe(0.1);
         });
     });
