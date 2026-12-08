@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { TranslateService } from "@ngx-translate/core";
-import { AbstractHistoryChart } from "src/app/shared/components/chart/abstracthistorychart";
 import { EdgeConfig } from "src/app/shared/shared";
 import { AssertionUtils } from "src/app/shared/utils/assertions/assertions.utils";
 import { HistoryUtils } from "src/app/shared/utils/utils";
+import { AbstractHeatPumpChart } from "./abstract-heat-pump-chart";
 import { getPowerEnergyChartData } from "./chart-data";
 
 @Component({
@@ -12,7 +12,7 @@ import { getPowerEnergyChartData } from "./chart-data";
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false,
 })
-export class PowerEnergyChartComponent extends AbstractHistoryChart {
+export class PowerEnergyChartComponent extends AbstractHeatPumpChart {
     protected static getChartData(
         component: EdgeConfig.Component | undefined,
         translate: TranslateService,
@@ -23,14 +23,7 @@ export class PowerEnergyChartComponent extends AbstractHistoryChart {
     }
 
     protected override getChartData(): HistoryUtils.ChartData {
-        const edge = this.edge ?? this.service.currentEdge();
-        AssertionUtils.assertIsDefined(edge);
-
-        const config = this.config ?? edge.getCurrentConfig();
-        AssertionUtils.assertIsDefined(config);
-
-        const component = this.component ?? config.getComponentSafely(this.route.snapshot.params.componentId);
-        AssertionUtils.assertIsDefined(component);
+        const component = this.getHeatPumpComponent();
 
         return PowerEnergyChartComponent.getChartData(component, this.translate, this.chartType);
     }

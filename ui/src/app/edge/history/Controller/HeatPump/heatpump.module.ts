@@ -10,11 +10,20 @@ import { PowerEnergyChartComponent } from "./chart/power-energy-chart";
 import { TemperaturesChartComponent } from "./chart/temperatures-chart";
 import { ControllerHeatPumpHistoryFlatComponent } from "./flat/flat";
 import { ControllerHeatPumpOverviewComponent } from "./overview/overview";
+import { ControllerHeatPumpHistoryTabsComponent } from "./tabs/history-tabs";
 
 // NOTE: translations are registered by the imported ControllerHeatPumpModule
 
 @NgModule({
-    imports: [BrowserModule, CommonModule, IonicModule, SharedModule, TranslateModule, ControllerHeatPumpModule],
+    imports: [
+        BrowserModule,
+        CommonModule,
+        IonicModule,
+        SharedModule,
+        TranslateModule,
+        ControllerHeatPumpModule,
+        ControllerHeatPumpHistoryTabsComponent,
+    ],
     declarations: [
         TemperaturesChartComponent,
         PowerEnergyChartComponent,
