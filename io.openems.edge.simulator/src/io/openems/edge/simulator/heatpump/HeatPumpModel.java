@@ -105,6 +105,32 @@ class HeatPumpModel {
 
 	private int decidePower(Integer targetActivePower, Integer activePowerLimit, boolean force) {
 		var p = this.parameters;
+		var desired = this.constrainPower(this.desiredPower(targetActivePower, force), activePowerLimit);
+		if (activePowerLimit != null && activePowerLimit <= 0) {
+			// external lock (e.g. grid operator): report BLOCKED, not OFF
+			this.operatingState = HeatPumpOperatingState.BLOCKED;
+			return 0;
+		}
+		if (desired > 0 && !this.running && this.offTime < p.minOffTime()) {
+			this.operatingState = HeatPumpOperatingState.BLOCKED;
+			return 0;
+		}
+		this.operatingState = desired > 0 //
+				? HeatPumpOperatingState.SPACE_HEATING //
+				: HeatPumpOperatingState.OFF;
+		return Math.min(desired, p.maxPower());
+	}
+
+	/**
+	 * Power wanted by the own control and the requested power, without the
+	 * constraints of the device.
+	 *
+	 * @param targetActivePower the requested power [W]; null for own control
+	 * @param force             is the request forced?
+	 * @return the desired power [W]
+	 */
+	private int desiredPower(Integer targetActivePower, boolean force) {
+		var p = this.parameters;
 		var comfortDemand = this.running //
 				? this.storageTemperature < p.targetTemperature() //
 				: this.storageTemperature < p.targetTemperature() - p.hysteresis();
@@ -125,32 +151,27 @@ class HeatPumpModel {
 		var ceiling = targetActivePower != null && !force //
 				? p.targetTemperature() //
 				: p.maxStorageTemperature();
-		if (this.storageTemperature >= ceiling) {
-			desired = 0;
-		}
-		if (this.running && this.runTime < p.minRunTime() && desired < p.minPower()
+		return this.storageTemperature >= ceiling ? 0 : desired;
+	}
+
+	/**
+	 * Applies the minimum run time, the external limit and the minimum power.
+	 *
+	 * @param desired          the desired power [W]
+	 * @param activePowerLimit the external limit [W]; null for no limit
+	 * @return the constrained power [W]
+	 */
+	private int constrainPower(int desired, Integer activePowerLimit) {
+		var p = this.parameters;
+		var result = desired;
+		if (this.running && this.runTime < p.minRunTime() && result < p.minPower()
 				&& this.storageTemperature < p.maxStorageTemperature()) {
-			desired = p.minPower();
+			result = p.minPower();
 		}
 		if (activePowerLimit != null) {
-			desired = Math.min(desired, Math.max(0, activePowerLimit));
+			result = Math.min(result, Math.max(0, activePowerLimit));
 		}
-		if (desired < p.minPower()) {
-			desired = 0;
-		}
-		if (activePowerLimit != null && activePowerLimit <= 0) {
-			// external lock (e.g. grid operator): report BLOCKED, not OFF
-			this.operatingState = HeatPumpOperatingState.BLOCKED;
-			return 0;
-		}
-		if (desired > 0 && !this.running && this.offTime < p.minOffTime()) {
-			this.operatingState = HeatPumpOperatingState.BLOCKED;
-			return 0;
-		}
-		this.operatingState = desired > 0 //
-				? HeatPumpOperatingState.SPACE_HEATING //
-				: HeatPumpOperatingState.OFF;
-		return Math.min(desired, p.maxPower());
+		return result < p.minPower() ? 0 : result;
 	}
 
 	private void applyPower(int power, long seconds) {

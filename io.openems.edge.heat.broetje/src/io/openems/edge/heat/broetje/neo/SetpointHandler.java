@@ -191,39 +191,51 @@ public class SetpointHandler {
 		var releaseDue = release.pending == null && !matchesRelease(releaseTarget, release.confirmed);
 
 		var power = this.states.get(Group.POWER);
-		var powerTarget = new Result(target.powerSetpoint(), null, null);
-		var powerWrite = powerTarget;
-		var powerDue = false;
-		if (power.pending == null) {
-			if (power.confirmed == null) {
-				powerDue = true;
-			} else if (!powerTarget.equals(power.confirmed)) {
-				powerDue = this.lastPowerWrite == null || !now.isBefore(this.lastPowerWrite.plus(this.writeInterval));
-				if (!powerDue) {
-					// throttled: a slot repeats the confirmed power setpoint
-					powerWrite = power.confirmed;
-				}
-			}
-		}
+		var powerWrite = this.nextPowerWrite(now, power, new Result(target.powerSetpoint(), null, null));
 		var writePower = power.pending == null;
 		var writeRelease = release.pending == null;
-		if (!writePower && !writeRelease || !keepAliveDue && !releaseDue && !powerDue) {
+		if (!writePower && !writeRelease || !keepAliveDue && !releaseDue && !powerWrite.due()) {
 			return null;
 		}
 
 		this.lastSlot = now;
 		if (writePower) {
-			power.pending = powerWrite;
-			power.pendingSince = now;
+			startPending(power, powerWrite.value(), now);
 		}
 		if (writeRelease) {
-			release.pending = releaseTarget;
-			release.pendingSince = now;
+			startPending(release, releaseTarget, now);
 		}
 		return new Result(//
-				writePower ? powerWrite.powerSetpoint() : null, //
+				writePower ? powerWrite.value().powerSetpoint() : null, //
 				writeRelease ? releaseTarget.gridOperatorReleaseValue() : null, //
 				writeRelease ? releaseTarget.gridOperatorReleaseActivate() : null);
+	}
+
+	/**
+	 * The power setpoint to write in a slot.
+	 *
+	 * @param value the {@link Result} with the power setpoint
+	 * @param due   is the write due (changed or unknown setpoint)?
+	 */
+	private record PowerWrite(Result value, boolean due) {
+	}
+
+	private PowerWrite nextPowerWrite(Instant now, GroupState power, Result powerTarget) {
+		if (power.pending != null || power.confirmed == null) {
+			// an unknown setpoint is due; a pending one is not written at all
+			return new PowerWrite(powerTarget, power.pending == null);
+		}
+		if (powerTarget.equals(power.confirmed)) {
+			return new PowerWrite(powerTarget, false);
+		}
+		var due = this.lastPowerWrite == null || !now.isBefore(this.lastPowerWrite.plus(this.writeInterval));
+		// throttled: a slot repeats the confirmed power setpoint
+		return new PowerWrite(due ? powerTarget : power.confirmed, due);
+	}
+
+	private static void startPending(GroupState state, Result value, Instant now) {
+		state.pending = value;
+		state.pendingSince = now;
 	}
 
 	/**

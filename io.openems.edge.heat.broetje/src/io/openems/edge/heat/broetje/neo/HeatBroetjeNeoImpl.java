@@ -18,6 +18,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 import org.osgi.service.component.ComponentContext;
 import org.osgi.service.component.annotations.Activate;
@@ -301,69 +302,60 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		elements.add(m(HeatBroetjeNeo.ChannelId.FLOW_TEMPERATURE, new SignedWordElement(12), TEMPERATURE));
 		elements.add(m(HeatBroetjeNeo.ChannelId.RETURN_TEMPERATURE, new SignedWordElement(13), TEMPERATURE));
 		elements.add(m(Heat.ChannelId.TEMPERATURE, new SignedWordElement(14), TEMPERATURE));
-		if (config.readSourceTemperatures()) {
-			elements.add(m(HeatBroetjeNeo.ChannelId.SOURCE_FLOW_TEMPERATURE, new SignedWordElement(15), TEMPERATURE));
-			elements.add(m(HeatBroetjeNeo.ChannelId.SOURCE_RETURN_TEMPERATURE, new SignedWordElement(16), TEMPERATURE));
-		} else {
-			elements.add(new DummyRegisterElement(15, 16));
-		}
-		if (config.readRefrigerantTemperatures()) {
-			elements.add(m(HeatBroetjeNeo.ChannelId.SUCTION_GAS_TEMPERATURE, new SignedWordElement(17), TEMPERATURE));
-			elements.add(m(HeatBroetjeNeo.ChannelId.EVAPORATION_TEMPERATURE, new SignedWordElement(18), TEMPERATURE));
-			elements.add(m(HeatBroetjeNeo.ChannelId.CONDENSATION_TEMPERATURE, new SignedWordElement(19), TEMPERATURE));
-			elements.add(m(HeatBroetjeNeo.ChannelId.HOT_GAS_TEMPERATURE, new SignedWordElement(20), TEMPERATURE));
-		} else {
-			elements.add(new DummyRegisterElement(17, 20));
-		}
-		if (config.readPressures()) {
-			elements.add(m(HeatBroetjeNeo.ChannelId.PRESSURE_1, new SignedWordElement(21)));
-			elements.add(m(HeatBroetjeNeo.ChannelId.PRESSURE_2, new SignedWordElement(22)));
-		} else {
-			elements.add(new DummyRegisterElement(21, 22));
-		}
-		if (config.readPumpFlags()) {
-			elements.add(m(HeatBroetjeNeo.ChannelId.PUMP_1_ACTIVE, new SignedWordElement(23), FLAG));
-			elements.add(m(HeatBroetjeNeo.ChannelId.PUMP_2_ACTIVE, new SignedWordElement(24), FLAG));
-		} else {
-			elements.add(new DummyRegisterElement(23, 24));
-		}
+		addOptional(elements, config.readSourceTemperatures(), 15, 16, () -> List.of(//
+				m(HeatBroetjeNeo.ChannelId.SOURCE_FLOW_TEMPERATURE, new SignedWordElement(15), TEMPERATURE), //
+				m(HeatBroetjeNeo.ChannelId.SOURCE_RETURN_TEMPERATURE, new SignedWordElement(16), TEMPERATURE)));
+		addOptional(elements, config.readRefrigerantTemperatures(), 17, 20, () -> List.of(//
+				m(HeatBroetjeNeo.ChannelId.SUCTION_GAS_TEMPERATURE, new SignedWordElement(17), TEMPERATURE), //
+				m(HeatBroetjeNeo.ChannelId.EVAPORATION_TEMPERATURE, new SignedWordElement(18), TEMPERATURE), //
+				m(HeatBroetjeNeo.ChannelId.CONDENSATION_TEMPERATURE, new SignedWordElement(19), TEMPERATURE), //
+				m(HeatBroetjeNeo.ChannelId.HOT_GAS_TEMPERATURE, new SignedWordElement(20), TEMPERATURE)));
+		addOptional(elements, config.readPressures(), 21, 22, () -> List.of(//
+				m(HeatBroetjeNeo.ChannelId.PRESSURE_1, new SignedWordElement(21)), //
+				m(HeatBroetjeNeo.ChannelId.PRESSURE_2, new SignedWordElement(22))));
+		addOptional(elements, config.readPumpFlags(), 23, 24, () -> List.of(//
+				m(HeatBroetjeNeo.ChannelId.PUMP_1_ACTIVE, new SignedWordElement(23), FLAG), //
+				m(HeatBroetjeNeo.ChannelId.PUMP_2_ACTIVE, new SignedWordElement(24), FLAG)));
 		elements.add(m(HeatBroetjeNeo.ChannelId.COMPRESSOR_RUNNING, new SignedWordElement(25), FLAG));
 		elements.add(m(HeatBroetjeNeo.ChannelId.DEVICE_FAULT, new SignedWordElement(26), FLAG));
 		elements.add(m(HeatBroetjeNeo.ChannelId.DEFROST_VALVE_ACTIVE, new SignedWordElement(27), FLAG));
-		if (config.readFlowRate()) {
-			elements.add(m(HeatBroetjeNeo.ChannelId.VOLUME_FLOW, new SignedWordElement(28)));
-		} else {
-			elements.add(new DummyRegisterElement(28));
-		}
+		addOptional(elements, config.readFlowRate(), 28, 28, () -> List.of(//
+				m(HeatBroetjeNeo.ChannelId.VOLUME_FLOW, new SignedWordElement(28))));
 		elements.add(m(HeatBroetjeNeo.ChannelId.COMPRESSOR_SPEED, new SignedWordElement(29)));
 		elements.add(m(HeatBroetjeNeo.ChannelId.COEFFICIENT_OF_PERFORMANCE, new SignedWordElement(30), COP));
-		if (config.readFreshWaterTemperature()) {
-			elements.add(m(HeatBroetjeNeo.ChannelId.FRESH_WATER_TEMPERATURE, new SignedWordElement(31), TEMPERATURE));
-		} else {
-			elements.add(new DummyRegisterElement(31));
-		}
+		addOptional(elements, config.readFreshWaterTemperature(), 31, 31, () -> List.of(//
+				m(HeatBroetjeNeo.ChannelId.FRESH_WATER_TEMPERATURE, new SignedWordElement(31), TEMPERATURE)));
 		elements.add(m(HeatBroetjeNeo.ChannelId.GRID_OPERATOR_RELEASE, new SignedWordElement(32), FLAG));
-		if (config.readDelayedOutdoorTemperature()) {
-			elements.add(
-					m(HeatBroetjeNeo.ChannelId.OUTDOOR_TEMPERATURE_DELAYED, new SignedWordElement(33), TEMPERATURE));
-		} else {
-			elements.add(new DummyRegisterElement(33));
-		}
+		addOptional(elements, config.readDelayedOutdoorTemperature(), 33, 33, () -> List.of(//
+				m(HeatBroetjeNeo.ChannelId.OUTDOOR_TEMPERATURE_DELAYED, new SignedWordElement(33), TEMPERATURE)));
 		elements.add(m(Heat.ChannelId.TARGET_TEMPERATURE, new SignedWordElement(34), TEMPERATURE));
-		if (config.readMixerCircuitSetpoints()) {
-			elements.add(m(HeatBroetjeNeo.ChannelId.MIXER_CIRCUIT_SETPOINT_1, new SignedWordElement(35), TEMPERATURE));
-			elements.add(m(HeatBroetjeNeo.ChannelId.MIXER_CIRCUIT_SETPOINT_2, new SignedWordElement(36), TEMPERATURE));
-		} else {
-			elements.add(new DummyRegisterElement(35, 36));
-		}
-		if (config.readExpansionValve()) {
-			elements.add(new DummyRegisterElement(37, 39));
-			elements.add(m(HeatBroetjeNeo.ChannelId.EXPANSION_VALVE, new SignedWordElement(40)));
-		} else {
-			elements.add(new DummyRegisterElement(37, 40));
-		}
+		addOptional(elements, config.readMixerCircuitSetpoints(), 35, 36, () -> List.of(//
+				m(HeatBroetjeNeo.ChannelId.MIXER_CIRCUIT_SETPOINT_1, new SignedWordElement(35), TEMPERATURE), //
+				m(HeatBroetjeNeo.ChannelId.MIXER_CIRCUIT_SETPOINT_2, new SignedWordElement(36), TEMPERATURE)));
+		addOptional(elements, config.readExpansionValve(), 37, 40, () -> List.of(//
+				new DummyRegisterElement(37, 39), //
+				m(HeatBroetjeNeo.ChannelId.EXPANSION_VALVE, new SignedWordElement(40))));
 		elements.add(m(HeatBroetjeNeo.ChannelId.DEMAND, new UnsignedWordElement(41)));
 		return elements;
+	}
+
+	/**
+	 * Adds the elements of an optional register group if it is enabled, otherwise a
+	 * dummy element that skips the registers.
+	 *
+	 * @param elements the elements of the task
+	 * @param enabled  is the register group enabled in the {@link Config}?
+	 * @param from     the first register of the group
+	 * @param to       the last register of the group
+	 * @param group    supplier for the elements of the group
+	 */
+	private static void addOptional(List<ModbusElement> elements, boolean enabled, int from, int to,
+			Supplier<List<ModbusElement>> group) {
+		if (enabled) {
+			elements.addAll(group.get());
+		} else {
+			elements.add(new DummyRegisterElement(from, to));
+		}
 	}
 
 	@Override
