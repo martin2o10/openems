@@ -128,6 +128,16 @@ public class AntiCycling {
 		this.startDelayRequired = true;
 	}
 
+	/**
+	 * Is power currently applied by the Controller, i.e. in
+	 * {@link AntiCyclingState#POWER} or {@link AntiCyclingState#MIN_RUN_TIME}?.
+	 *
+	 * @return true if power is applied
+	 */
+	public boolean isPowerApplied() {
+		return this.powerApplied;
+	}
+
 	private void stopPower() {
 		this.powerApplied = false;
 		this.powerAppliedSince = null;

@@ -11,8 +11,9 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
  *
  * <p>
  * The surplus is calculated like in the EVSE Cluster: the current power of all
- * heat pumps that take surplus, minus grid buy and storage discharge. The
- * surplus is then distributed in the configured order of the heat pumps.
+ * heat pumps that take surplus and currently get power requested by the
+ * Controller, minus grid buy and storage discharge. The surplus is then
+ * distributed in the configured order of the heat pumps.
  *
  * <p>
  * This class has no dependencies on other goals and can be removed together
@@ -34,10 +35,13 @@ public final class SurplusDistribution {
 	 */
 	public static int calculateSurplus(List<Params> params, int gridActivePower, int essDischargePower) {
 		// read-only heat pumps ("shadow operation") run their own control; their
-		// power is neither controllable nor available as surplus
+		// power is neither controllable nor available as surplus. The same applies
+		// to a heat pump that runs under its own control while the Controller does
+		// not request power
 		var heatPumpPower = params.stream() //
 				.filter(Params::takesSurplus) //
 				.filter(p -> !p.readOnly()) //
+				.filter(Params::powerRequested) //
 				.mapToInt(p -> p.activePower() == null ? 0 : p.activePower()) //
 				.sum();
 		return Math.max(0, heatPumpPower - gridActivePower - essDischargePower);
