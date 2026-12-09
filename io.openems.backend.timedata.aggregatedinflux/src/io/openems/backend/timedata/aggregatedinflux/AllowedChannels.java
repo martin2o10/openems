@@ -35,6 +35,7 @@ public final class AllowedChannels {
 				ctrlIoChannelSingleThreshold.from(), ctrlIoChannelSingleThreshold.to());
 		final var ctrlEssRippleControlReceiver = new Namespace("ctrlEssRippleControlReceiver", 0, 3);
 		final var heat = new Namespace("heat", 0, 5);
+		final var heatPump = new Namespace("heatPump", 0, 10);
 		final var enerix = new Namespace("ctrlEnerixControl", 0, 1);
 		final var braiins = new Namespace("ctrlBraiinsSingle0", 0, 10);
 
@@ -138,6 +139,14 @@ public final class AllowedChannels {
 				.putAll(multiChannels(ctrlEssRippleControlReceiver, "RestrictionMode", DataType.LONG)) //
 				.putAll(multiChannels(heat, "Temperature", DataType.LONG)) //
 				.putAll(multiChannels(heat, "ActivePower", DataType.LONG)) //
+				.putAll(multiChannels(heatPump, "ActivePower", DataType.LONG)) //
+				.putAll(multiChannels(heatPump, "ThermalPower", DataType.LONG)) //
+				.putAll(multiChannels(heatPump, "Temperature", DataType.LONG)) //
+				.putAll(multiChannels(heatPump, "OutdoorTemperature", DataType.LONG)) //
+				.putAll(multiChannels(heatPump, "FlowTemperature", DataType.LONG)) //
+				.putAll(multiChannels(heatPump, "ReturnTemperature", DataType.LONG)) //
+				.putAll(multiChannels(heatPump, "DomesticHotWaterTemperature", DataType.LONG)) //
+				.putAll(multiChannels(heatPump, "CoefficientOfPerformance", DataType.DOUBLE)) //
 				.putAll(multiChannels(enerix, "RemoteControlMode", DataType.LONG)) //
 				.build();
 
@@ -213,6 +222,12 @@ public final class AllowedChannels {
 				.putAll(multiChannels(ctrlEssRippleControlReceiver, "CumulatedRestrictionTime", DataType.LONG)) //
 				.putAll(multiChannels(heat, "ActiveConsumptionEnergy", DataType.LONG)) // @Deprecated(use=ActiveProductionEnergy)
 				.putAll(multiChannels(heat, "ActiveProductionEnergy", DataType.LONG)) //
+				.putAll(multiChannels(heatPump, "ActiveConsumptionEnergy", DataType.LONG)) //
+				.putAll(multiChannels(heatPump, "ThermalEnergyHeating", DataType.LONG)) //
+				.putAll(multiChannels(heatPump, "ElectricEnergyHeating", DataType.LONG)) //
+				.putAll(multiChannels(heatPump, "ThermalEnergyDhws", DataType.LONG)) //
+				.putAll(multiChannels(heatPump, "ElectricEnergyDhws", DataType.LONG)) //
+				.putAll(multiChannels(heatPump, "ThermalEnergyTotal", DataType.LONG)) //
 				.putAll(multiChannels(braiins, "ActiveProductionEnergy", DataType.LONG)) //
 				.put("system0/CumulatedTimeCompressor1RunningState", DataType.LONG) //
 				.put("system0/CumulatedTimeCompressor2RunningState", DataType.LONG) //
