@@ -88,12 +88,14 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 			return;
 		}
 		switch (event.getTopic()) {
-		case EdgeEventConstants.TOPIC_CYCLE_BEFORE_CONTROLLERS -> {
-			if (this.heatPump.getHeatPumpAbilities() == null) {
-				this.resetWhileUnavailable();
-			}
-		}
+		case EdgeEventConstants.TOPIC_CYCLE_BEFORE_CONTROLLERS -> this.onBeforeControllers();
 		default -> doNothing();
+		}
+	}
+
+	private void onBeforeControllers() {
+		if (this.heatPump.getHeatPumpAbilities() == null) {
+			this.resetWhileUnavailable();
 		}
 	}
 
