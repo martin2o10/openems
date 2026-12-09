@@ -73,9 +73,10 @@ public record PowerDistribution(Map<String, HeatPumpAction> actions, Map<String,
 		SurplusDistribution.distribute(params, surplus, Map.of(), idealActions);
 		var idealPowers = new LinkedHashMap<String, Integer>();
 		for (var p : params) {
-			idealPowers.put(p.ctrlSingleId(), idealActions.get(p.ctrlSingleId()) instanceof HeatPumpAction.Power power //
-					? power.power() //
-					: 0);
+			idealPowers.put(p.ctrlSingleId(),
+					idealActions.get(p.ctrlSingleId()) instanceof HeatPumpAction.Power(var power) //
+							? power //
+							: 0);
 		}
 
 		// Final distribution with on/off delays

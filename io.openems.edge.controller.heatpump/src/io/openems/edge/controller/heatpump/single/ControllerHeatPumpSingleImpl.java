@@ -118,7 +118,7 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 
 	@Override
 	public void apply(Mode mode, HeatPumpAction action, int idealPower) {
-		final var setPoint = action instanceof HeatPumpAction.Power p ? p.power() : 0;
+		final var setPoint = action instanceof HeatPumpAction.Power(var power) ? power : 0;
 		setValue(this, ControllerHeatPumpSingle.ChannelId.ACTUAL_MODE, mode);
 		setValue(this, ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER, setPoint > 0 ? setPoint : null);
 
