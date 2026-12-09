@@ -90,7 +90,7 @@ public class DummyManagedHeatPump extends AbstractDummyOpenemsComponent<DummyMan
 		this.lastAction = action;
 		setValue(this, ManagedHeatPump.ChannelId.ACTION, action == null ? null : action.type());
 		setValue(this, ManagedHeatPump.ChannelId.ACTION_POWER,
-				action instanceof HeatPumpAction.Power p ? p.power() : null);
+				action instanceof HeatPumpAction.Power(var power) ? power : null);
 	}
 
 	@Override
