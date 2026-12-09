@@ -104,16 +104,6 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 	}
 
 	@Override
-	public int minRunTimeSeconds() {
-		return 1200;
-	}
-
-	@Override
-	public int minOffTimeSeconds() {
-		return 600;
-	}
-
-	@Override
 	public int writeIntervalSeconds() {
 		return 10;
 	}

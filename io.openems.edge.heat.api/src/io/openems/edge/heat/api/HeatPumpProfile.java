@@ -92,10 +92,8 @@ public final class HeatPumpProfile {
 	 *
 	 * @param applyPower the {@link ApplyPower}; null if the power can not be
 	 *                   influenced
-	 * @param minRunTime the minimum compressor run time [s] after a start
-	 * @param minOffTime the minimum compressor off time [s] before a restart
 	 */
-	public static record HeatPumpAbilities(ApplyPower applyPower, int minRunTime, int minOffTime) {
+	public static record HeatPumpAbilities(ApplyPower applyPower) {
 
 		/**
 		 * Can the electric power of the heat pump be increased?.

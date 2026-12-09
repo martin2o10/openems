@@ -26,8 +26,6 @@ class ConfigTest {
 	void powerAndTimingDefaults() throws Exception {
 		assertEquals(800, Config.class.getMethod("minPower").getDefaultValue());
 		assertEquals(3500, Config.class.getMethod("maxPower").getDefaultValue());
-		assertEquals(1200, Config.class.getMethod("minRunTimeSeconds").getDefaultValue());
-		assertEquals(600, Config.class.getMethod("minOffTimeSeconds").getDefaultValue());
 		assertEquals(10, Config.class.getMethod("writeIntervalSeconds").getDefaultValue());
 		assertEquals(8, Config.class.getMethod("keepAliveSeconds").getDefaultValue());
 	}

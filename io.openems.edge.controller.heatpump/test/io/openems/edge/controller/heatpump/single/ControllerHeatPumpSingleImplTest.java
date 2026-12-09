@@ -3,6 +3,7 @@ package io.openems.edge.controller.heatpump.single;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -38,21 +39,15 @@ class ControllerHeatPumpSingleImplTest {
 							// the Cycle resets the channels before the Controllers, so no
 							// stale values remain when the cluster skips this controller
 							assertNull(sut.getParams());
-							assertEquals(AntiCyclingState.UNDEFINED,
-									sut.channel(ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE).getNextValue()
-											.asEnum());
 							assertFalse(sut.channel(ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER).getNextValue()
 									.isDefined());
 
-							sut.apply(Mode.SURPLUS, new HeatPumpAction.Power(2000, false));
+							sut.apply(Mode.SURPLUS, new HeatPumpAction.Power(2000, false), 2000);
 							// no write to the heat pump
 							assertNull(heatPump.getLastAction());
-							// channels reflect the request and the undefined state
+							// channels reflect the request
 							assertEquals(2000, sut.channel(ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER)
 									.getNextValue().get());
-							assertEquals(AntiCyclingState.UNDEFINED,
-									sut.channel(ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE).getNextValue()
-											.asEnum());
 						}));
 	}
 
@@ -60,7 +55,7 @@ class ControllerHeatPumpSingleImplTest {
 	void warnsIfNotEvaluatedByCluster() throws Exception {
 		final var clock = TestUtils.createDummyClock();
 		final var heatPump = new DummyManagedHeatPump("heatPump0") //
-				.withAbilities(new HeatPumpAbilities(new ApplyPower.Continuous(800, 3500), 1200, 600)) //
+				.withAbilities(new HeatPumpAbilities(new ApplyPower.Continuous(800, 3500))) //
 				.withOperatingState(HeatPumpOperatingState.OFF) //
 				.withActivePower(0);
 		final var sut = new ControllerHeatPumpSingleImpl();
@@ -84,7 +79,7 @@ class ControllerHeatPumpSingleImplTest {
 	void getParamsHasNoSideEffectsWhileUnavailable() throws Exception {
 		final var clock = TestUtils.createDummyClock();
 		final var heatPump = new DummyManagedHeatPump("heatPump0") //
-				.withAbilities(new HeatPumpAbilities(new ApplyPower.Continuous(800, 3500), 1200, 600)) //
+				.withAbilities(new HeatPumpAbilities(new ApplyPower.Continuous(800, 3500))) //
 				.withOperatingState(HeatPumpOperatingState.OFF) //
 				.withActivePower(0);
 		final var sut = new ControllerHeatPumpSingleImpl();
@@ -96,7 +91,7 @@ class ControllerHeatPumpSingleImplTest {
 						.setMode(Mode.SURPLUS) //
 						.build()) //
 				.next(new TestCase("Heat pump available: actual mode is set") //
-						.onAfterControllersCallbacks(() -> sut.apply(Mode.SURPLUS, HeatPumpAction.OWN_CONTROL))) //
+						.onAfterControllersCallbacks(() -> sut.apply(Mode.SURPLUS, HeatPumpAction.OWN_CONTROL, 0))) //
 				.next(new TestCase("Unavailable during the Controllers: getParams() is only a query") //
 						.onAfterControllersCallbacks(() -> {
 							heatPump.withAbilities(null);
@@ -108,9 +103,8 @@ class ControllerHeatPumpSingleImplTest {
 						.onAfterControllersCallbacks(() -> {
 							assertFalse(sut.channel(ControllerHeatPumpSingle.ChannelId.ACTUAL_MODE).getNextValue()
 									.isDefined());
-							assertEquals(AntiCyclingState.UNDEFINED,
-									sut.channel(ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE).getNextValue()
-											.asEnum());
+							assertFalse(sut.channel(ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER).getNextValue()
+									.isDefined());
 						}));
 	}
 
@@ -118,7 +112,7 @@ class ControllerHeatPumpSingleImplTest {
 	void actualModeIsClearedWhenHeatPumpBecomesUnavailable() throws Exception {
 		final var clock = TestUtils.createDummyClock();
 		final var heatPump = new DummyManagedHeatPump("heatPump0") //
-				.withAbilities(new HeatPumpAbilities(new ApplyPower.Continuous(800, 3500), 1200, 600)) //
+				.withAbilities(new HeatPumpAbilities(new ApplyPower.Continuous(800, 3500))) //
 				.withOperatingState(HeatPumpOperatingState.OFF) //
 				.withActivePower(0);
 		final var sut = new ControllerHeatPumpSingleImpl();
@@ -131,7 +125,7 @@ class ControllerHeatPumpSingleImplTest {
 						.build()) //
 				.next(new TestCase("Heat pump available: actual mode is set") //
 						.onAfterControllersCallbacks(() -> {
-							sut.apply(Mode.SURPLUS, HeatPumpAction.OWN_CONTROL);
+							sut.apply(Mode.SURPLUS, HeatPumpAction.OWN_CONTROL, 0);
 							assertEquals(Mode.SURPLUS, sut.channel(ControllerHeatPumpSingle.ChannelId.ACTUAL_MODE)
 									.getNextValue().asEnum());
 						})) //
@@ -142,5 +136,37 @@ class ControllerHeatPumpSingleImplTest {
 							assertFalse(sut.channel(ControllerHeatPumpSingle.ChannelId.ACTUAL_MODE).getNextValue()
 									.isDefined());
 						}));
+	}
+
+	@Test
+	void surplusTriggeredStateChangesAreRecordedInHistory() throws Exception {
+		final var clock = TestUtils.createDummyClock();
+		final var heatPump = new DummyManagedHeatPump("heatPump0") //
+				.withAbilities(new HeatPumpAbilities(new ApplyPower.Continuous(800, 3500))) //
+				.withOperatingState(HeatPumpOperatingState.OFF) //
+				.withActivePower(0);
+		final var sut = new ControllerHeatPumpSingleImpl();
+		new ControllerTest(sut) //
+				.addReference("componentManager", new DummyComponentManager(clock)) //
+				.addReference("heatPump", heatPump) //
+				.activate(MyConfig.create() //
+						.setId("ctrlHeatPumpSingle0") //
+						.setMode(Mode.SURPLUS) //
+						.build());
+		var history = sut.getParams().history();
+
+		sut.apply(Mode.SURPLUS, HeatPumpAction.OWN_CONTROL, 3000);
+		assertNull(history.getLastStateChangeTriggeredBySurplus());
+		assertEquals(3000, history.getLastEntry().idealSetPoint());
+
+		// surplus start
+		sut.apply(Mode.SURPLUS, new HeatPumpAction.Power(3000, false), 3000);
+		assertEquals(clock.instant(), history.getLastStateChangeTriggeredBySurplus());
+		assertTrue(sut.getParams().powerRequested());
+		assertEquals(new HeatPumpAction.Power(3000, false), heatPump.getLastAction());
+
+		// another Mode resets the lock, like in EVSE
+		sut.apply(Mode.FORCE, new HeatPumpAction.Power(3500, true), 0);
+		assertNull(history.getLastStateChangeTriggeredBySurplus());
 	}
 }

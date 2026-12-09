@@ -455,7 +455,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		// Abilities are also reported in read-only mode ("shadow operation"):
 		// they describe the device, not the write permission
 		ApplyPower applyPower = new ApplyPower.Continuous(currentConfig.minPower(), currentConfig.maxPower());
-		return new HeatPumpAbilities(applyPower, currentConfig.minRunTimeSeconds(), currentConfig.minOffTimeSeconds());
+		return new HeatPumpAbilities(applyPower);
 	}
 
 	@Override

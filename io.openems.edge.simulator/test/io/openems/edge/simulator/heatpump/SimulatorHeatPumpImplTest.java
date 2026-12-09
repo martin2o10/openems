@@ -35,8 +35,6 @@ class SimulatorHeatPumpImplTest {
 						.onBeforeControllersCallbacks(() -> {
 							var abilities = sut.getHeatPumpAbilities();
 							assertEquals(new ApplyPower.Continuous(1200, 4500), abilities.applyPower());
-							assertEquals(1200, abilities.minRunTime());
-							assertEquals(600, abilities.minOffTime());
 						}) //
 						.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3000, false))) //
 						.output(Heat.ChannelId.TARGET_TEMPERATURE, 400) //

@@ -40,12 +40,6 @@ import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 	@AttributeDefinition(name = "Max. electric power [W]", description = "Highest electric power of the compressor (see datasheet)")
 	int maxPower() default 3500;
 
-	@AttributeDefinition(name = "Min. run time [s]", description = "Minimum compressor run time after a start")
-	int minRunTimeSeconds() default 1200;
-
-	@AttributeDefinition(name = "Min. off time [s]", description = "Minimum compressor off time before a restart")
-	int minOffTimeSeconds() default 600;
-
 	/**
 	 * Minimum interval for a changed power setpoint since the last confirmed write.
 	 * At least 5 s (Broetje NEO-RKM manual 7734937, section Modbus: "not faster

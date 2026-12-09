@@ -37,9 +37,9 @@ class ManagedHeatPumpTest {
 
 	@Test
 	void abilities() {
-		var sut = new HeatPumpAbilities(new ApplyPower.Continuous(800, 3500), 1200, 600);
+		var sut = new HeatPumpAbilities(new ApplyPower.Continuous(800, 3500));
 		assertTrue(sut.canApplyPower());
-		assertFalse(new HeatPumpAbilities(null, 0, 0).canApplyPower());
+		assertFalse(new HeatPumpAbilities(null).canApplyPower());
 	}
 
 	@Test

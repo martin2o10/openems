@@ -95,8 +95,7 @@ public class SimulatorHeatPumpImpl extends AbstractOpenemsComponent implements S
 				config.carnotEfficiency() / 100.0), config.initialStorageTemperature() / 10.0);
 		this.lastStep = Instant.now(this.componentManager.getClock());
 
-		this.abilities = new HeatPumpAbilities(new ApplyPower.Continuous(config.minPower(), config.maxPower()),
-				config.minRunTime(), config.minOffTime());
+		this.abilities = new HeatPumpAbilities(new ApplyPower.Continuous(config.minPower(), config.maxPower()));
 		setValue(this, Heat.ChannelId.TARGET_TEMPERATURE, config.targetTemperature());
 		this.updateChannels();
 	}

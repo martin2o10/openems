@@ -2,16 +2,16 @@
 
 Controls heat pumps that implement the `ManagedHeatPump` nature, following the structure of the EVSE Controllers:
 
-- `Controller.HeatPump.Single`: one Controller per heat pump with a default Mode (`OWN_CONTROL`, `SURPLUS`, `FORCE`) and anti-cycling protection
+- `Controller.HeatPump.Single`: one Controller per heat pump with a default Mode (`OWN_CONTROL`, `SURPLUS`, `FORCE`) and a History of its set-points
 - `Controller.HeatPump.Cluster`: distributes surplus power to all single Controllers in the configured order
 
 A single Controller acts only through a Cluster. If it is not evaluated by a Cluster in a Cycle (e.g. missing in `ctrl_ids`), the warning `NotEvaluatedByCluster` is set.
 
-The Controllers never override the own control of the heat pump; they only request additional consumption. Heat pumps in read-only mode are not controlled, but all decisions are visible in the Channels ("shadow operation"): in `SURPLUS` mode a read-only heat pump shows the power a writable heat pump would get at its position in the priority order (`RequestedPower`, `AntiCyclingState`). This shadow decision is never applied and does not reduce the surplus for writable heat pumps.
+The Controllers never override the own control of the heat pump; they only request additional consumption. Heat pumps in read-only mode are not controlled, but all decisions are visible in the Channels ("shadow operation"): in `SURPLUS` mode a read-only heat pump shows the power a writable heat pump would get at its position in the priority order (`RequestedPower`). This shadow decision is never applied and does not reduce the surplus for writable heat pumps.
 
-Anti-cycling: a power request is applied after a start delay of 60 seconds (not for `FORCE`) and the minimum off time, and is held for the minimum run time. While the heat pump is unavailable, the compressor counts as stopped, so the minimum off time also applies after an Edge start.
+On/off delays like in the EVSE Cluster: in `SURPLUS` mode a heat pump starts only after 20 seconds with surplus and stops only after 60 seconds without surplus; until then it keeps its minimum power. After a surplus-triggered start or stop, the next surplus-triggered state change is locked for 5 minutes.
 
-The surplus is calculated like for EVSE: a charging storage (`EssDischargePower` < 0) increases the available surplus, so the heat pump competes with the storage charging for surplus. The consumption of a heat pump counts as available surplus only while the Controller requests power from it (`AntiCyclingState` `POWER` or `MIN_RUN_TIME`), not while it runs under its own control.
+The surplus is calculated like for EVSE: a charging storage (`EssDischargePower` < 0) increases the available surplus, so the heat pump competes with the storage charging for surplus. The consumption of a heat pump counts as available surplus only while the Controller requests power from it (latest set-point in the History above zero), not while it runs under its own control.
 
 Like in the EVSE Cluster, a missing `GridActivePower` or `EssDischargePower` measurement counts as zero.
 

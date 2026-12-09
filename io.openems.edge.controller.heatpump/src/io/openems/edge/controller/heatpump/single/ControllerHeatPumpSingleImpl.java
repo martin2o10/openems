@@ -24,6 +24,7 @@ import io.openems.edge.common.component.ComponentManager;
 import io.openems.edge.common.component.OpenemsComponent;
 import io.openems.edge.common.event.EdgeEventConstants;
 import io.openems.edge.controller.api.Controller;
+import io.openems.edge.controller.heatpump.single.Types.History;
 import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
 import io.openems.edge.heat.api.ManagedHeatPump;
 
@@ -41,7 +42,7 @@ import io.openems.edge.heat.api.ManagedHeatPump;
 public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 		implements Controller, ControllerHeatPumpSingle, OpenemsComponent, EventHandler {
 
-	private final AntiCycling antiCycling = new AntiCycling();
+	private final History history = new History();
 
 	@Reference
 	private ComponentManager componentManager;
@@ -104,15 +105,10 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 
 	/**
 	 * Heat pump unavailable (e.g. communication failure or no valid data yet after
-	 * an Edge start): resets the anti-cycling state in every Cycle of the
-	 * unavailability, so that the minimum off time counts from its end and a
-	 * reconnect does not apply power immediately; also clears the channels, so no
-	 * stale values remain.
+	 * an Edge start): clears the channels, so no stale values remain.
 	 */
 	private void resetWhileUnavailable() {
-		this.antiCycling.reset(Instant.now(this.componentManager.getClock()));
 		setValue(this, ControllerHeatPumpSingle.ChannelId.ACTUAL_MODE, null);
-		setValue(this, ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE, AntiCyclingState.UNDEFINED);
 		setValue(this, ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER, null);
 	}
 
@@ -124,27 +120,34 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 			return null;
 		}
 		return new Params(this.id(), this.config.mode(), this.heatPump.getActivePower().get(), abilities,
-				this.heatPump.isReadOnly(), this.antiCycling.isPowerApplied());
+				this.heatPump.isReadOnly(), this.history);
 	}
 
 	@Override
-	public void apply(Mode mode, HeatPumpAction action) {
+	public void apply(Mode mode, HeatPumpAction action, int idealPower) {
+		final var setPoint = action instanceof HeatPumpAction.Power p ? p.power() : 0;
 		setValue(this, ControllerHeatPumpSingle.ChannelId.ACTUAL_MODE, mode);
-		setValue(this, ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER,
-				action instanceof HeatPumpAction.Power p ? p.power() : null);
-
-		var abilities = this.heatPump.getHeatPumpAbilities();
-		if (abilities == null) {
-			setValue(this, ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE, AntiCyclingState.UNDEFINED);
+		setValue(this, ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER, setPoint > 0 ? setPoint : null);
+		if (this.heatPump.getHeatPumpAbilities() == null) {
+			// heat pump not available
 			return;
 		}
-		var result = this.antiCycling.apply(Instant.now(this.componentManager.getClock()), action,
-				this.heatPump.getOperatingState().isRunning(), abilities);
-		setValue(this, ControllerHeatPumpSingle.ChannelId.ANTI_CYCLING_STATE, result.state());
+
+		final var now = Instant.now(this.componentManager.getClock());
+		if (mode != Mode.SURPLUS) {
+			this.history.setLastStateChangeTriggeredBySurplus(null);
+		} else {
+			final var lastEntry = this.history.getLastEntry();
+			final var wasRequested = lastEntry != null && lastEntry.setPoint() > 0;
+			if (wasRequested != setPoint > 0) {
+				this.history.setLastStateChangeTriggeredBySurplus(now);
+			}
+		}
+		this.history.addEntry(now, this.heatPump.getActivePower().get(), setPoint, idealPower);
 
 		if (this.heatPump.isReadOnly()) {
 			return;
 		}
-		this.heatPump.apply(result.action());
+		this.heatPump.apply(action);
 	}
 }

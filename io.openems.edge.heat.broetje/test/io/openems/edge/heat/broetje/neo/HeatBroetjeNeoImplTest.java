@@ -159,8 +159,6 @@ class HeatBroetjeNeoImplTest {
 		var abilities = sut.getHeatPumpAbilities();
 		// read-only "shadow operation": abilities are still reported
 		assertEquals(new ApplyPower.Continuous(800, 3500), abilities.applyPower());
-		assertEquals(1200, abilities.minRunTime());
-		assertEquals(600, abilities.minOffTime());
 	}
 
 	@Test
@@ -234,8 +232,6 @@ class HeatBroetjeNeoImplTest {
 
 		var abilities = sut.getHeatPumpAbilities();
 		assertEquals(new ApplyPower.Continuous(800, 3500), abilities.applyPower());
-		assertEquals(1200, abilities.minRunTime());
-		assertEquals(600, abilities.minOffTime());
 
 		clock.leap(10, ChronoUnit.SECONDS);
 		sut.apply(new HeatPumpAction.Power(2000, false));

@@ -25,8 +25,8 @@ public class AvailabilityWatchdog {
 	 * Time after the last valid read until the heat pump is not available anymore.
 	 * Channels are invalidated 5 to 20 seconds after a communication loss, the
 	 * bridge flag follows after about two minutes; 30 seconds tolerate a briefly
-	 * stalling NEO-RKM without resetting the anti-cycling protection of the
-	 * Controller, but stop the control long before the bridge flag.
+	 * stalling NEO-RKM without interrupting the control, but stop the control long
+	 * before the bridge flag.
 	 */
 	public static final Duration TIMEOUT = Duration.ofSeconds(30);
 

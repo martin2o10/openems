@@ -5,6 +5,7 @@ import static org.osgi.service.component.annotations.ReferenceCardinality.MULTIP
 import static org.osgi.service.component.annotations.ReferencePolicy.DYNAMIC;
 import static org.osgi.service.component.annotations.ReferencePolicyOption.GREEDY;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -20,6 +21,7 @@ import org.osgi.service.metatype.annotations.Designate;
 
 import io.openems.common.referencetarget.GenerateTargetsFromReferences;
 import io.openems.edge.common.component.AbstractOpenemsComponent;
+import io.openems.edge.common.component.ComponentManager;
 import io.openems.edge.common.component.OpenemsComponent;
 import io.openems.edge.common.sum.Sum;
 import io.openems.edge.controller.api.Controller;
@@ -38,6 +40,9 @@ public class ControllerHeatPumpClusterImpl extends AbstractOpenemsComponent
 
 	@Reference
 	private Sum sum;
+
+	@Reference
+	private ComponentManager componentManager;
 
 	private Config config;
 
@@ -102,13 +107,14 @@ public class ControllerHeatPumpClusterImpl extends AbstractOpenemsComponent
 
 		// Missing measurements are treated as zero, like in the EVSE Cluster
 		var distribution = PowerDistribution.calculate(params, this.sum.getGridActivePower().orElse(0),
-				this.sum.getEssDischargePower().orElse(0));
+				this.sum.getEssDischargePower().orElse(0), Instant.now(this.componentManager.getClock()));
 
 		setValue(this, ControllerHeatPumpCluster.ChannelId.SURPLUS_POWER, distribution.surplus());
 
 		for (var i = 0; i < params.size(); i++) {
 			var p = params.get(i);
-			ctrls.get(i).apply(p.mode(), distribution.actions().get(p.ctrlSingleId()));
+			ctrls.get(i).apply(p.mode(), distribution.actions().get(p.ctrlSingleId()),
+					distribution.idealPowers().get(p.ctrlSingleId()));
 		}
 	}
 }
