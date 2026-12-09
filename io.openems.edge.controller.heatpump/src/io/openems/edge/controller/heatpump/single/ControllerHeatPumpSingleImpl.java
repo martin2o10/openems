@@ -2,10 +2,8 @@ package io.openems.edge.controller.heatpump.single;
 
 import static io.openems.common.utils.FunctionUtils.doNothing;
 import static io.openems.edge.common.channel.ChannelUtils.setValue;
-import static io.openems.edge.energy.api.handler.RescheduleMode.OPTIMIZE_CURRENT_PERIOD;
 
 import java.time.Instant;
-import java.util.Optional;
 
 import org.osgi.service.component.ComponentContext;
 import org.osgi.service.component.annotations.Activate;
@@ -26,11 +24,6 @@ import io.openems.edge.common.component.ComponentManager;
 import io.openems.edge.common.component.OpenemsComponent;
 import io.openems.edge.common.event.EdgeEventConstants;
 import io.openems.edge.controller.api.Controller;
-import io.openems.edge.energy.api.EnergySchedulable;
-import io.openems.edge.energy.api.handler.DifferentModes.Period;
-import io.openems.edge.energy.api.handler.EnergyScheduleHandler;
-import io.openems.edge.energy.api.handler.EshWithDifferentModes;
-import io.openems.edge.heat.api.Heat;
 import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
 import io.openems.edge.heat.api.ManagedHeatPump;
 
@@ -46,7 +39,7 @@ import io.openems.edge.heat.api.ManagedHeatPump;
 })
 @GenerateTargetsFromReferences({ "heatPump" })
 public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
-		implements Controller, ControllerHeatPumpSingle, OpenemsComponent, EnergySchedulable, EventHandler {
+		implements Controller, ControllerHeatPumpSingle, OpenemsComponent, EventHandler {
 
 	private final AntiCycling antiCycling = new AntiCycling();
 
@@ -59,7 +52,6 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 	private Config config;
 	/** Was {@link #getParams()} called by the Cluster in the current Cycle?. */
 	private volatile boolean evaluatedByCluster = false;
-	private EshWithDifferentModes<Mode, EnergyScheduler.Config, EnergyScheduler.ScheduleContext> energyScheduleHandler;
 
 	public ControllerHeatPumpSingleImpl() {
 		super(//
@@ -73,16 +65,12 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 	private void activate(ComponentContext context, Config config) {
 		super.activate(context, config.id(), config.alias(), config.enabled());
 		this.config = config;
-		this.energyScheduleHandler = EnergyScheduler.buildEnergyScheduleHandler(this, config.heatPump_id(),
-				this::createEnergySchedulerConfig);
 	}
 
 	@Modified
 	private void modified(ComponentContext context, Config config) {
 		super.modified(context, config.id(), config.alias(), config.enabled());
 		this.config = config;
-		this.energyScheduleHandler.triggerReschedule("ControllerHeatPumpSingleImpl::modified()",
-				OPTIMIZE_CURRENT_PERIOD);
 	}
 
 	@Override
@@ -135,25 +123,8 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 		if (abilities == null) {
 			return null;
 		}
-		return new Params(this.id(), this.getActualMode(), this.heatPump.getActivePower().get(), abilities,
+		return new Params(this.id(), this.config.mode(), this.heatPump.getActivePower().get(), abilities,
 				this.heatPump.isReadOnly(), this.antiCycling.isPowerApplied());
-	}
-
-	/**
-	 * Gets the actual {@link Mode}; for {@link Mode#SMART} the Mode of the current
-	 * Energy Scheduler period ({@link Mode#SURPLUS} as fallback).
-	 *
-	 * @return the actual {@link Mode}
-	 */
-	protected Mode getActualMode() {
-		if (this.config.mode() != Mode.SMART) {
-			return this.config.mode();
-		}
-		return Optional.ofNullable(this.energyScheduleHandler) //
-				.map(EshWithDifferentModes::getCurrentPeriod) //
-				.map(Period::mode) //
-				.filter(m -> m != Mode.SMART) //
-				.orElse(Mode.SURPLUS);
 	}
 
 	@Override
@@ -175,41 +146,5 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 			return;
 		}
 		this.heatPump.apply(result.action());
-	}
-
-	@Override
-	public EnergyScheduleHandler getEnergyScheduleHandler() {
-		return this.energyScheduleHandler;
-	}
-
-	protected EnergyScheduler.Config createEnergySchedulerConfig() {
-		if (this.config == null || this.heatPump == null) {
-			return null;
-		}
-		if (this.heatPump.isReadOnly()) {
-			// read-only heat pump ("shadow operation"): actions are never applied, so
-			// only the own control is offered and no additional consumption is
-			// simulated
-			return this.createEnergySchedulerConfig(Mode.OWN_CONTROL, 0);
-		}
-		var abilities = this.heatPump.getHeatPumpAbilities();
-		var maxPower = abilities != null && abilities.canApplyPower() ? abilities.applyPower().maxPower() : 0;
-		return this.createEnergySchedulerConfig(this.config.mode(), maxPower);
-	}
-
-	private EnergyScheduler.Config createEnergySchedulerConfig(Mode mode, int maxPower) {
-		var capacity = EnergyScheduler.calculateStorageCapacity(this.config.storageVolume(),
-				this.config.minStorageTemperature(), this.config.maxStorageTemperature());
-		var energy = EnergyScheduler.calculateStorageEnergy(this.config.storageVolume(),
-				this.config.minStorageTemperature(), this.getStorageTemperature(), capacity);
-		return new EnergyScheduler.Config(mode, maxPower, capacity, energy, this.config.averageHeatDemand(),
-				EnergyScheduler.toCoefficientOfPerformance(this.config.estimatedCop()));
-	}
-
-	private Integer getStorageTemperature() {
-		if (this.heatPump instanceof Heat heat) {
-			return heat.getTemperatureChannel().value().get();
-		}
-		return null;
 	}
 }

@@ -7,8 +7,7 @@ import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAbilities;
  * Controller.HeatPump.Cluster to distribute power.
  *
  * @param ctrlSingleId   the Component-ID of the Controller.HeatPump.Single
- * @param mode           the effective {@link Mode}; for {@link Mode#SMART} the
- *                       Mode of the current Energy Scheduler period
+ * @param mode           the configured {@link Mode}
  * @param activePower    the measured electric power [W]; possibly null
  * @param abilities      the {@link HeatPumpAbilities}
  * @param readOnly       true if the heat pump is in read-only mode ("shadow
@@ -27,6 +26,6 @@ public record Params(String ctrlSingleId, Mode mode, Integer activePower, HeatPu
 	 * @return true if the mode is {@link Mode#SURPLUS} and the power can be applied
 	 */
 	public boolean takesSurplus() {
-		return this.mode.isSurplus() && this.abilities != null && this.abilities.canApplyPower();
+		return this.mode == Mode.SURPLUS && this.abilities != null && this.abilities.canApplyPower();
 	}
 }

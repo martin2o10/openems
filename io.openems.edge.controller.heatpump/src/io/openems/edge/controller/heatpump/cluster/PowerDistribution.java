@@ -39,7 +39,7 @@ public record PowerDistribution(Map<String, HeatPumpAction> actions, int surplus
 			case FORCE -> p.abilities().canApplyPower() //
 					? new HeatPumpAction.Power(p.abilities().applyPower().maxPower(), true) //
 					: HeatPumpAction.OWN_CONTROL;
-			case OWN_CONTROL, SURPLUS, SMART -> HeatPumpAction.OWN_CONTROL;
+			case OWN_CONTROL, SURPLUS -> HeatPumpAction.OWN_CONTROL;
 			});
 		}
 

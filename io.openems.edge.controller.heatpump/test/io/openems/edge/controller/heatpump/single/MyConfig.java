@@ -59,28 +59,4 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 		return this.builder.heatPumpId;
 	}
 
-	@Override
-	public int storageVolume() {
-		return 500;
-	}
-
-	@Override
-	public int minStorageTemperature() {
-		return 35;
-	}
-
-	@Override
-	public int maxStorageTemperature() {
-		return 55;
-	}
-
-	@Override
-	public int averageHeatDemand() {
-		return 2000;
-	}
-
-	@Override
-	public int estimatedCop() {
-		return 35;
-	}
 }

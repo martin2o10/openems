@@ -14,12 +14,7 @@ public enum Mode implements OptionsEnum {
 	/**
 	 * Heat up the storage with maximum power.
 	 */
-	FORCE(2, "Force"), //
-	/**
-	 * The Energy Scheduler decides per period between {@link #SURPLUS} and
-	 * {@link #FORCE}, e.g. to use cheap periods of a dynamic tariff.
-	 */
-	SMART(3, "Smart"); //
+	FORCE(2, "Force"); //
 
 	private final int value;
 	private final String name;
@@ -42,14 +37,5 @@ public enum Mode implements OptionsEnum {
 	@Override
 	public OptionsEnum getUndefined() {
 		return OWN_CONTROL;
-	}
-
-	/**
-	 * Does this Mode use surplus power?.
-	 *
-	 * @return true for {@link #SURPLUS}
-	 */
-	public boolean isSurplus() {
-		return this == SURPLUS;
 	}
 }
