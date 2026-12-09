@@ -38,12 +38,13 @@ public final class SurplusDistribution {
 		// power is neither controllable nor available as surplus. The same applies
 		// to a heat pump that runs under its own control while the Controller does
 		// not request power
-		var heatPumpPower = params.stream() //
-				.filter(Params::takesSurplus) //
-				.filter(p -> !p.readOnly()) //
-				.filter(Params::powerRequested) //
-				.mapToInt(p -> p.activePower() == null ? 0 : p.activePower()) //
-				.sum();
+		var heatPumpPower = 0;
+		for (var p : params) {
+			if (!p.takesSurplus() || p.readOnly() || !p.powerRequested() || p.activePower() == null) {
+				continue;
+			}
+			heatPumpPower += p.activePower();
+		}
 		return Math.max(0, heatPumpPower - gridActivePower - essDischargePower);
 	}
 

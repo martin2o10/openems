@@ -5,10 +5,8 @@ import static org.osgi.service.component.annotations.ReferenceCardinality.MULTIP
 import static org.osgi.service.component.annotations.ReferencePolicy.DYNAMIC;
 import static org.osgi.service.component.annotations.ReferencePolicyOption.GREEDY;
 
-import java.util.Arrays;
-import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.osgi.service.component.ComponentContext;
@@ -26,6 +24,7 @@ import io.openems.edge.common.component.OpenemsComponent;
 import io.openems.edge.common.sum.Sum;
 import io.openems.edge.controller.api.Controller;
 import io.openems.edge.controller.heatpump.single.ControllerHeatPumpSingle;
+import io.openems.edge.controller.heatpump.single.Params;
 
 @Designate(ocd = Config.class, factory = true)
 @Component(//
@@ -83,14 +82,23 @@ public class ControllerHeatPumpClusterImpl extends AbstractOpenemsComponent
 
 	@Override
 	public void run() {
-		var order = Arrays.asList(this.config.ctrl_ids());
-		var sortedCtrls = this.ctrls.stream() //
-				.sorted(Comparator.comparingInt(c -> order.indexOf(c.id()))) //
-				.toList();
-		var params = sortedCtrls.stream() //
-				.map(ControllerHeatPumpSingle::getParams) //
-				.filter(Objects::nonNull) //
-				.toList();
+		// Controllers in configured order of priority; Controllers without Params
+		// (heat pump not available) are skipped
+		var ctrls = new ArrayList<ControllerHeatPumpSingle>();
+		var params = new ArrayList<Params>();
+		for (var id : this.config.ctrl_ids()) {
+			for (var ctrl : this.ctrls) {
+				if (!ctrl.id().equals(id)) {
+					continue;
+				}
+				var p = ctrl.getParams();
+				if (p != null) {
+					ctrls.add(ctrl);
+					params.add(p);
+				}
+				break;
+			}
+		}
 
 		// Missing measurements are treated as zero, like in the EVSE Cluster
 		var distribution = PowerDistribution.calculate(params, this.sum.getGridActivePower().orElse(0),
@@ -98,11 +106,9 @@ public class ControllerHeatPumpClusterImpl extends AbstractOpenemsComponent
 
 		setValue(this, ControllerHeatPumpCluster.ChannelId.SURPLUS_POWER, distribution.surplus());
 
-		for (var p : params) {
-			var ctrl = sortedCtrls.stream().filter(c -> c.id().equals(p.ctrlSingleId())).findFirst().orElse(null);
-			if (ctrl != null) {
-				ctrl.apply(p.mode(), distribution.actions().get(p.ctrlSingleId()));
-			}
+		for (var i = 0; i < params.size(); i++) {
+			var p = params.get(i);
+			ctrls.get(i).apply(p.mode(), distribution.actions().get(p.ctrlSingleId()));
 		}
 	}
 }
