@@ -34,20 +34,13 @@ class ControllerHeatPumpSingleImplTest {
 						.setId("ctrlHeatPumpSingle0") //
 						.setMode(Mode.SURPLUS) //
 						.build()) //
-				.next(new TestCase("Heat pump unavailable: no action is written") //
+				.next(new TestCase("Heat pump unavailable: no Params and no stale values") //
 						.onAfterControllersCallbacks(() -> {
-							// the Cycle resets the channels before the Controllers, so no
-							// stale values remain when the cluster skips this controller
+							// no Params, so the Cluster skips this Controller; the Cycle resets the
+							// channels before the Controllers, so no stale values remain
 							assertNull(sut.getParams());
 							assertFalse(sut.channel(ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER).getNextValue()
 									.isDefined());
-
-							sut.apply(Mode.SURPLUS, new HeatPumpAction.Power(2000), 2000);
-							// no write to the heat pump
-							assertNull(heatPump.getLastAction());
-							// channels reflect the request
-							assertEquals(2000, sut.channel(ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER)
-									.getNextValue().get());
 						}));
 	}
 

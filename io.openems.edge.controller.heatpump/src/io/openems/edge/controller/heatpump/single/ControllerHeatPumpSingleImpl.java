@@ -121,10 +121,6 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 		final var setPoint = action instanceof HeatPumpAction.Power p ? p.power() : 0;
 		setValue(this, ControllerHeatPumpSingle.ChannelId.ACTUAL_MODE, mode);
 		setValue(this, ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER, setPoint > 0 ? setPoint : null);
-		if (this.heatPump.getHeatPumpAbilities() == null) {
-			// heat pump not available
-			return;
-		}
 
 		final var now = Instant.now(this.componentManager.getClock());
 		if (mode != Mode.SURPLUS) {
