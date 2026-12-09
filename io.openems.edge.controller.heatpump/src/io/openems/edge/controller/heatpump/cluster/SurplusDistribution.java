@@ -104,12 +104,11 @@ public final class SurplusDistribution {
 			actions.put(p.ctrlSingleId(), power > 0 //
 					? new HeatPumpAction.Power(power) //
 					: HeatPumpAction.OWN_CONTROL);
-			if (p.readOnly()) {
-				continue;
+			if (!p.readOnly()) {
+				remaining -= getDelay(delays, p) == OnOffDelay.KEEP_MINIMUM //
+						? power - applyPower.minPower() //
+						: power;
 			}
-			remaining -= getDelay(delays, p) == OnOffDelay.KEEP_MINIMUM //
-					? power - applyPower.minPower() //
-					: power;
 		}
 	}
 
