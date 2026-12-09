@@ -28,7 +28,7 @@ import io.openems.edge.meter.api.ElectricityMeter;
  * <p>
  * The measured electric power consumption is provided via
  * {@link ElectricityMeter}; thermal values can be provided by implementing
- * {@link Heat}.
+ * {@code io.openems.edge.heat.api.Heat}.
  */
 @ProviderType
 public interface ManagedHeatPump extends ElectricityMeter, OpenemsComponent {
