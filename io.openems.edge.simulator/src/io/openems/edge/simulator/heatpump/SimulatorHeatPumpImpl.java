@@ -146,17 +146,15 @@ public class SimulatorHeatPumpImpl extends AbstractOpenemsComponent implements S
 		var action = this.pendingAction;
 		this.pendingAction = HeatPumpAction.OWN_CONTROL;
 		Integer target = null;
-		Integer limit = null;
 		boolean force = false;
 		switch (action) {
-		case HeatPumpAction.OwnControl _ -> doNothing(); // own control: no target and no limit
-		case HeatPumpAction.Lock _ -> limit = 0;
+		case HeatPumpAction.OwnControl _ -> doNothing(); // own control: no target
 		case HeatPumpAction.Power(var power, var forced) -> {
 			target = power;
 			force = forced;
 		}
 		}
-		this.model.step(Duration.between(this.lastStep, now), target, limit, force);
+		this.model.step(Duration.between(this.lastStep, now), target, null, force);
 		this.lastStep = now;
 		this.updateChannels();
 	}

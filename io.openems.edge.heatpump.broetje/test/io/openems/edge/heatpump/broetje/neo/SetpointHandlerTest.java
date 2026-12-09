@@ -60,16 +60,6 @@ class SetpointHandlerTest {
 	}
 
 	@Test
-	void lockIsNotWrittenAndFallsBackToOwnControl() {
-		// the lock via registers 149/150 is not verified on a real device yet: it is
-		// never written, register 150 stays 0
-		var result = createHandler().calculate(HeatPumpAction.LOCK);
-
-		assertEquals(createHandler().calculate(HeatPumpAction.OWN_CONTROL), result);
-		assertEquals(0, result.gridOperatorReleaseActivate());
-	}
-
-	@Test
 	void ownControlDeactivatesExternalRequest() {
 		var result = createHandler().calculate(HeatPumpAction.OWN_CONTROL);
 

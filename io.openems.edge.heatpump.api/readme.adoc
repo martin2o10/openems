@@ -6,7 +6,7 @@ Heat pump whose electric power consumption can be influenced, independent of the
 The structure follows the EVSE Charge-Point: the device only declares its `HeatPumpAbilities` and applies `HeatPumpAction`s; all decisions are taken by Controllers (see `Controller.HeatPump.Single` and `Controller.HeatPump.Cluster`).
 +
 * `HeatPumpAbilities`: how the power can be increased (`ApplyPower.Continuous` or `ApplyPower.SgReady`)
-* `HeatPumpAction`: `OwnControl` (no intervention, SG-Ready state 2), `Lock` (e.g. grid operator lock, SG-Ready state 1) or `Power` (requested electric power; SG-Ready state 3, or 4 if forced)
+* `HeatPumpAction`: `OwnControl` (no intervention, SG-Ready state 2) or `Power` (requested electric power; SG-Ready state 3, or 4 if forced)
 
 An action is only valid for the current Cycle. The internal control of the heat pump (frost protection, comfort) always has precedence.
 `ManagedHeatPump` extends `ElectricityMeter`; thermal values such as the storage temperature are provided by implementing `Heat` of `io.openems.edge.heat.api`.

@@ -129,17 +129,6 @@ public final class HeatPumpProfile {
 		}
 
 		/**
-		 * Blocking request (SG-Ready state 1): the heat pump should not run.
-		 */
-		public static record Lock() implements HeatPumpAction {
-
-			@Override
-			public HeatPumpActionType type() {
-				return HeatPumpActionType.LOCK;
-			}
-		}
-
-		/**
 		 * The heat pump should consume the given electric power.
 		 *
 		 * <p>
@@ -162,8 +151,5 @@ public final class HeatPumpProfile {
 
 		/** Singleton for {@link OwnControl}. */
 		public static final HeatPumpAction OWN_CONTROL = new OwnControl();
-
-		/** Singleton for {@link Lock}. */
-		public static final HeatPumpAction LOCK = new Lock();
 	}
 }

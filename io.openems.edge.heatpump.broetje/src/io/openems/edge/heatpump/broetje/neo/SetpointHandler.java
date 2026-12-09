@@ -27,9 +27,6 @@ import io.openems.edge.heatpump.api.HeatPumpProfile.HeatPumpAction;
  * to register 125; a power below the minimum is written as 0. It also releases
  * a grid operator lock that remained on the device (register 149 = 1, register
  * 150 = 0).
- * <li>{@link HeatPumpAction.Lock} is not written: the lock via registers
- * 149/150 is not verified on a real device yet, so it is handled like
- * {@link HeatPumpAction.OwnControl}.
  * </ul>
  *
  * <p>
@@ -162,9 +159,8 @@ public class SetpointHandler {
 			// 150 = 0 (lock inactive)
 			return new Result(power, 1, 0);
 		}
-		// OwnControl, Lock (not verified on a real device yet, never written) or no
-		// action: deactivate the external request and reset the power setpoint
-		// (register 125 = 0)
+		// OwnControl or no action: deactivate the external request and reset the
+		// power setpoint (register 125 = 0)
 		return new Result(0, null, 0);
 	}
 

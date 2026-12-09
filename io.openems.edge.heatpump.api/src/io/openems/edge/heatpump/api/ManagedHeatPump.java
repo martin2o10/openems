@@ -109,11 +109,6 @@ public interface ManagedHeatPump extends ElectricityMeter, OpenemsComponent {
 	 * Applies a {@link HeatPumpAction}. The action is only valid for the current
 	 * Cycle; Controllers have to apply it in every Cycle.
 	 *
-	 * <p>
-	 * A device may reject an action it does not support (e.g.
-	 * {@link HeatPumpAction.Lock}); it then does not report the action as applied
-	 * and falls back to its own control.
-	 *
 	 * @param action the {@link HeatPumpAction}
 	 */
 	public void apply(HeatPumpAction action);

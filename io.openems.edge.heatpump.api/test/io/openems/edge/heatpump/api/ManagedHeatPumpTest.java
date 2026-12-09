@@ -23,8 +23,9 @@ class ManagedHeatPumpTest {
 		assertEquals(HeatPumpActionType.POWER, sut.channel(ManagedHeatPump.ChannelId.ACTION).getNextValue().asEnum());
 		assertEquals(2500, sut.channel(ManagedHeatPump.ChannelId.ACTION_POWER).getNextValue().get());
 
-		sut.apply(HeatPumpAction.LOCK);
-		assertEquals(HeatPumpActionType.LOCK, sut.channel(ManagedHeatPump.ChannelId.ACTION).getNextValue().asEnum());
+		sut.apply(HeatPumpAction.OWN_CONTROL);
+		assertEquals(HeatPumpActionType.OWN_CONTROL,
+				sut.channel(ManagedHeatPump.ChannelId.ACTION).getNextValue().asEnum());
 		assertNull(sut.channel(ManagedHeatPump.ChannelId.ACTION_POWER).getNextValue().get());
 	}
 

@@ -467,12 +467,6 @@ public class HeatPumpBroetjeNeoImpl extends AbstractOpenemsModbusComponent imple
 			// action that was not applied
 			return;
 		}
-		if (action instanceof HeatPumpAction.Lock) {
-			// the lock via registers 149/150 is not verified on a real device yet:
-			// rejected and not reported; the own-control fallback of this Cycle is
-			// written and reported instead
-			return;
-		}
 		this.actionApplied = true;
 		this.applyToDevice(action, true);
 	}

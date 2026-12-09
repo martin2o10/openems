@@ -42,18 +42,11 @@ class SimulatorHeatPumpImplTest {
 						.output(ElectricityMeter.ChannelId.ACTIVE_POWER, 0)) //
 				.next(new TestCase("Follows the requested power") //
 						.timeleap(clock, 1, MINUTES) //
-						.onAfterControllersCallbacks(() -> sut.apply(HeatPumpAction.LOCK)) //
 						.output(ElectricityMeter.ChannelId.ACTIVE_POWER, 3000) //
 						.output(ElectricityMeter.ChannelId.ACTIVE_POWER_L1, 1000) //
 						.output(ElectricityMeter.ChannelId.ACTIVE_POWER_L2, 1000) //
 						.output(ElectricityMeter.ChannelId.ACTIVE_POWER_L3, 1000) //
 						.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.SPACE_HEATING)) //
-				.next(new TestCase("Lock stops the compressor and reports BLOCKED") //
-						.timeleap(clock, 1, MINUTES) //
-						.output(ElectricityMeter.ChannelId.ACTIVE_POWER, 0) //
-						.output(ManagedHeatPump.ChannelId.THERMAL_POWER, 0) //
-						.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.BLOCKED) //
-						.output(SimulatorHeatPump.ChannelId.STARTS, 1)) //
 				.deactivate();
 	}
 
