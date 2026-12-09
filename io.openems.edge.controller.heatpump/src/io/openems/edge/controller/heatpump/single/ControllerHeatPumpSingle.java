@@ -1,6 +1,5 @@
 package io.openems.edge.controller.heatpump.single;
 
-import io.openems.common.channel.Level;
 import io.openems.common.channel.PersistencePriority;
 import io.openems.common.channel.Unit;
 import io.openems.common.types.OpenemsType;
@@ -17,9 +16,6 @@ public interface ControllerHeatPumpSingle extends OpenemsComponent {
 				.unit(Unit.WATT)//
 				.text("Power requested by the Cluster")//
 				.persistencePriority(PersistencePriority.HIGH)), //
-		NOT_EVALUATED_BY_CLUSTER(Doc.of(Level.WARNING)//
-				.text("Not evaluated by a Controller.HeatPump.Cluster in this Cycle; check its ctrl_ids")//
-				.persistencePriority(PersistencePriority.LOW)), //
 		;
 
 		private final Doc doc;

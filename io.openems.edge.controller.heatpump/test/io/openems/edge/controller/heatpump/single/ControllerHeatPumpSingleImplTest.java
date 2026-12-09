@@ -52,30 +52,6 @@ class ControllerHeatPumpSingleImplTest {
 	}
 
 	@Test
-	void warnsIfNotEvaluatedByCluster() throws Exception {
-		final var clock = TestUtils.createDummyClock();
-		final var heatPump = new DummyManagedHeatPump("heatPump0") //
-				.withAbilities(new HeatPumpAbilities(new ApplyPower.Continuous(800, 3500))) //
-				.withOperatingState(HeatPumpOperatingState.OFF) //
-				.withActivePower(0);
-		final var sut = new ControllerHeatPumpSingleImpl();
-		new ControllerTest(sut) //
-				.addReference("componentManager", new DummyComponentManager(clock)) //
-				.addReference("heatPump", heatPump) //
-				.activate(MyConfig.create() //
-						.setId("ctrlHeatPumpSingle0") //
-						.setMode(Mode.SURPLUS) //
-						.build()) //
-				.next(new TestCase("Not evaluated by a cluster (e.g. not in ctrl_ids)") //
-						.output(ControllerHeatPumpSingle.ChannelId.NOT_EVALUATED_BY_CLUSTER, true)) //
-				.next(new TestCase("Evaluated by a cluster") //
-						.onExecuteControllersCallbacks(sut::getParams) //
-						.output(ControllerHeatPumpSingle.ChannelId.NOT_EVALUATED_BY_CLUSTER, false)) //
-				.next(new TestCase("Not evaluated again") //
-						.output(ControllerHeatPumpSingle.ChannelId.NOT_EVALUATED_BY_CLUSTER, true));
-	}
-
-	@Test
 	void getParamsHasNoSideEffectsWhileUnavailable() throws Exception {
 		final var clock = TestUtils.createDummyClock();
 		final var heatPump = new DummyManagedHeatPump("heatPump0") //

@@ -35,8 +35,7 @@ import io.openems.edge.heatpump.api.ManagedHeatPump;
 		configurationPolicy = ConfigurationPolicy.REQUIRE //
 )
 @EventTopics({ //
-		EdgeEventConstants.TOPIC_CYCLE_BEFORE_CONTROLLERS, //
-		EdgeEventConstants.TOPIC_CYCLE_AFTER_CONTROLLERS //
+		EdgeEventConstants.TOPIC_CYCLE_BEFORE_CONTROLLERS //
 })
 @GenerateTargetsFromReferences({ "heatPump" })
 public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
@@ -51,8 +50,6 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 	private ManagedHeatPump heatPump;
 
 	private Config config;
-	/** Was {@link #getParams()} called by the Cluster in the current Cycle?. */
-	private volatile boolean evaluatedByCluster = false;
 
 	public ControllerHeatPumpSingleImpl() {
 		super(//
@@ -92,13 +89,10 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 		}
 		switch (event.getTopic()) {
 		case EdgeEventConstants.TOPIC_CYCLE_BEFORE_CONTROLLERS -> {
-			this.evaluatedByCluster = false;
 			if (this.heatPump.getHeatPumpAbilities() == null) {
 				this.resetWhileUnavailable();
 			}
 		}
-		case EdgeEventConstants.TOPIC_CYCLE_AFTER_CONTROLLERS ->
-			setValue(this, ControllerHeatPumpSingle.ChannelId.NOT_EVALUATED_BY_CLUSTER, !this.evaluatedByCluster);
 		default -> doNothing();
 		}
 	}
@@ -114,7 +108,6 @@ public class ControllerHeatPumpSingleImpl extends AbstractOpenemsComponent
 
 	@Override
 	public Params getParams() {
-		this.evaluatedByCluster = true;
 		var abilities = this.heatPump.getHeatPumpAbilities();
 		if (abilities == null) {
 			return null;
