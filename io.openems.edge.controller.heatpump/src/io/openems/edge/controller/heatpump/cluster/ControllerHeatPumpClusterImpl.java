@@ -89,19 +89,18 @@ public class ControllerHeatPumpClusterImpl extends AbstractOpenemsComponent
 	public void run() {
 		// Controllers in configured order of priority; Controllers without Params
 		// (heat pump not available) are skipped
-		var ctrls = new ArrayList<ControllerHeatPumpSingle>();
+		var availableCtrls = new ArrayList<ControllerHeatPumpSingle>();
 		var params = new ArrayList<Params>();
 		for (var id : this.config.ctrl_ids()) {
 			for (var ctrl : this.ctrls) {
-				if (!ctrl.id().equals(id)) {
-					continue;
+				if (ctrl.id().equals(id)) {
+					var p = ctrl.getParams();
+					if (p != null) {
+						availableCtrls.add(ctrl);
+						params.add(p);
+					}
+					break;
 				}
-				var p = ctrl.getParams();
-				if (p != null) {
-					ctrls.add(ctrl);
-					params.add(p);
-				}
-				break;
 			}
 		}
 
@@ -113,7 +112,7 @@ public class ControllerHeatPumpClusterImpl extends AbstractOpenemsComponent
 
 		for (var i = 0; i < params.size(); i++) {
 			var p = params.get(i);
-			ctrls.get(i).apply(p.mode(), distribution.actions().get(p.ctrlSingleId()),
+			availableCtrls.get(i).apply(p.mode(), distribution.actions().get(p.ctrlSingleId()),
 					distribution.idealPowers().get(p.ctrlSingleId()));
 		}
 	}
