@@ -158,16 +158,6 @@ public interface ManagedHeatPump extends ElectricityMeter, OpenemsComponent {
 	}
 
 	/**
-	 * Internal method to set the 'nextValue' on {@link ChannelId#OPERATING_STATE}
-	 * Channel.
-	 *
-	 * @param value the next value
-	 */
-	public default void _setOperatingState(HeatPumpOperatingState value) {
-		this.getOperatingStateChannel().setNextValue(value);
-	}
-
-	/**
 	 * Gets the Channel for {@link ChannelId#THERMAL_POWER}.
 	 *
 	 * @return the Channel
@@ -183,27 +173,5 @@ public interface ManagedHeatPump extends ElectricityMeter, OpenemsComponent {
 	 */
 	public default Value<Integer> getThermalPower() {
 		return this.getThermalPowerChannel().value();
-	}
-
-	/**
-	 * Internal method to set the 'nextValue' on {@link ChannelId#THERMAL_POWER}
-	 * Channel.
-	 *
-	 * @param value the next value
-	 */
-	public default void _setThermalPower(Integer value) {
-		this.getThermalPowerChannel().setNextValue(value);
-	}
-
-	/**
-	 * Internal method to set {@link ChannelId#ACTION} and
-	 * {@link ChannelId#ACTION_POWER} for the given {@link HeatPumpAction}.
-	 *
-	 * @param action the applied {@link HeatPumpAction}
-	 */
-	public default void _setAction(HeatPumpAction action) {
-		this.channel(ChannelId.ACTION).setNextValue(action == null ? null : action.type());
-		this.channel(ChannelId.ACTION_POWER).setNextValue(//
-				action instanceof HeatPumpAction.Power p ? p.power() : null);
 	}
 }

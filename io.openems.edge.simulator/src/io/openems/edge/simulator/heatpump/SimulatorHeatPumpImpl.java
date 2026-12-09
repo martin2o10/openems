@@ -131,7 +131,9 @@ public class SimulatorHeatPumpImpl extends AbstractOpenemsComponent implements S
 	@Override
 	public void apply(HeatPumpAction action) {
 		this.pendingAction = action == null ? HeatPumpAction.OWN_CONTROL : action;
-		this._setAction(this.pendingAction);
+		setValue(this, ManagedHeatPump.ChannelId.ACTION, this.pendingAction.type());
+		setValue(this, ManagedHeatPump.ChannelId.ACTION_POWER,
+				this.pendingAction instanceof HeatPumpAction.Power p ? p.power() : null);
 	}
 
 	@Override

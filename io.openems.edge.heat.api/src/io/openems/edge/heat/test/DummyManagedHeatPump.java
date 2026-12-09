@@ -1,5 +1,6 @@
 package io.openems.edge.heat.test;
 
+import static io.openems.edge.common.channel.ChannelUtils.setValue;
 import static io.openems.edge.common.test.TestUtils.withValue;
 
 import io.openems.edge.common.component.OpenemsComponent;
@@ -87,7 +88,9 @@ public class DummyManagedHeatPump extends AbstractDummyOpenemsComponent<DummyMan
 	@Override
 	public void apply(HeatPumpAction action) {
 		this.lastAction = action;
-		this._setAction(action);
+		setValue(this, ManagedHeatPump.ChannelId.ACTION, action == null ? null : action.type());
+		setValue(this, ManagedHeatPump.ChannelId.ACTION_POWER,
+				action instanceof HeatPumpAction.Power p ? p.power() : null);
 	}
 
 	@Override

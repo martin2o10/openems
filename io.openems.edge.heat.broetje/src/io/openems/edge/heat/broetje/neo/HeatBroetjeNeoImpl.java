@@ -476,11 +476,17 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 		this.applyToDevice(action, true);
 	}
 
+	private void reportAction(HeatPumpAction action) {
+		setValue(this, ManagedHeatPump.ChannelId.ACTION, action == null ? null : action.type());
+		setValue(this, ManagedHeatPump.ChannelId.ACTION_POWER,
+				action instanceof HeatPumpAction.Power p ? p.power() : null);
+	}
+
 	private void applyToDevice(HeatPumpAction action, boolean reportAction) {
 		if (!this.valid || !this.available) {
 			// no setpoints while the device is not reachable
 			if (reportAction) {
-				this._setAction(null);
+				this.reportAction(null);
 			}
 			return;
 		}
@@ -490,7 +496,7 @@ public class HeatBroetjeNeoImpl extends AbstractOpenemsModbusComponent implement
 			effective = HeatPumpAction.OWN_CONTROL;
 		}
 		if (reportAction) {
-			this._setAction(effective);
+			this.reportAction(effective);
 			this.powerActionApplied = effective instanceof HeatPumpAction.Power;
 		}
 		var now = Instant.now(this.componentManager.getClock());
