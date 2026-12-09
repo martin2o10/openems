@@ -13,10 +13,10 @@ import io.openems.edge.common.test.AbstractComponentTest.TestCase;
 import io.openems.edge.common.test.ComponentTest;
 import io.openems.edge.common.test.DummyComponentManager;
 import io.openems.edge.heat.api.Heat;
-import io.openems.edge.heat.api.HeatPumpOperatingState;
-import io.openems.edge.heat.api.HeatPumpProfile.ApplyPower;
-import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
-import io.openems.edge.heat.api.ManagedHeatPump;
+import io.openems.edge.heatpump.api.HeatPumpOperatingState;
+import io.openems.edge.heatpump.api.HeatPumpProfile.ApplyPower;
+import io.openems.edge.heatpump.api.HeatPumpProfile.HeatPumpAction;
+import io.openems.edge.heatpump.api.ManagedHeatPump;
 import io.openems.edge.meter.api.ElectricityMeter;
 
 class SimulatorHeatPumpImplTest {

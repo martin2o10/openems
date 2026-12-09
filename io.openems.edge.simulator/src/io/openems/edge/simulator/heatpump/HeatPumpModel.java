@@ -2,7 +2,7 @@ package io.openems.edge.simulator.heatpump;
 
 import java.time.Duration;
 
-import io.openems.edge.heat.api.HeatPumpOperatingState;
+import io.openems.edge.heatpump.api.HeatPumpOperatingState;
 
 /**
  * Deterministic model of a heat pump that heats a water storage.
@@ -11,8 +11,8 @@ import io.openems.edge.heat.api.HeatPumpOperatingState;
  * The model is intentionally simple: one fully mixed storage, a constant heat
  * demand of the building and a coefficient of performance derived from the
  * Carnot efficiency. It reacts to the setpoints of a
- * {@link io.openems.edge.heat.api.ManagedHeatPump} like a real device: its own
- * control keeps the storage at the target temperature, setpoints shift the
+ * {@link io.openems.edge.heatpump.api.ManagedHeatPump} like a real device: its
+ * own control keeps the storage at the target temperature, setpoints shift the
  * consumption, and minimum run and off times are always respected.
  */
 class HeatPumpModel {

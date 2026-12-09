@@ -1,7 +1,7 @@
 package io.openems.edge.controller.heatpump.single;
 
 import io.openems.edge.controller.heatpump.single.Types.History;
-import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAbilities;
+import io.openems.edge.heatpump.api.HeatPumpProfile.HeatPumpAbilities;
 
 /**
  * Parameters of one Controller.HeatPump.Single, used by the

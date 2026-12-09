@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.openems.edge.controller.heatpump.single.Params;
-import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
+import io.openems.edge.heatpump.api.HeatPumpProfile.HeatPumpAction;
 
 /**
  * Distributes surplus power to heat pumps in {@code SURPLUS} mode.

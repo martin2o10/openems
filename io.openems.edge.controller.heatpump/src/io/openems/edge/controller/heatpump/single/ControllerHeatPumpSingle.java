@@ -6,7 +6,7 @@ import io.openems.common.channel.Unit;
 import io.openems.common.types.OpenemsType;
 import io.openems.edge.common.channel.Doc;
 import io.openems.edge.common.component.OpenemsComponent;
-import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
+import io.openems.edge.heatpump.api.HeatPumpProfile.HeatPumpAction;
 
 public interface ControllerHeatPumpSingle extends OpenemsComponent {
 

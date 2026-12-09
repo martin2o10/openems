@@ -8,7 +8,7 @@ Bundle-Version: 1.0.0.${tstamp}
 	io.openems.common,\
 	io.openems.edge.common,\
 	io.openems.edge.controller.api,\
-	io.openems.edge.heat.api,\
+	io.openems.edge.heatpump.api,\
 	io.openems.edge.meter.api,\
 
 -testpath: \

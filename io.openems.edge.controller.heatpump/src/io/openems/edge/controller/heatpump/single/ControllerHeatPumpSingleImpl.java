@@ -25,8 +25,8 @@ import io.openems.edge.common.component.OpenemsComponent;
 import io.openems.edge.common.event.EdgeEventConstants;
 import io.openems.edge.controller.api.Controller;
 import io.openems.edge.controller.heatpump.single.Types.History;
-import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
-import io.openems.edge.heat.api.ManagedHeatPump;
+import io.openems.edge.heatpump.api.HeatPumpProfile.HeatPumpAction;
+import io.openems.edge.heatpump.api.ManagedHeatPump;
 
 @Designate(ocd = Config.class, factory = true)
 @Component(//

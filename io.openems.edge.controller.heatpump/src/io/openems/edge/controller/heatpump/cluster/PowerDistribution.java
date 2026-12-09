@@ -10,7 +10,7 @@ import java.util.Map;
 import io.openems.edge.controller.heatpump.cluster.SurplusDistribution.OnOffDelay;
 import io.openems.edge.controller.heatpump.single.Params;
 import io.openems.edge.controller.heatpump.single.Types.History;
-import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
+import io.openems.edge.heatpump.api.HeatPumpProfile.HeatPumpAction;
 
 /**
  * Calculates the {@link HeatPumpAction} for every heat pump of a

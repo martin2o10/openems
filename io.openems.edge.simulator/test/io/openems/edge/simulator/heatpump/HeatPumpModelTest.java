@@ -7,7 +7,7 @@ import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
 
-import io.openems.edge.heat.api.HeatPumpOperatingState;
+import io.openems.edge.heatpump.api.HeatPumpOperatingState;
 
 class HeatPumpModelTest {
 

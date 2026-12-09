@@ -15,9 +15,9 @@ import org.junit.jupiter.api.Test;
 import io.openems.edge.controller.heatpump.single.Mode;
 import io.openems.edge.controller.heatpump.single.Params;
 import io.openems.edge.controller.heatpump.single.Types.History;
-import io.openems.edge.heat.api.HeatPumpProfile.ApplyPower;
-import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAbilities;
-import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
+import io.openems.edge.heatpump.api.HeatPumpProfile.ApplyPower;
+import io.openems.edge.heatpump.api.HeatPumpProfile.HeatPumpAbilities;
+import io.openems.edge.heatpump.api.HeatPumpProfile.HeatPumpAction;
 
 class PowerDistributionTest {
 

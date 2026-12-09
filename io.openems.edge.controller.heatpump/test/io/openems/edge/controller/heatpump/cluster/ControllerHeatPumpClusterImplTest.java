@@ -19,11 +19,11 @@ import io.openems.edge.controller.heatpump.single.ControllerHeatPumpSingle;
 import io.openems.edge.controller.heatpump.single.ControllerHeatPumpSingleImpl;
 import io.openems.edge.controller.heatpump.single.Mode;
 import io.openems.edge.controller.test.ControllerTest;
-import io.openems.edge.heat.api.HeatPumpOperatingState;
-import io.openems.edge.heat.api.HeatPumpProfile.ApplyPower;
-import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAbilities;
-import io.openems.edge.heat.api.HeatPumpProfile.HeatPumpAction;
-import io.openems.edge.heat.test.DummyManagedHeatPump;
+import io.openems.edge.heatpump.api.HeatPumpOperatingState;
+import io.openems.edge.heatpump.api.HeatPumpProfile.ApplyPower;
+import io.openems.edge.heatpump.api.HeatPumpProfile.HeatPumpAbilities;
+import io.openems.edge.heatpump.api.HeatPumpProfile.HeatPumpAction;
+import io.openems.edge.heatpump.api.test.DummyManagedHeatPump;
 
 class ControllerHeatPumpClusterImplTest {
 
