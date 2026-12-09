@@ -25,7 +25,7 @@ describe("SharedControllerHeatPump", () => {
     const generic = new EdgeConfig.Component("heatPump0", "HeatPump", true, false, "Heat.Generic", {});
 
     describe("isHeatBroetjeNeo", () => {
-        it("matches only the Heat.Broetje.Neo factoryId", () => {
+        it("matches only the HeatPump.Broetje.Neo factoryId", () => {
             expect(isHeatBroetjeNeo(broetje)).toBeTrue();
             expect(broetje.factoryId).toBe(FACTORY_ID_HEAT_BROETJE_NEO);
             expect(isHeatBroetjeNeo(generic)).toBeFalse();
@@ -171,7 +171,7 @@ describe("SharedControllerHeatPump", () => {
             ]);
         });
 
-        it("adds the Heat.Broetje.Neo channels only for the Broetje factory", () => {
+        it("adds the HeatPump.Broetje.Neo channels only for the Broetje factory", () => {
             const channels = getFlatChannelAddresses(broetje).map((c) => c.toString());
             expect(channels).toContain("heatPump0/CoefficientOfPerformance");
             expect(channels).toContain("heatPump0/OutdoorTemperature");

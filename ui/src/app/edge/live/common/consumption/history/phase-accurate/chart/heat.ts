@@ -21,7 +21,10 @@ export class HeatChartDetailComponent extends AbstractHistoryChart {
         const component = config?.getComponent(route.snapshot.params.componentId);
 
         // Managed heat pumps count their energy as consumption, producing heat components as production
-        const isManagedHeatPump = config?.hasComponentNature("io.openems.edge.heat.api.ManagedHeatPump", component.id);
+        const isManagedHeatPump = config?.hasComponentNature(
+            "io.openems.edge.heatpump.api.ManagedHeatPump",
+            component.id,
+        );
         const energyChannelId = isManagedHeatPump ? "ActiveConsumptionEnergy" : "ActiveProductionEnergy";
 
         return {

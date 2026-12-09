@@ -64,8 +64,8 @@ export class ControllerHeatPumpDataGridComponent implements OnInit {
     private readonly translate = inject(TranslateService);
 
     /**
-     * Gets the data sections of the heat pump: common ManagedHeatPump values, the additional Heat.Broetje.Neo values
-     * and its optional registers, if they are enabled in the config. Empty sections are omitted.
+     * Gets the data sections of the heat pump: common ManagedHeatPump values, the additional HeatPump.Broetje.Neo
+     * values and its optional registers, if they are enabled in the config. Empty sections are omitted.
      *
      * @param translate The TranslateService
      * @param component The heat pump component

@@ -70,7 +70,7 @@ describe("ControllerHeatPumpComponent", () => {
             ]);
         });
 
-        it("adds the Broetje channels for Heat.Broetje.Neo", () => {
+        it("adds the Broetje channels for HeatPump.Broetje.Neo", () => {
             const component = DummyConfig.from(DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0")).components[
                 "heatPump0"
             ];

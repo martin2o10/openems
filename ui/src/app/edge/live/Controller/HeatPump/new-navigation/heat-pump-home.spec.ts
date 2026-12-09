@@ -24,7 +24,14 @@ describe("ControllerHeatPumpHomeComponent", () => {
     });
 
     it("+generateView() shows status, a compact chart and the data grid", () => {
-        const component = new EdgeConfig.Component("heatPump0", "Broetje BLW NEO", true, false, "Heat.Broetje.Neo", {});
+        const component = new EdgeConfig.Component(
+            "heatPump0",
+            "Broetje BLW NEO",
+            true,
+            false,
+            "HeatPump.Broetje.Neo",
+            {},
+        );
         const edge = DummyConfig.dummyEdge({});
 
         expect(
@@ -62,7 +69,14 @@ describe("ControllerHeatPumpHomeComponent", () => {
     });
 
     it("#getChannelAddresses() subscribes only the status channel of the routed component", async () => {
-        const component = new EdgeConfig.Component("heatPump0", "Broetje BLW NEO", true, false, "Heat.Broetje.Neo", {});
+        const component = new EdgeConfig.Component(
+            "heatPump0",
+            "Broetje BLW NEO",
+            true,
+            false,
+            "HeatPump.Broetje.Neo",
+            {},
+        );
 
         const channelAddresses = await createChannelAddresses(testContext, component);
 

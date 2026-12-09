@@ -34,7 +34,7 @@ describe("ControllerHeatPumpModalComponent", () => {
         expect(channels).not.toContain("heatPump0/DeviceFault");
     });
 
-    it("subscribes the Broetje detail channels for Heat.Broetje.Neo", () => {
+    it("subscribes the Broetje detail channels for HeatPump.Broetje.Neo", () => {
         const component = DummyConfig.from(DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0")).components["heatPump0"];
         const channels = callGetChannelAddresses(component);
         expect(channels).toContain("heatPump0/DeviceFault");
@@ -135,7 +135,7 @@ describe("ControllerHeatPumpModalComponent", () => {
             expect(modal.hasRemainingHeatEnergy()).toBeFalse();
         });
 
-        it("detects the Heat.Broetje.Neo driver", () => {
+        it("detects the HeatPump.Broetje.Neo driver", () => {
             const broetje = DummyConfig.from(DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0")).components[
                 "heatPump0"
             ];

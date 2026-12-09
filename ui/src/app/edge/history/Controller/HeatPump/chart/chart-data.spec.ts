@@ -142,7 +142,7 @@ describe("HeatPump history chart data", () => {
             expect(output[0].converter()).toEqual([3.5, null]);
         });
 
-        it("queries the thermal and electric energy channels additionally for Heat.Broetje.Neo only", () => {
+        it("queries the thermal and electric energy channels additionally for HeatPump.Broetje.Neo only", () => {
             const broetjeChartData = getCopChartData(component, translate);
             expect(
                 broetjeChartData.input.map((c) => c.energyChannel?.toString() ?? null).filter((c) => c != null),

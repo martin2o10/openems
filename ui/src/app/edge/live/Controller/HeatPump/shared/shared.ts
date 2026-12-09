@@ -7,10 +7,10 @@ import { Name } from "src/app/shared/components/shared/name";
 import { ChannelAddress, EdgeConfig } from "src/app/shared/shared";
 import { Language } from "src/app/shared/type/language";
 
-/** FactoryId of the Brötje BLW Neo driver ({@code Heat.Broetje.Neo}). */
-export const FACTORY_ID_HEAT_BROETJE_NEO = "Heat.Broetje.Neo";
+/** FactoryId of the Brötje BLW Neo driver ({@code HeatPump.Broetje.Neo}). */
+export const FACTORY_ID_HEAT_BROETJE_NEO = "HeatPump.Broetje.Neo";
 
-/** Mirrors {@code io.openems.edge.heat.api.HeatPumpOperatingState}. */
+/** Mirrors {@code io.openems.edge.heatpump.api.HeatPumpOperatingState}. */
 export enum HeatPumpOperatingState {
     UNDEFINED = -1,
     OFF = 0,
@@ -22,7 +22,7 @@ export enum HeatPumpOperatingState {
     FAULT = 6,
 }
 
-/** Mirrors {@code io.openems.edge.heat.broetje.neo.OperatingMode}. */
+/** Mirrors {@code io.openems.edge.heatpump.broetje.neo.OperatingMode}. */
 export enum OperatingMode {
     UNDEFINED = -1,
     OFF = 0,
@@ -38,7 +38,7 @@ export enum OperatingMode {
     MAIN_SWITCH_OFF = 10,
 }
 
-/** Mirrors {@code io.openems.edge.heat.broetje.neo.Demand}. */
+/** Mirrors {@code io.openems.edge.heatpump.broetje.neo.Demand}. */
 export enum Demand {
     UNDEFINED = -1,
     NONE = 0,
@@ -108,7 +108,7 @@ export function getOperatingStateColor(state: HeatPumpOperatingState | null): st
 }
 
 /**
- * Converts the OPERATING_MODE channel value (Heat.Broetje.Neo) to a translated label.
+ * Converts the OPERATING_MODE channel value (HeatPump.Broetje.Neo) to a translated label.
  *
  * @param translate The TranslateService
  */
@@ -145,7 +145,7 @@ export const CONVERT_OPERATING_MODE_TO_LABEL = (translate: TranslateService) => 
 };
 
 /**
- * Converts the DEMAND channel value (Heat.Broetje.Neo) to a translated label.
+ * Converts the DEMAND channel value (HeatPump.Broetje.Neo) to a translated label.
  *
  * @param translate The TranslateService
  */
@@ -254,7 +254,7 @@ export function getFlatChannelAddresses(component: EdgeConfig.Component): Channe
 }
 
 /**
- * Gets the ChannelAddresses shown in the modal. Optional registers of Heat.Broetje.Neo are only included if the
+ * Gets the ChannelAddresses shown in the modal. Optional registers of HeatPump.Broetje.Neo are only included if the
  * corresponding config switch is enabled.
  *
  * @param component The heat pump component

@@ -208,7 +208,7 @@ export class NavigationService {
     }
 
     /**
-     * Checks if the configuration contains writable Heat.Askoma, Heat.MyPv or Heat.Broetje.Neo components.
+     * Checks if the configuration contains writable Heat.Askoma, Heat.MyPv or HeatPump.Broetje.Neo components.
      *
      * @param config The EdgeConfig to check
      * @returns True if at least one writable Heat component is found (readOnly: false)
@@ -218,7 +218,7 @@ export class NavigationService {
             (component) =>
                 component.factoryId === "Heat.Askoma" ||
                 component.factoryId === "Heat.MyPv" ||
-                component.factoryId === "Heat.Broetje.Neo",
+                component.factoryId === "HeatPump.Broetje.Neo",
         );
 
         return heatComponents.some((component) => {

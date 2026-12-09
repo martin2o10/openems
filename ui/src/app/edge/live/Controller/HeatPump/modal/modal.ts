@@ -40,7 +40,7 @@ export class ControllerHeatPumpModalComponent extends AbstractModal {
         return this.remainingHeatEnergy != null;
     }
 
-    /** Whether the given config switch for optional registers of Heat.Broetje.Neo is enabled. */
+    /** Whether the given config switch for optional registers of HeatPump.Broetje.Neo is enabled. */
     protected isOptionalRegisterGroupEnabled(property: string): boolean {
         return this.component?.properties?.[property] === true;
     }

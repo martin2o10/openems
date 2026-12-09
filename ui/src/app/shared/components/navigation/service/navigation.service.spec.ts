@@ -135,8 +135,8 @@ describe("NavigationService", () => {
         service = TestBed.inject(Service);
     });
 
-    describe("+forceNewNavigation with Heat.Broetje.Neo", () => {
-        it("forces new navigation for a writable Heat.Broetje.Neo (readOnly=false)", () => {
+    describe("+forceNewNavigation with HeatPump.Broetje.Neo", () => {
+        it("forces new navigation for a writable HeatPump.Broetje.Neo (readOnly=false)", () => {
             const config = DummyConfig.from(
                 DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0", "Wärmepumpe", { readOnly: false }),
             );
@@ -150,7 +150,7 @@ describe("NavigationService", () => {
             expect(NavigationService.forceNewNavigation(config)).toBeTrue();
         });
 
-        it("does not force new navigation for a read-only Heat.Broetje.Neo (readOnly=true)", () => {
+        it("does not force new navigation for a read-only HeatPump.Broetje.Neo (readOnly=true)", () => {
             const config = DummyConfig.from(DummyConfig.Component.HEAT_BROETJE_NEO("heatPump0"));
             expect(NavigationService.forceNewNavigation(config)).toBeFalse();
         });

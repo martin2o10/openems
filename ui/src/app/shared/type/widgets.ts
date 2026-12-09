@@ -108,7 +108,7 @@ export class Widgets {
             case "Heat.MyPv":
             case "Heat.MyPv.AcThor9s":
                 return SharedControllerHeat.getNavigationTree(translate, component);
-            case "io.openems.edge.heat.api.ManagedHeatPump":
+            case "io.openems.edge.heatpump.api.ManagedHeatPump":
                 return SharedControllerHeatPump.getNavigationTree(translate, component);
             case "Evse.Controller.Single":
                 return ControllerEvseSingleShared.getNavigationTree(edge, translate, widget.componentId, config);

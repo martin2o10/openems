@@ -30,7 +30,7 @@ export class CopChartComponent extends AbstractHeatPumpChart {
     }
 
     /**
-     * Month/year view, factory-dependent: Heat.Broetje.Neo has the thermal/electric energy channels, so the native
+     * Month/year view, factory-dependent: HeatPump.Broetje.Neo has the thermal/electric energy channels, so the native
      * energy path (`super.loadBarChart`) is used and the COP bar is the per-bucket energy ratio. Generic heat pumps
      * have no thermal energy channel, so the timeline data path is used (daily/monthly averages of the COP channel,
      * rendered as bars).

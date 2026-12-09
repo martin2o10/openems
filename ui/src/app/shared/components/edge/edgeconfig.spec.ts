@@ -300,10 +300,10 @@ export namespace DummyConfig {
         };
 
         export const HEAT_BROETJE_NEO: Factory = {
-            id: "Heat.Broetje.Neo",
+            id: "HeatPump.Broetje.Neo",
             natureIds: [
-                "io.openems.edge.heat.broetje.neo.HeatBroetjeNeo",
-                "io.openems.edge.heat.api.ManagedHeatPump",
+                "io.openems.edge.heatpump.broetje.neo.HeatPumpBroetjeNeo",
+                "io.openems.edge.heatpump.api.ManagedHeatPump",
                 "io.openems.edge.heat.api.Heat",
                 "io.openems.edge.meter.api.ElectricityMeter",
                 "io.openems.edge.bridge.modbus.api.ModbusComponent",
@@ -1125,7 +1125,7 @@ export namespace DummyConfig {
 // identifier `Factory` is also used in namespace
 
 type Factory = {
-    id: TEnumKeys<typeof WidgetFactory> | "Heat.Broetje.Neo"; // not a WidgetFactory entry; displayed via its nature
+    id: TEnumKeys<typeof WidgetFactory> | "HeatPump.Broetje.Neo"; // not a WidgetFactory entry; displayed via its nature
     natureIds: string[];
 };
 

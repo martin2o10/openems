@@ -19,7 +19,7 @@ export function getTemperaturesChartData(
 ): HistoryUtils.ChartData {
     AssertionUtils.assertIsDefined(component);
 
-    // Outdoor/flow/return/hot water temperatures are Heat.Broetje.Neo-only channels;
+    // Outdoor/flow/return/hot water temperatures are HeatPump.Broetje.Neo-only channels;
     // the generic core is the Heat nature temperature
     const broetjeOnly: HistoryUtils.InputChannel[] = isHeatBroetjeNeo(component)
         ? [
@@ -122,7 +122,7 @@ export function getPowerEnergyChartData(
 ): HistoryUtils.ChartData {
     AssertionUtils.assertIsDefined(component);
 
-    // the energy split is a Heat.Broetje.Neo-only register group; the generic
+    // the energy split is a HeatPump.Broetje.Neo-only register group; the generic
     // core shows electric and thermal power
     const broetjeOnly: HistoryUtils.InputChannel[] = isHeatBroetjeNeo(component)
         ? [
@@ -166,7 +166,7 @@ export function getPowerEnergyChartData(
         input: input,
         output: (data: HistoryUtils.ChannelData) => {
             if (chartType === "bar") {
-                // the energy split exists only on Heat.Broetje.Neo; generic
+                // the energy split exists only on HeatPump.Broetje.Neo; generic
                 // components show the total consumption energy instead
                 if (!isHeatBroetjeNeo(component)) {
                     return [
@@ -270,7 +270,7 @@ export function getCopChartData(component: EdgeConfig.Component, translate: Tran
             name: "CoefficientOfPerformance",
             powerChannel: new ChannelAddress(component.id, "CoefficientOfPerformance"),
         },
-        // energy channels only exist on Heat.Broetje.Neo; in bar mode (month/year view) the COP
+        // energy channels only exist on HeatPump.Broetje.Neo; in bar mode (month/year view) the COP
         // bar is computed as the per-bucket energy ratio thermal/electric instead
         ...(isHeatBroetjeNeo(component)
             ? [
@@ -292,8 +292,8 @@ export function getCopChartData(component: EdgeConfig.Component, translate: Tran
             {
                 name: translate.instant("HEAT_PUMP.COP"),
                 /**
-                 * Bar mode (month/year, only Heat.Broetje.Neo): the bucket COP is the energy ratio thermal/electric of
-                 * the bucket — the energetically weighted "COP in operation", without averaging in standstill zeros.
+                 * Bar mode (month/year, only HeatPump.Broetje.Neo): the bucket COP is the energy ratio thermal/electric
+                 * of the bucket — the energetically weighted "COP in operation", without averaging in standstill zeros.
                  * Both channels are energy counters, so the ratio is dimensionless (no x1000). A bucket without
                  * electric energy (null/0, e.g. a fully blocked day) gets no bar instead of a wrong 0 bar. Line mode
                  * (day view): the raw COP channel (delivered divided by 1000) -> x1000.

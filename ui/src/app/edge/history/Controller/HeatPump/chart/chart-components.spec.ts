@@ -70,7 +70,7 @@ describe("HeatPump history chart components", () => {
         return addresses(chartData).map((address) => address.channelId);
     }
 
-    it("TemperaturesChartComponent shows all temperatures of a Heat.Broetje.Neo", () => {
+    it("TemperaturesChartComponent shows all temperatures of a HeatPump.Broetje.Neo", () => {
         const prototype = TemperaturesChartComponent.prototype;
         const chartData = getChartData(prototype, createStub(prototype, broetje, null));
         expect(channelIds(chartData)).toContain("OutdoorTemperature");

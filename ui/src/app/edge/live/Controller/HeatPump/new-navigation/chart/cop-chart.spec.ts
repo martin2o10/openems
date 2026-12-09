@@ -42,7 +42,7 @@ describe("ControllerHeatPumpCopChartComponent", () => {
         );
     }
 
-    it("loadBarChart uses the native energy path (super) for Heat.Broetje.Neo", async () => {
+    it("loadBarChart uses the native energy path (super) for HeatPump.Broetje.Neo", async () => {
         const superSpy = spyOn(
             AbstractHistoryChart.prototype as unknown as WithLoadBarChart,
             "loadBarChart",

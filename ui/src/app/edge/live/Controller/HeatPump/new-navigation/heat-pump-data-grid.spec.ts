@@ -27,7 +27,7 @@ describe("ControllerHeatPumpDataGridComponent", () => {
                 "Broetje BLW NEO",
                 true,
                 false,
-                "Heat.Broetje.Neo",
+                "HeatPump.Broetje.Neo",
                 {},
             );
             const sections = getSections(component);
@@ -73,7 +73,7 @@ describe("ControllerHeatPumpDataGridComponent", () => {
                 "Broetje BLW NEO",
                 true,
                 false,
-                "Heat.Broetje.Neo",
+                "HeatPump.Broetje.Neo",
                 {
                     readPressures: true,
                     readSourceTemperatures: true,
@@ -101,7 +101,7 @@ describe("ControllerHeatPumpDataGridComponent", () => {
                 "Broetje BLW NEO",
                 true,
                 false,
-                "Heat.Broetje.Neo",
+                "HeatPump.Broetje.Neo",
                 {},
             );
             const fields = getSections(component).flatMap((section) => section.fields);
@@ -127,7 +127,7 @@ describe("ControllerHeatPumpDataGridComponent", () => {
                 "Broetje BLW NEO",
                 true,
                 false,
-                "Heat.Broetje.Neo",
+                "HeatPump.Broetje.Neo",
                 {},
             );
             const fields = getSections(component).flatMap((section) => section.fields);
