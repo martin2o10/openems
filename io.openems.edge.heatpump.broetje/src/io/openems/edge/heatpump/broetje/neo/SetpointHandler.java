@@ -149,10 +149,6 @@ public class SetpointHandler {
 	 */
 	public Result calculate(HeatPumpAction action) {
 		if (action instanceof HeatPumpAction.Power p) {
-			// 'force' is request semantics ("please run at maximum power; whether it
-			// does so remains up to its own control"); there is
-			// no register equivalent on the Broetje - register 127 as a force mapping was
-			// considered and rejected; force remains request semantics
 			var clamped = Math.clamp(p.power(), 0, Math.max(0, this.maxPower));
 			var power = clamped < this.minPower ? 0 : clamped;
 			// explicitly release a previous lock: 149 = 1 (grid operator release value),

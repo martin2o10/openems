@@ -102,7 +102,7 @@ public final class SurplusDistribution {
 			case BLOCK_START -> 0;
 			};
 			actions.put(p.ctrlSingleId(), power > 0 //
-					? new HeatPumpAction.Power(power, false) //
+					? new HeatPumpAction.Power(power) //
 					: HeatPumpAction.OWN_CONTROL);
 			if (p.readOnly()) {
 				continue;

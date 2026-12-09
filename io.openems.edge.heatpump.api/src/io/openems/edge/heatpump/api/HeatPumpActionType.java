@@ -9,8 +9,7 @@ import io.openems.common.types.OptionsEnum;
 public enum HeatPumpActionType implements OptionsEnum {
 	UNDEFINED(-1, "Undefined"), //
 	OWN_CONTROL(0, "Own control"), //
-	POWER(2, "Power"), //
-	FORCE_POWER(3, "Force power"); //
+	POWER(2, "Power"); //
 
 	private final int value;
 	private final String name;

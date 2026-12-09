@@ -36,7 +36,7 @@ class SimulatorHeatPumpImplTest {
 							var abilities = sut.getHeatPumpAbilities();
 							assertEquals(new ApplyPower.Continuous(1200, 4500), abilities.applyPower());
 						}) //
-						.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3000, false))) //
+						.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3000))) //
 						.output(Heat.ChannelId.TARGET_TEMPERATURE, 400) //
 						.output(Heat.ChannelId.TEMPERATURE, 380) //
 						.output(ElectricityMeter.ChannelId.ACTIVE_POWER, 0)) //
@@ -46,31 +46,6 @@ class SimulatorHeatPumpImplTest {
 						.output(ElectricityMeter.ChannelId.ACTIVE_POWER_L1, 1000) //
 						.output(ElectricityMeter.ChannelId.ACTIVE_POWER_L2, 1000) //
 						.output(ElectricityMeter.ChannelId.ACTIVE_POWER_L3, 1000) //
-						.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.SPACE_HEATING)) //
-				.deactivate();
-	}
-
-	@Test
-	void testPowerRequestRespectsForceFlag() throws Exception {
-		final var clock = new TimeLeapClock(Instant.parse("2026-11-03T12:00:00Z"), ZoneOffset.UTC);
-		final var sut = new SimulatorHeatPumpImpl();
-		new ComponentTest(sut) //
-				.addReference("componentManager", new DummyComponentManager(clock)) //
-				.activate(MyConfig.create() //
-						.setId("heatPump0") //
-						.setInitialStorageTemperature(410) // above target temperature 40.0 °C
-						.build()) //
-				.next(new TestCase("Initial state") //
-						.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3000, false))) //
-						.output(ElectricityMeter.ChannelId.ACTIVE_POWER, 0)) //
-				.next(new TestCase("Non-forced power request does not heat above target temperature") //
-						.timeleap(clock, 1, MINUTES) //
-						.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3000, true))) //
-						.output(ElectricityMeter.ChannelId.ACTIVE_POWER, 0) //
-						.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.OFF)) //
-				.next(new TestCase("Forced power request heats above target temperature") //
-						.timeleap(clock, 1, MINUTES) //
-						.output(ElectricityMeter.ChannelId.ACTIVE_POWER, 3000) //
 						.output(ManagedHeatPump.ChannelId.OPERATING_STATE, HeatPumpOperatingState.SPACE_HEATING)) //
 				.deactivate();
 	}

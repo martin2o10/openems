@@ -53,14 +53,14 @@ class ControllerHeatPumpClusterImplTest {
 		test.next(new TestCase("Power is applied after 18 seconds of surplus") //
 				.timeleap(clock, 1, SECONDS) //
 				.onAfterControllersCallbacks(
-						() -> assertEquals(new HeatPumpAction.Power(3000, false), heatPump.getLastAction())));
+						() -> assertEquals(new HeatPumpAction.Power(3000), heatPump.getLastAction())));
 
 		// Surplus is gone: the minimum power is kept during the 5 minutes lock after
 		// the surplus-triggered start
 		withValue(sum, Sum.ChannelId.GRID_ACTIVE_POWER, 500);
 		for (var i = 0; i < 59; i++) {
 			test.next(new TestCase().timeleap(clock, 5, SECONDS));
-			assertEquals(new HeatPumpAction.Power(800, false), heatPump.getLastAction());
+			assertEquals(new HeatPumpAction.Power(800), heatPump.getLastAction());
 		}
 		test.next(new TestCase("Stop after the lock and 60 seconds without surplus") //
 				.timeleap(clock, 5, SECONDS) //

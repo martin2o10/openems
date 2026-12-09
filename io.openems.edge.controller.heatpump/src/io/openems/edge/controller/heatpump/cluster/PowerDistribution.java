@@ -60,7 +60,7 @@ public record PowerDistribution(Map<String, HeatPumpAction> actions, Map<String,
 		for (var p : params) {
 			actions.put(p.ctrlSingleId(), switch (p.mode()) {
 			case FORCE -> p.abilities().canApplyPower() //
-					? new HeatPumpAction.Power(p.abilities().applyPower().maxPower(), true) //
+					? new HeatPumpAction.Power(p.abilities().applyPower().maxPower()) //
 					: HeatPumpAction.OWN_CONTROL;
 			case OWN_CONTROL, SURPLUS -> HeatPumpAction.OWN_CONTROL;
 			});

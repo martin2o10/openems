@@ -58,33 +58,6 @@ public final class HeatPumpProfile {
 				return Math.min(availablePower, this.maxPower);
 			}
 		}
-
-		/**
-		 * The heat pump is controlled via SG-Ready states. The electric power per state
-		 * is only an estimate.
-		 *
-		 * @param recommendationPower the expected electric power [W] in SG-Ready state
-		 *                            3 (switch-on recommendation)
-		 * @param forcePower          the expected electric power [W] in SG-Ready state
-		 *                            4 (switch-on command)
-		 */
-		public static record SgReady(int recommendationPower, int forcePower) implements ApplyPower {
-
-			@Override
-			public int minPower() {
-				return this.recommendationPower;
-			}
-
-			@Override
-			public int maxPower() {
-				return Math.max(this.recommendationPower, this.forcePower);
-			}
-
-			@Override
-			public int fit(int availablePower) {
-				return availablePower < this.recommendationPower ? 0 : this.recommendationPower;
-			}
-		}
 	}
 
 	/**
@@ -131,21 +104,13 @@ public final class HeatPumpProfile {
 		/**
 		 * The heat pump should consume the given electric power.
 		 *
-		 * <p>
-		 * For {@link ApplyPower.SgReady} devices this maps to SG-Ready state 3
-		 * (recommendation) or 4 (command, if {@code force} is set).
-		 *
 		 * @param power the requested electric power [W]
-		 * @param force true to request the power even if the own control of the heat
-		 *              pump would not heat (up to its maximum storage temperature)
 		 */
-		public static record Power(int power, boolean force) implements HeatPumpAction {
+		public static record Power(int power) implements HeatPumpAction {
 
 			@Override
 			public HeatPumpActionType type() {
-				return this.force //
-						? HeatPumpActionType.FORCE_POWER //
-						: HeatPumpActionType.POWER;
+				return HeatPumpActionType.POWER;
 			}
 		}
 

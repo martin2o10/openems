@@ -19,7 +19,7 @@ class ManagedHeatPumpTest {
 	void applyStoresActionInChannels() {
 		var sut = new DummyManagedHeatPump("heatPump0");
 
-		sut.apply(new HeatPumpAction.Power(2500, false));
+		sut.apply(new HeatPumpAction.Power(2500));
 		assertEquals(HeatPumpActionType.POWER, sut.channel(ManagedHeatPump.ChannelId.ACTION).getNextValue().asEnum());
 		assertEquals(2500, sut.channel(ManagedHeatPump.ChannelId.ACTION_POWER).getNextValue().get());
 
@@ -53,18 +53,9 @@ class ManagedHeatPumpTest {
 	}
 
 	@Test
-	void sgReadyFit() {
-		var sut = new ApplyPower.SgReady(1500, 3000);
-		assertEquals(1500, sut.minPower());
-		assertEquals(3000, sut.maxPower());
-		assertEquals(0, sut.fit(1000));
-		assertEquals(1500, sut.fit(5000));
-	}
-
-	@Test
 	void actionTypes() {
 		assertEquals(HeatPumpActionType.OWN_CONTROL, HeatPumpAction.OWN_CONTROL.type());
-		assertEquals(HeatPumpActionType.FORCE_POWER, new HeatPumpAction.Power(3000, true).type());
+		assertEquals(HeatPumpActionType.POWER, new HeatPumpAction.Power(3000).type());
 	}
 
 	@Test

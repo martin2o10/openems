@@ -104,14 +104,14 @@ class PowerDistributionTest {
 	@Test
 	void surplusIsDistributedInOrder() {
 		var params = List.of(params("0", Mode.SURPLUS, 0, CONTINUOUS),
-				params("1", Mode.SURPLUS, 0, new ApplyPower.SgReady(1500, 3000)));
+				params("1", Mode.SURPLUS, 0, new ApplyPower.Continuous(1500, 3000)));
 
 		var actions = distribute(params, 4500);
-		assertEquals(new HeatPumpAction.Power(3500, false), actions.get("0"));
+		assertEquals(new HeatPumpAction.Power(3500), actions.get("0"));
 		assertEquals(HeatPumpAction.OWN_CONTROL, actions.get("1")); // only 1000 W left
 
 		actions = distribute(params, 5000);
-		assertEquals(new HeatPumpAction.Power(1500, false), actions.get("1"));
+		assertEquals(new HeatPumpAction.Power(1500), actions.get("1"));
 	}
 
 	@Test
@@ -125,7 +125,7 @@ class PowerDistributionTest {
 	void forceUsesMaxPower() {
 		var result = PowerDistribution.calculate(List.of(params("0", Mode.FORCE, 0, CONTINUOUS)), 0, 0, NOW);
 
-		assertEquals(new HeatPumpAction.Power(3500, true), result.actions().get("0"));
+		assertEquals(new HeatPumpAction.Power(3500), result.actions().get("0"));
 	}
 
 	@Test
@@ -140,8 +140,8 @@ class PowerDistributionTest {
 		// the read-only pump gets its shadow decision (never applied) and does
 		// not reduce the surplus for the writable pump
 		var actions = distribute(params, 4500);
-		assertEquals(new HeatPumpAction.Power(3500, false), actions.get("0"));
-		assertEquals(new HeatPumpAction.Power(3500, false), actions.get("1"));
+		assertEquals(new HeatPumpAction.Power(3500), actions.get("0"));
+		assertEquals(new HeatPumpAction.Power(3500), actions.get("1"));
 	}
 
 	@Test
@@ -153,10 +153,10 @@ class PowerDistributionTest {
 				params("2", Mode.SURPLUS, 0, CONTINUOUS));
 
 		var actions = distribute(params, 4500);
-		assertEquals(new HeatPumpAction.Power(3500, false), actions.get("0"));
-		assertEquals(new HeatPumpAction.Power(1000, false), actions.get("1"));
+		assertEquals(new HeatPumpAction.Power(3500), actions.get("0"));
+		assertEquals(new HeatPumpAction.Power(1000), actions.get("1"));
 		// the shadow decision of pump 1 did not consume the remaining 1000 W
-		assertEquals(new HeatPumpAction.Power(1000, false), actions.get("2"));
+		assertEquals(new HeatPumpAction.Power(1000), actions.get("2"));
 
 		// below the minimum power the shadow decision is OwnControl
 		assertEquals(HeatPumpAction.OWN_CONTROL, distribute(params, 4000).get("1"));
@@ -173,7 +173,7 @@ class PowerDistributionTest {
 		// surplus for more than 20 seconds: start
 		params = List.of(params("0", Mode.SURPLUS, 0, CONTINUOUS, false, history(25, 0, 3000)));
 		result = PowerDistribution.calculate(params, -3000, 0, NOW);
-		assertEquals(new HeatPumpAction.Power(3000, false), result.actions().get("0"));
+		assertEquals(new HeatPumpAction.Power(3000), result.actions().get("0"));
 	}
 
 	@Test
@@ -200,7 +200,7 @@ class PowerDistributionTest {
 		var params = List.of(params("0", Mode.SURPLUS, 800, CONTINUOUS, false, history(65, 3000, 3000)));
 		var result = PowerDistribution.calculate(params, 500, 0, NOW);
 		assertEquals(0, result.idealPowers().get("0"));
-		assertEquals(new HeatPumpAction.Power(800, false), result.actions().get("0"));
+		assertEquals(new HeatPumpAction.Power(800), result.actions().get("0"));
 
 		// no surplus for more than 60 seconds: stop
 		params = List.of(params("0", Mode.SURPLUS, 800, CONTINUOUS, false, history(65, 800, 0)));
@@ -217,16 +217,16 @@ class PowerDistributionTest {
 		SurplusDistribution.distribute(params, 2000,
 				Map.of("0", SurplusDistribution.OnOffDelay.KEEP_MINIMUM, "1", SurplusDistribution.OnOffDelay.NONE),
 				actions);
-		assertEquals(new HeatPumpAction.Power(2000, false), actions.get("0"));
+		assertEquals(new HeatPumpAction.Power(2000), actions.get("0"));
 		assertEquals(HeatPumpAction.OWN_CONTROL, actions.get("1"));
 
 		// without surplus the minimum power is kept
 		SurplusDistribution.distribute(params, 0, Map.of("0", SurplusDistribution.OnOffDelay.KEEP_MINIMUM), actions);
-		assertEquals(new HeatPumpAction.Power(800, false), actions.get("0"));
+		assertEquals(new HeatPumpAction.Power(800), actions.get("0"));
 
 		// a blocked start gets no surplus
 		SurplusDistribution.distribute(params, 5000, Map.of("1", SurplusDistribution.OnOffDelay.BLOCK_START), actions);
-		assertEquals(new HeatPumpAction.Power(3500, false), actions.get("0"));
+		assertEquals(new HeatPumpAction.Power(3500), actions.get("0"));
 		assertEquals(HeatPumpAction.OWN_CONTROL, actions.get("1"));
 	}
 
@@ -237,9 +237,9 @@ class PowerDistributionTest {
 		var delays = Map.of("0", SurplusDistribution.OnOffDelay.KEEP_MINIMUM);
 
 		SurplusDistribution.distribute(params, 3000, delays, actions);
-		assertEquals(new HeatPumpAction.Power(3000, false), actions.get("0"));
+		assertEquals(new HeatPumpAction.Power(3000), actions.get("0"));
 		SurplusDistribution.distribute(params, 0, delays, actions);
-		assertEquals(new HeatPumpAction.Power(800, false), actions.get("0"));
+		assertEquals(new HeatPumpAction.Power(800), actions.get("0"));
 	}
 
 	@Test

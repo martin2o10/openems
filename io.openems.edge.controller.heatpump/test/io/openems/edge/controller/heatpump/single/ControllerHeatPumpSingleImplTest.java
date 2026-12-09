@@ -42,7 +42,7 @@ class ControllerHeatPumpSingleImplTest {
 							assertFalse(sut.channel(ControllerHeatPumpSingle.ChannelId.REQUESTED_POWER).getNextValue()
 									.isDefined());
 
-							sut.apply(Mode.SURPLUS, new HeatPumpAction.Power(2000, false), 2000);
+							sut.apply(Mode.SURPLUS, new HeatPumpAction.Power(2000), 2000);
 							// no write to the heat pump
 							assertNull(heatPump.getLastAction());
 							// channels reflect the request
@@ -160,13 +160,13 @@ class ControllerHeatPumpSingleImplTest {
 		assertEquals(3000, history.getLastEntry().idealSetPoint());
 
 		// surplus start
-		sut.apply(Mode.SURPLUS, new HeatPumpAction.Power(3000, false), 3000);
+		sut.apply(Mode.SURPLUS, new HeatPumpAction.Power(3000), 3000);
 		assertEquals(clock.instant(), history.getLastStateChangeTriggeredBySurplus());
 		assertTrue(sut.getParams().powerRequested());
-		assertEquals(new HeatPumpAction.Power(3000, false), heatPump.getLastAction());
+		assertEquals(new HeatPumpAction.Power(3000), heatPump.getLastAction());
 
 		// another Mode resets the lock, like in EVSE
-		sut.apply(Mode.FORCE, new HeatPumpAction.Power(3500, true), 0);
+		sut.apply(Mode.FORCE, new HeatPumpAction.Power(3500), 0);
 		assertNull(history.getLastStateChangeTriggeredBySurplus());
 	}
 }

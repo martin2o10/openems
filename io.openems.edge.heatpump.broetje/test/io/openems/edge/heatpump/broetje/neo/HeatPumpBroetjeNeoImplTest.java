@@ -207,7 +207,7 @@ class HeatPumpBroetjeNeoImplTest {
 				.next(new TestCase()) //
 				.next(new TestCase());
 
-		sut.apply(new HeatPumpAction.Power(2000, false));
+		sut.apply(new HeatPumpAction.Power(2000));
 
 		// no unapplied action is reported in read-only mode: ACTION stays UNDEFINED ...
 		assertEquals(HeatPumpActionType.UNDEFINED, action(sut));
@@ -233,7 +233,7 @@ class HeatPumpBroetjeNeoImplTest {
 		assertEquals(new ApplyPower.Continuous(800, 3500), abilities.applyPower());
 
 		clock.leap(10, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(2000, false));
+		sut.apply(new HeatPumpAction.Power(2000));
 		assertEquals(Optional.of(2000), writeValue(sut, HeatPumpBroetjeNeo.ChannelId.POWER_SETPOINT));
 		executeWrites(sut, ExecuteState.OK);
 
@@ -251,7 +251,7 @@ class HeatPumpBroetjeNeoImplTest {
 		// a Controller applies a Power action during the Cycle
 		test.next(new TestCase("Power action is written; status is EXCESS in the same Cycle") //
 				.timeleap(clock, 10, ChronoUnit.SECONDS) //
-				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(2000, false))) //
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(2000))) //
 				.onExecuteWriteCallbacks(() -> {
 					assertEquals(Optional.of(2000), writeValue(sut, HeatPumpBroetjeNeo.ChannelId.POWER_SETPOINT));
 					executeWrites(sut, ExecuteState.OK);
@@ -342,7 +342,7 @@ class HeatPumpBroetjeNeoImplTest {
 		confirmWrites(test, sut);
 		test.next(new TestCase("Last valid read; Power is calculated") //
 				.timeleap(clock, 10, ChronoUnit.SECONDS) //
-				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500))));
 		assertEquals(Optional.of(3500), writeValue(sut, HeatPumpBroetjeNeo.ChannelId.POWER_SETPOINT));
 
 		// the write can not be executed anymore: the pending values are
@@ -358,7 +358,7 @@ class HeatPumpBroetjeNeoImplTest {
 
 		// a Controller applying an action while the Channels are invalid
 		// does not queue a write
-		sut.apply(new HeatPumpAction.Power(3500, true));
+		sut.apply(new HeatPumpAction.Power(3500));
 		assertEquals(Optional.empty(), writeValue(sut, HeatPumpBroetjeNeo.ChannelId.POWER_SETPOINT));
 
 		test.next(invalid(new TestCase("29 s after the last valid read: still available") //
@@ -387,7 +387,7 @@ class HeatPumpBroetjeNeoImplTest {
 
 		test.next(new TestCase("Power is calculated, but never confirmed") //
 				.timeleap(clock, 10, ChronoUnit.SECONDS) //
-				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(2000, false))));
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(2000))));
 		assertEquals(Optional.of(2000), writeValue(sut, HeatPumpBroetjeNeo.ChannelId.POWER_SETPOINT));
 
 		// values stay valid for 20 s, the write is still unconfirmed: it is
@@ -397,7 +397,7 @@ class HeatPumpBroetjeNeoImplTest {
 			clearWriteValues(sut);
 			test.next(new TestCase() //
 					.timeleap(clock, 5, ChronoUnit.SECONDS) //
-					.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3000, false))));
+					.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3000))));
 			assertEquals(Optional.of(3000), writeValue(sut, HeatPumpBroetjeNeo.ChannelId.POWER_SETPOINT));
 		}
 
@@ -420,7 +420,7 @@ class HeatPumpBroetjeNeoImplTest {
 		test.next(new TestCase());
 		confirmWrites(test, sut);
 		clock.leap(10, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(3500, true));
+		sut.apply(new HeatPumpAction.Power(3500));
 		executeWrites(sut, ExecuteState.OK);
 
 		test.next(invalid(new TestCase().timeleap(clock, 1, ChronoUnit.SECONDS)));
@@ -432,7 +432,7 @@ class HeatPumpBroetjeNeoImplTest {
 				.timeleap(clock, 1, ChronoUnit.SECONDS) //
 				.onAfterControllersCallbacks(() -> {
 					assertNotNull(sut.getHeatPumpAbilities());
-					sut.apply(new HeatPumpAction.Power(3500, true));
+					sut.apply(new HeatPumpAction.Power(3500));
 				}) //
 				.onExecuteWriteCallbacks(() -> {
 					assertEquals(Optional.of(0), writeValue(sut, HeatPumpBroetjeNeo.ChannelId.POWER_SETPOINT));
@@ -450,7 +450,7 @@ class HeatPumpBroetjeNeoImplTest {
 		// not yet confirmed: the Controller action is still not written
 		test.next(new TestCase() //
 				.timeleap(clock, 4, ChronoUnit.SECONDS) //
-				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500))));
 		assertEquals(NO_WRITE, writes(sut));
 
 		// confirmed: the release follows in the next slot (register 125 repeats the
@@ -458,12 +458,12 @@ class HeatPumpBroetjeNeoImplTest {
 		executeWrites(sut, ExecuteState.OK);
 		test.next(new TestCase() //
 				.timeleap(clock, 5, ChronoUnit.SECONDS) //
-				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500))));
 		assertEquals(Arrays.asList(0, 1, 0), writes(sut));
 		executeWrites(sut, ExecuteState.OK);
 		test.next(new TestCase() //
 				.timeleap(clock, 5, ChronoUnit.SECONDS) //
-				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, true))));
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500))));
 		assertEquals(3500, writes(sut).get(0));
 
 		sut.deactivate();
@@ -478,25 +478,25 @@ class HeatPumpBroetjeNeoImplTest {
 		confirmWrites(test, sut);
 
 		clock.leap(10, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(2000, false));
+		sut.apply(new HeatPumpAction.Power(2000));
 		executeWrites(sut, ExecuteState.OK);
 
 		// the next write fails; it is repeated with the current action in the next
 		// slot, but not earlier
 		clock.leap(10, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(2500, false));
+		sut.apply(new HeatPumpAction.Power(2500));
 		assertEquals(Arrays.asList(2500, 1, 0), writes(sut));
 		executeWrites(sut, new ExecuteState.Error(new Exception("timeout")));
 		clock.leap(4, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(3000, false));
+		sut.apply(new HeatPumpAction.Power(3000));
 		assertEquals(NO_WRITE, writes(sut));
 		clock.leap(1, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(3000, false));
+		sut.apply(new HeatPumpAction.Power(3000));
 		assertEquals(Arrays.asList(3000, 1, 0), writes(sut));
 		executeWrites(sut, ExecuteState.OK);
 
 		clock.leap(4, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(3500, false));
+		sut.apply(new HeatPumpAction.Power(3500));
 		assertEquals(NO_WRITE, writes(sut));
 
 		sut.deactivate();
@@ -511,7 +511,7 @@ class HeatPumpBroetjeNeoImplTest {
 		confirmWrites(test, sut);
 
 		clock.leap(10, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(2000, false));
+		sut.apply(new HeatPumpAction.Power(2000));
 		assertEquals(Optional.of(2000), writeValue(sut, HeatPumpBroetjeNeo.ChannelId.POWER_SETPOINT));
 		executeWrites(sut, ExecuteState.OK);
 		clearWriteValues(sut);
@@ -520,13 +520,13 @@ class HeatPumpBroetjeNeoImplTest {
 		// interval (8 s) ...
 		for (var i = 0; i < 7; i++) {
 			clock.leap(1, ChronoUnit.SECONDS);
-			sut.apply(new HeatPumpAction.Power(2000, false));
+			sut.apply(new HeatPumpAction.Power(2000));
 			assertEquals(Optional.empty(), writeValue(sut, HeatPumpBroetjeNeo.ChannelId.POWER_SETPOINT));
 		}
 
 		// ... and a keep-alive write afterwards
 		clock.leap(1, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(2000, false));
+		sut.apply(new HeatPumpAction.Power(2000));
 		assertEquals(Optional.of(2000), writeValue(sut, HeatPumpBroetjeNeo.ChannelId.POWER_SETPOINT));
 
 		sut.deactivate();
@@ -563,7 +563,7 @@ class HeatPumpBroetjeNeoImplTest {
 		writes(sut);
 
 		clock.leap(10, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(2000, false));
+		sut.apply(new HeatPumpAction.Power(2000));
 		assertEquals(Arrays.asList(2000, 1, 0), writes(sut));
 		// the bridge confirms the release, but neither confirms nor reports a
 		// failure for register 125
@@ -572,7 +572,7 @@ class HeatPumpBroetjeNeoImplTest {
 		// register 125 is not written again before the pending timeout (5 s)
 		for (var second = 11; second < 15; second++) {
 			clock.leap(1, ChronoUnit.SECONDS);
-			sut.apply(new HeatPumpAction.Power(2000, false));
+			sut.apply(new HeatPumpAction.Power(2000));
 			var writes = writes(sut);
 			assertNull(writes.get(0), "second " + second);
 			if (writes.get(2) != null) {
@@ -582,7 +582,7 @@ class HeatPumpBroetjeNeoImplTest {
 
 		// after the pending timeout (5 s) register 125 is written again
 		clock.leap(1, ChronoUnit.SECONDS);
-		sut.apply(new HeatPumpAction.Power(2000, false));
+		sut.apply(new HeatPumpAction.Power(2000));
 		assertEquals(2000, writes(sut).get(0));
 
 		sut.deactivate();
@@ -593,7 +593,7 @@ class HeatPumpBroetjeNeoImplTest {
 		// after an initial OwnControl slot at 0 s; keep-alive 8 s
 		assertEquals(List.of(8L, 16L, 24L, 32L, 40L, 48L, 56L), idleSlots(HeatPumpAction.OWN_CONTROL));
 		// release at 5 s, power setpoint after the write interval at 10 s
-		assertEquals(List.of(5L, 10L, 18L, 26L, 34L, 42L, 50L, 58L), idleSlots(new HeatPumpAction.Power(2000, false)));
+		assertEquals(List.of(5L, 10L, 18L, 26L, 34L, 42L, 50L, 58L), idleSlots(new HeatPumpAction.Power(2000)));
 	}
 
 	@Test
@@ -610,7 +610,7 @@ class HeatPumpBroetjeNeoImplTest {
 		// recovery: the OwnControl fallback is written for both Groups
 		test.next(new TestCase() //
 				.timeleap(clock, 1, ChronoUnit.SECONDS) //
-				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, false))));
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500))));
 		assertEquals(Arrays.asList(0, null, 0), writes(sut));
 
 		// only the power setpoint confirmed the own control: Controller actions are
@@ -618,7 +618,7 @@ class HeatPumpBroetjeNeoImplTest {
 		sut.onWriteExecuted(Group.POWER, ExecuteState.OK);
 		test.next(new TestCase() //
 				.timeleap(clock, 5, ChronoUnit.SECONDS) //
-				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, false))) //
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500))) //
 				.onExecuteWriteCallbacks(() -> assertEquals(HeatPumpActionType.OWN_CONTROL, action(sut))) //
 				.output(Heat.ChannelId.STATUS, Status.STANDBY));
 		// the unconfirmed release is written again after its pending timeout, still
@@ -630,7 +630,7 @@ class HeatPumpBroetjeNeoImplTest {
 		sut.onWriteExecuted(Group.RELEASE, ExecuteState.OK);
 		test.next(new TestCase() //
 				.timeleap(clock, 5, ChronoUnit.SECONDS) //
-				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500, false))) //
+				.onAfterControllersCallbacks(() -> sut.apply(new HeatPumpAction.Power(3500))) //
 				.onExecuteWriteCallbacks(() -> assertEquals(HeatPumpActionType.POWER, action(sut))));
 		// the write interval since the first confirmation of the own control (10 s)
 		// has passed: the power setpoint is written together with the release

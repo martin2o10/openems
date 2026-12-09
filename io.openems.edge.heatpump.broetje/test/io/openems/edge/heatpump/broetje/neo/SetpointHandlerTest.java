@@ -27,7 +27,7 @@ class SetpointHandlerTest {
 
 	@Test
 	void powerIsWrittenToRegister125() {
-		var result = createHandler().calculate(new HeatPumpAction.Power(2000, false));
+		var result = createHandler().calculate(new HeatPumpAction.Power(2000));
 
 		assertEquals(2000, result.powerSetpoint());
 		// a Power action explicitly releases a lock that remained on the device:
@@ -38,25 +38,13 @@ class SetpointHandlerTest {
 
 	@Test
 	void powerIsClampedToMaxPower() {
-		assertEquals(3500, createHandler().calculate(new HeatPumpAction.Power(9000, false)).powerSetpoint());
+		assertEquals(3500, createHandler().calculate(new HeatPumpAction.Power(9000)).powerSetpoint());
 	}
 
 	@Test
 	void powerBelowMinPowerIsZero() {
-		assertEquals(0, createHandler().calculate(new HeatPumpAction.Power(500, false)).powerSetpoint());
-		assertEquals(0, createHandler().calculate(new HeatPumpAction.Power(-1000, false)).powerSetpoint());
-	}
-
-	@Test
-	void forceHasNoRegisterEquivalent() {
-		// 'force' is request semantics only (no register equivalent on the
-		// Broetje), so both variants map to the same registers
-		var forced = createHandler().calculate(new HeatPumpAction.Power(2000, true));
-		var normal = createHandler().calculate(new HeatPumpAction.Power(2000, false));
-
-		assertEquals(normal.powerSetpoint(), forced.powerSetpoint());
-		assertEquals(normal.gridOperatorReleaseValue(), forced.gridOperatorReleaseValue());
-		assertEquals(normal.gridOperatorReleaseActivate(), forced.gridOperatorReleaseActivate());
+		assertEquals(0, createHandler().calculate(new HeatPumpAction.Power(500)).powerSetpoint());
+		assertEquals(0, createHandler().calculate(new HeatPumpAction.Power(-1000)).powerSetpoint());
 	}
 
 	@Test
@@ -71,9 +59,9 @@ class SetpointHandlerTest {
 
 	@Test
 	void powerIsNotOwnControl() {
-		assertFalse(createHandler().calculate(new HeatPumpAction.Power(2000, false)).isOwnControl());
+		assertFalse(createHandler().calculate(new HeatPumpAction.Power(2000)).isOwnControl());
 		// a power below the minimum is written as 0 and hands control back
-		assertTrue(createHandler().calculate(new HeatPumpAction.Power(500, false)).isOwnControl());
+		assertTrue(createHandler().calculate(new HeatPumpAction.Power(500)).isOwnControl());
 	}
 
 	@Test
@@ -88,7 +76,7 @@ class SetpointHandlerTest {
 	void ownControlAfterPowerResetsRegister125() {
 		var sut = createHandler();
 
-		var power = sut.calculate(new HeatPumpAction.Power(2000, false));
+		var power = sut.calculate(new HeatPumpAction.Power(2000));
 		assertEquals(2000, power.powerSetpoint());
 
 		var ownControl = sut.calculate(HeatPumpAction.OWN_CONTROL);
@@ -103,19 +91,19 @@ class SetpointHandlerTest {
 		assertNotNull(sut.apply(START, HeatPumpAction.OWN_CONTROL));
 		confirm(sut, START);
 		// the changed release is due immediately, but only after the slot interval
-		assertNull(sut.apply(START.plusMillis(4999), new HeatPumpAction.Power(2000, false)));
-		assertNotNull(sut.apply(START.plusSeconds(5), new HeatPumpAction.Power(2000, false)));
+		assertNull(sut.apply(START.plusMillis(4999), new HeatPumpAction.Power(2000)));
+		assertNotNull(sut.apply(START.plusSeconds(5), new HeatPumpAction.Power(2000)));
 	}
 
 	@Test
 	void changedPowerIsWrittenAfterWriteInterval() {
 		var sut = createHandler();
 
-		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000, false)));
+		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000)));
 		confirm(sut, START);
-		assertNull(sut.apply(START.plusSeconds(5), new HeatPumpAction.Power(3000, false)));
-		assertNull(sut.apply(START.plusSeconds(9), new HeatPumpAction.Power(3000, false)));
-		assertEquals(3000, sut.apply(START.plusSeconds(10), new HeatPumpAction.Power(3000, false)).powerSetpoint());
+		assertNull(sut.apply(START.plusSeconds(5), new HeatPumpAction.Power(3000)));
+		assertNull(sut.apply(START.plusSeconds(9), new HeatPumpAction.Power(3000)));
+		assertEquals(3000, sut.apply(START.plusSeconds(10), new HeatPumpAction.Power(3000)).powerSetpoint());
 	}
 
 	@Test
@@ -124,36 +112,36 @@ class SetpointHandlerTest {
 
 		// calculated at 0 s, but the device confirms the write only at 30 s
 		// (e.g. after a communication failure): nothing is recalculated meanwhile
-		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000, false)));
+		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000)));
 		assertTrue(sut.isPending());
-		assertNull(sut.apply(START.plusSeconds(10), new HeatPumpAction.Power(3000, false)));
-		assertNull(sut.apply(START.plusSeconds(20), new HeatPumpAction.Power(3000, false)));
+		assertNull(sut.apply(START.plusSeconds(10), new HeatPumpAction.Power(3000)));
+		assertNull(sut.apply(START.plusSeconds(20), new HeatPumpAction.Power(3000)));
 		confirm(sut, START.plusSeconds(30));
 		assertFalse(sut.isPending());
 
 		// no burst: the next write follows the full interval after the confirmation
-		assertNull(sut.apply(START.plusSeconds(35), new HeatPumpAction.Power(3000, false)));
-		assertNull(sut.apply(START.plusSeconds(39), new HeatPumpAction.Power(3000, false)));
-		assertNotNull(sut.apply(START.plusSeconds(40), new HeatPumpAction.Power(3000, false)));
+		assertNull(sut.apply(START.plusSeconds(35), new HeatPumpAction.Power(3000)));
+		assertNull(sut.apply(START.plusSeconds(39), new HeatPumpAction.Power(3000)));
+		assertNotNull(sut.apply(START.plusSeconds(40), new HeatPumpAction.Power(3000)));
 	}
 
 	@Test
 	void throttledPowerIsRepeatedAsKeepAlive() {
 		var sut = createDefaultHandler();
 
-		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000, false)));
+		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000)));
 		confirm(sut, START);
 
 		// changed within the write interval: the keep-alive repeats the confirmed
 		// value
-		assertNull(sut.apply(START.plusSeconds(7), new HeatPumpAction.Power(3000, false)));
-		assertEquals(2000, sut.apply(START.plusSeconds(8), new HeatPumpAction.Power(3000, false)).powerSetpoint());
+		assertNull(sut.apply(START.plusSeconds(7), new HeatPumpAction.Power(3000)));
+		assertEquals(2000, sut.apply(START.plusSeconds(8), new HeatPumpAction.Power(3000)).powerSetpoint());
 		confirm(sut, START.plusSeconds(8));
 
 		// the keep-alive does not restart the write interval; the next slot follows
 		// 5 s after the keep-alive
-		assertNull(sut.apply(START.plusSeconds(12), new HeatPumpAction.Power(3000, false)));
-		assertEquals(3000, sut.apply(START.plusSeconds(13), new HeatPumpAction.Power(3000, false)).powerSetpoint());
+		assertNull(sut.apply(START.plusSeconds(12), new HeatPumpAction.Power(3000)));
+		assertEquals(3000, sut.apply(START.plusSeconds(13), new HeatPumpAction.Power(3000)).powerSetpoint());
 	}
 
 	@Test
@@ -177,17 +165,17 @@ class SetpointHandlerTest {
 	void writeIntervalIsNotLimitedByKeepAlive() {
 		var sut = new SetpointHandler(800, 3500, Duration.ofSeconds(10), Duration.ofSeconds(8));
 
-		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000, false)));
+		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000)));
 		confirm(sut, START);
 
 		// the keep-alive after 8 s still repeats the old value
-		assertEquals(2000, sut.apply(START.plusSeconds(8), new HeatPumpAction.Power(3000, false)).powerSetpoint());
+		assertEquals(2000, sut.apply(START.plusSeconds(8), new HeatPumpAction.Power(3000)).powerSetpoint());
 	}
 
 	@Test
 	void unchangedResultIsWrittenOnlyAsKeepAlive() {
 		var sut = createDefaultHandler();
-		var power = new HeatPumpAction.Power(2000, false);
+		var power = new HeatPumpAction.Power(2000);
 
 		assertNotNull(sut.apply(START, power));
 		confirm(sut, START);
@@ -216,7 +204,7 @@ class SetpointHandlerTest {
 
 	@Test
 	void idleSlotsAreExactlyKeepAliveApart() {
-		for (var action : new HeatPumpAction[] { new HeatPumpAction.Power(2000, false), HeatPumpAction.OWN_CONTROL }) {
+		for (var action : new HeatPumpAction[] { new HeatPumpAction.Power(2000), HeatPumpAction.OWN_CONTROL }) {
 			var sut = createDefaultHandler();
 			var slots = new ArrayList<Long>();
 			for (var second = 0; second <= 40; second++) {
@@ -237,7 +225,7 @@ class SetpointHandlerTest {
 	@Test
 	void powerPendingTimesOut() {
 		var sut = createDefaultHandler();
-		var power = new HeatPumpAction.Power(2000, false);
+		var power = new HeatPumpAction.Power(2000);
 
 		// the bridge neither confirms nor reports a failure for register 125
 		assertNotNull(sut.apply(START, power));
@@ -278,7 +266,7 @@ class SetpointHandlerTest {
 	void ownControlAfterPowerWritesOnlyRegister150() {
 		var sut = createDefaultHandler();
 
-		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000, false)));
+		assertNotNull(sut.apply(START, new HeatPumpAction.Power(2000)));
 		confirm(sut, START);
 
 		// register 149 is "any value" for OwnControl: the release is unchanged
@@ -302,7 +290,7 @@ class SetpointHandlerTest {
 	@Test
 	void failedWriteForcesNextWrite() {
 		var sut = createDefaultHandler();
-		var power = new HeatPumpAction.Power(2000, false);
+		var power = new HeatPumpAction.Power(2000);
 
 		assertNotNull(sut.apply(START, power));
 		confirm(sut, START);
