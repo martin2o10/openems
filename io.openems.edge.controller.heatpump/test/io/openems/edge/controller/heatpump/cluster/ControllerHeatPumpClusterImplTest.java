@@ -171,6 +171,8 @@ class ControllerHeatPumpClusterImplTest {
 
 		withValue(sum, Sum.ChannelId.GRID_ACTIVE_POWER, null);
 		test.next(new TestCase("Missing grid measurement counts as zero, like in the EVSE Cluster") //
+				.onBeforeControllersCallbacks(() -> assertFalse(sum.getGridActivePower().isDefined())) //
+				.onAfterControllersCallbacks(() -> assertEquals(HeatPumpAction.OWN_CONTROL, heatPump.getLastAction())) //
 				.output(ControllerHeatPumpCluster.ChannelId.SURPLUS_POWER, 0));
 		test.deactivate();
 	}
@@ -191,6 +193,7 @@ class ControllerHeatPumpClusterImplTest {
 						.setCtrlIds("ctrlHeatPumpSingle0") //
 						.build());
 		test.next(new TestCase("No storage measurement") //
+				.onBeforeControllersCallbacks(() -> assertFalse(sum.getEssDischargePower().isDefined())) //
 				.output(ControllerHeatPumpCluster.ChannelId.SURPLUS_POWER, 3000));
 
 		withValue(sum, Sum.ChannelId.ESS_DISCHARGE_POWER, -500);
