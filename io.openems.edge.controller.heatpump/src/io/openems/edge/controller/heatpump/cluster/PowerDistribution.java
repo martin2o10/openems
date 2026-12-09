@@ -25,20 +25,14 @@ public record PowerDistribution(Map<String, HeatPumpAction> actions, int surplus
 	/**
 	 * Calculates the {@link PowerDistribution}.
 	 *
-	 * <p>
-	 * Without a grid or storage power measurement no surplus is distributed
-	 * (fail-safe): heat pumps in {@code SURPLUS} mode fall back to own control,
-	 * {@code FORCE} is not affected.
-	 *
 	 * @param params            the {@link Params} of all heat pumps, in order of
 	 *                          priority
-	 * @param gridActivePower   the grid power [W]; positive for buy from grid; null
-	 *                          if not available
+	 * @param gridActivePower   the grid power [W]; positive for buy from grid
 	 * @param essDischargePower the storage discharge power [W]; positive for
-	 *                          discharge; null if not available
+	 *                          discharge
 	 * @return the {@link PowerDistribution}
 	 */
-	public static PowerDistribution calculate(List<Params> params, Integer gridActivePower, Integer essDischargePower) {
+	public static PowerDistribution calculate(List<Params> params, int gridActivePower, int essDischargePower) {
 		var actions = new LinkedHashMap<String, HeatPumpAction>();
 		for (var p : params) {
 			actions.put(p.ctrlSingleId(), switch (p.mode()) {
@@ -49,9 +43,7 @@ public record PowerDistribution(Map<String, HeatPumpAction> actions, int surplus
 			});
 		}
 
-		var surplus = gridActivePower == null || essDischargePower == null //
-				? 0 //
-				: SurplusDistribution.calculateSurplus(params, gridActivePower, essDischargePower);
+		var surplus = SurplusDistribution.calculateSurplus(params, gridActivePower, essDischargePower);
 		SurplusDistribution.distribute(params, surplus, actions);
 
 		return new PowerDistribution(actions, surplus);

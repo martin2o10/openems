@@ -17,6 +17,6 @@ In `SMART` mode the Energy Scheduler chooses per period between `SURPLUS` and `F
 
 The surplus is calculated like for EVSE: a charging storage (`EssDischargePower` < 0) increases the available surplus, so the heat pump competes with the storage charging for surplus. The consumption of a heat pump counts as available surplus only while the Controller requests power from it (`AntiCyclingState` `POWER` or `MIN_RUN_TIME`), not while it runs under its own control.
 
-Without a complete measurement (`GridActivePower`, and `EssDischargePower` if a storage exists) no surplus is distributed; short gaps are bridged for `missingMeasurementCycles` Cycles, then `MeasurementMissing` is set. `FORCE` is not affected.
+Like in the EVSE Cluster, a missing `GridActivePower` or `EssDischargePower` measurement counts as zero.
 
 https://github.com/OpenEMS/openems/tree/develop/io.openems.edge.controller.heatpump[Source Code icon:github[]]

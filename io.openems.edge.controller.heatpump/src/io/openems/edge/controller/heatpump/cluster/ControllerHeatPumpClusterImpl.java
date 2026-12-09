@@ -22,13 +22,10 @@ import org.osgi.service.metatype.annotations.Designate;
 
 import io.openems.common.referencetarget.GenerateTargetsFromReferences;
 import io.openems.edge.common.component.AbstractOpenemsComponent;
-import io.openems.edge.common.component.ComponentManager;
 import io.openems.edge.common.component.OpenemsComponent;
 import io.openems.edge.common.sum.Sum;
-import io.openems.edge.common.sum.SumOptions;
 import io.openems.edge.controller.api.Controller;
 import io.openems.edge.controller.heatpump.single.ControllerHeatPumpSingle;
-import io.openems.edge.ess.api.SymmetricEss;
 
 @Designate(ocd = Config.class, factory = true)
 @Component(//
@@ -43,18 +40,7 @@ public class ControllerHeatPumpClusterImpl extends AbstractOpenemsComponent
 	@Reference
 	private Sum sum;
 
-	@Reference
-	private ComponentManager componentManager;
-
 	private Config config;
-
-	/** Number of Cycles in a row without a complete power measurement. */
-	private int missingMeasurementCycles = 0;
-	/** The last complete power measurement; null if none yet. */
-	private Measurement lastMeasurement = null;
-
-	private record Measurement(int gridActivePower, int essDischargePower) {
-	}
 
 	private List<ControllerHeatPumpSingle> ctrls = new CopyOnWriteArrayList<>();
 
@@ -106,10 +92,9 @@ public class ControllerHeatPumpClusterImpl extends AbstractOpenemsComponent
 				.filter(Objects::nonNull) //
 				.toList();
 
-		var measurement = this.getMeasurement();
-		var distribution = measurement == null //
-				? PowerDistribution.calculate(params, null, null) //
-				: PowerDistribution.calculate(params, measurement.gridActivePower(), measurement.essDischargePower());
+		// Missing measurements are treated as zero, like in the EVSE Cluster
+		var distribution = PowerDistribution.calculate(params, this.sum.getGridActivePower().orElse(0),
+				this.sum.getEssDischargePower().orElse(0));
 
 		setValue(this, ControllerHeatPumpCluster.ChannelId.SURPLUS_POWER, distribution.surplus());
 
@@ -119,33 +104,5 @@ public class ControllerHeatPumpClusterImpl extends AbstractOpenemsComponent
 				ctrl.apply(p.mode(), distribution.actions().get(p.ctrlSingleId()));
 			}
 		}
-	}
-
-	// null after Config#missingMeasurementCycles() Cycles without a complete
-	// measurement in a row, or without any complete measurement yet
-	private Measurement getMeasurement() {
-		var gridActivePower = this.sum.getGridActivePower().get();
-		// without a storage the Sum value is always undefined: no discharge
-		var essDischargePower = this.hasEss() //
-				? this.sum.getEssDischargePower().get() //
-				: Integer.valueOf(0);
-		if (gridActivePower != null && essDischargePower != null) {
-			this.missingMeasurementCycles = 0;
-			this.lastMeasurement = new Measurement(gridActivePower, essDischargePower);
-			setValue(this, ControllerHeatPumpCluster.ChannelId.MEASUREMENT_MISSING, false);
-			return this.lastMeasurement;
-		}
-
-		if (this.missingMeasurementCycles < Integer.MAX_VALUE) {
-			this.missingMeasurementCycles++;
-		}
-		var limitReached = this.missingMeasurementCycles >= this.config.missingMeasurementCycles();
-		setValue(this, ControllerHeatPumpCluster.ChannelId.MEASUREMENT_MISSING, limitReached);
-		return limitReached ? null : this.lastMeasurement;
-	}
-
-	private boolean hasEss() {
-		return this.componentManager.getEnabledComponentsOfType(SymmetricEss.class).stream() //
-				.anyMatch(ess -> !(ess instanceof SumOptions options) || options.addToSum());
 	}
 }

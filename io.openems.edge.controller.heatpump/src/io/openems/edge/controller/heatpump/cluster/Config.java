@@ -20,8 +20,5 @@ import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 	@AttributeDefinition(name = "Heat-Pump-Controller-IDs", description = "IDs of Controller.HeatPump.Single, in order of priority", required = true)
 	String[] ctrl_ids() default { "ctrlHeatPumpSingle0" };
 
-	@AttributeDefinition(name = "Missing measurement cycles", description = "Number of Cycles in a row without grid (or storage) power measurement after which no surplus is distributed anymore; before, the last valid measurement is used")
-	int missingMeasurementCycles() default 3;
-
 	String webconsole_configurationFactory_nameHint() default "Controller Heat Pump Cluster [{id}]";
 }

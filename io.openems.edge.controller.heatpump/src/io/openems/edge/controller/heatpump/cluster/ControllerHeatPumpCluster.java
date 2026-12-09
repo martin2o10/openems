@@ -1,6 +1,5 @@
 package io.openems.edge.controller.heatpump.cluster;
 
-import io.openems.common.channel.Level;
 import io.openems.common.channel.PersistencePriority;
 import io.openems.common.channel.Unit;
 import io.openems.common.types.OpenemsType;
@@ -14,9 +13,6 @@ public interface ControllerHeatPumpCluster extends OpenemsComponent {
 				.unit(Unit.WATT)//
 				.text("Surplus power available for heat pumps")//
 				.persistencePriority(PersistencePriority.HIGH)), //
-		MEASUREMENT_MISSING(Doc.of(Level.WARNING)//
-				.text("Grid or storage power measurement missing; no surplus is distributed")//
-				.persistencePriority(PersistencePriority.LOW)), //
 		;
 
 		private final Doc doc;
