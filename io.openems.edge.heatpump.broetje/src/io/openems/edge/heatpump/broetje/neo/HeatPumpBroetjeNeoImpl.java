@@ -438,7 +438,8 @@ public class HeatPumpBroetjeNeoImpl extends AbstractOpenemsModbusComponent imple
 		case UNDEFINED -> Status.UNDEFINED;
 		case FAULT -> Status.ERROR;
 		case BLOCKED -> Status.CONTROL_NOT_ALLOWED;
-		default -> powerActionApplied && operatingState.isRunning() ? Status.EXCESS : Status.STANDBY;
+		default ->
+			powerActionApplied && OperatingStateMapper.isRunning(operatingState) ? Status.EXCESS : Status.STANDBY;
 		};
 	}
 

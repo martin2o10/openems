@@ -47,4 +47,17 @@ public final class OperatingStateMapper {
 		case SPACE_HEATING, NONE, UNDEFINED -> HeatPumpOperatingState.SPACE_HEATING;
 		};
 	}
+
+	/**
+	 * Is the compressor running in the given {@link HeatPumpOperatingState}?.
+	 *
+	 * @param operatingState the {@link HeatPumpOperatingState}
+	 * @return true for heating, domestic hot water, cooling and defrost
+	 */
+	public static boolean isRunning(HeatPumpOperatingState operatingState) {
+		return switch (operatingState) {
+		case SPACE_HEATING, DOMESTIC_HOT_WATER, COOLING, DEFROST -> true;
+		case UNDEFINED, OFF, BLOCKED, FAULT -> false;
+		};
+	}
 }

@@ -57,12 +57,4 @@ class ManagedHeatPumpTest {
 		assertEquals(HeatPumpActionType.OWN_CONTROL, HeatPumpAction.OWN_CONTROL.type());
 		assertEquals(HeatPumpActionType.POWER, new HeatPumpAction.Power(3000).type());
 	}
-
-	@Test
-	void operatingStateIsRunning() {
-		assertTrue(HeatPumpOperatingState.SPACE_HEATING.isRunning());
-		assertTrue(HeatPumpOperatingState.DEFROST.isRunning());
-		assertFalse(HeatPumpOperatingState.OFF.isRunning());
-		assertFalse(HeatPumpOperatingState.BLOCKED.isRunning());
-	}
 }

@@ -1,7 +1,10 @@
 package io.openems.edge.heatpump.broetje.neo;
 
+import static io.openems.edge.heatpump.broetje.neo.OperatingStateMapper.isRunning;
 import static io.openems.edge.heatpump.broetje.neo.OperatingStateMapper.map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -55,5 +58,13 @@ class OperatingStateMapperTest {
 	void reversingValveWhileHeatingIsDefrost() {
 		assertEquals(HeatPumpOperatingState.DEFROST,
 				map(false, true, OperatingMode.AUTOMATIC, true, true, Demand.SPACE_HEATING));
+	}
+
+	@Test
+	void operatingStateIsRunning() {
+		assertTrue(isRunning(HeatPumpOperatingState.SPACE_HEATING));
+		assertTrue(isRunning(HeatPumpOperatingState.DEFROST));
+		assertFalse(isRunning(HeatPumpOperatingState.OFF));
+		assertFalse(isRunning(HeatPumpOperatingState.BLOCKED));
 	}
 }
