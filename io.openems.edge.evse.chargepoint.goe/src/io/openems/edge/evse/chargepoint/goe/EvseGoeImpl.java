@@ -5,7 +5,6 @@ import static io.openems.edge.bridge.modbus.api.ElementToChannelConverters.SCALE
 import static io.openems.edge.bridge.modbus.api.ElementToChannelConverters.SCALE_FACTOR_MINUS_2;
 import static io.openems.edge.bridge.modbus.api.ModbusUtils.FunctionCode.FC4;
 import static io.openems.edge.bridge.modbus.api.ModbusUtils.readElementOnce;
-import static io.openems.edge.bridge.modbus.api.element.WordOrder.LSWMSW;
 import static io.openems.edge.common.channel.ChannelUtils.setValue;
 import static io.openems.edge.common.event.EdgeEventConstants.TOPIC_CYCLE_BEFORE_PROCESS_IMAGE;
 import static io.openems.edge.common.type.Phase.SingleOrThreePhase.SINGLE_PHASE;
@@ -82,8 +81,8 @@ public class EvseGoeImpl extends AbstractOpenemsModbusComponent implements EvseG
 
 	private static final int PHASE_SWITCH_MODE_SINGLE_PHASE = 1;
 	private static final int PHASE_SWITCH_MODE_THREE_PHASE = 2;
-	private static final long SAME_SET_POINT_INTERVAL_SECONDS = 30;
-	private static final long NEW_SET_POINT_INTERVAL_SECONDS = 5;
+	private static final long SET_POINT_WRITE_INTERVAL_SECONDS = 5;
+	private static final long FORCE_STATE_REPEAT_INTERVAL_SECONDS = 2;
 
 	/** Maps unknown values of register 107 to INTERNAL, as documented by go-e. */
 	private static final ElementToChannelConverter TO_ERROR_CODE = new ElementToChannelConverter(//
@@ -106,7 +105,8 @@ public class EvseGoeImpl extends AbstractOpenemsModbusComponent implements EvseG
 
 	private Config config;
 
-	private Tuple2<Instant, Integer> previousSetPoint = null;
+	private Instant previousSetPointWrite = null;
+	private Tuple2<Instant, ForceState> previousForceState = null;
 
 	public EvseGoeImpl() {
 		super(//
@@ -149,55 +149,49 @@ public class EvseGoeImpl extends AbstractOpenemsModbusComponent implements EvseG
 						new DummyRegisterElement(101, 104), //
 						m(EvseGoe.ChannelId.FIRMWARE_VERSION, new StringWordElement(105, 2)), //
 						m(EvseGoe.ChannelId.ERROR, new UnsignedWordElement(107), TO_ERROR_CODE), //
-						m(pr.channelVoltageL1(), new UnsignedDoublewordElement(108).wordOrder(LSWMSW),
-								SCALE_FACTOR_3), //
-						m(pr.channelVoltageL2(), new UnsignedDoublewordElement(110).wordOrder(LSWMSW),
-								SCALE_FACTOR_3), //
-						m(pr.channelVoltageL3(), new UnsignedDoublewordElement(112).wordOrder(LSWMSW),
-								SCALE_FACTOR_3), //
-						m(pr.channelCurrentL1(), new UnsignedDoublewordElement(114).wordOrder(LSWMSW),
-								SCALE_FACTOR_2), //
-						m(pr.channelCurrentL2(), new UnsignedDoublewordElement(116).wordOrder(LSWMSW),
-								SCALE_FACTOR_2), //
-						m(pr.channelCurrentL3(), new UnsignedDoublewordElement(118).wordOrder(LSWMSW),
-								SCALE_FACTOR_2), //
-						m(ElectricityMeter.ChannelId.ACTIVE_POWER, new UnsignedDoublewordElement(120).wordOrder(LSWMSW),
+						// 32-bit values: high word first (msr and msb disabled, see readme)
+						m(pr.channelVoltageL1(), new UnsignedDoublewordElement(108), SCALE_FACTOR_3), //
+						m(pr.channelVoltageL2(), new UnsignedDoublewordElement(110), SCALE_FACTOR_3), //
+						m(pr.channelVoltageL3(), new UnsignedDoublewordElement(112), SCALE_FACTOR_3), //
+						m(pr.channelCurrentL1(), new UnsignedDoublewordElement(114), SCALE_FACTOR_2), //
+						m(pr.channelCurrentL2(), new UnsignedDoublewordElement(116), SCALE_FACTOR_2), //
+						m(pr.channelCurrentL3(), new UnsignedDoublewordElement(118), SCALE_FACTOR_2), //
+						m(ElectricityMeter.ChannelId.ACTIVE_POWER, new UnsignedDoublewordElement(120),
 								SCALE_FACTOR_MINUS_2)), //
 				new FC4ReadInputRegistersTask(128, Priority.LOW, //
-						m(ElectricityMeter.ChannelId.ACTIVE_CONSUMPTION_ENERGY,
-								new UnsignedDoublewordElement(128).wordOrder(LSWMSW), SCALE_FACTOR_2)), //
+						m(ElectricityMeter.ChannelId.ACTIVE_CONSUMPTION_ENERGY, new UnsignedDoublewordElement(128),
+								SCALE_FACTOR_2)), //
 				new FC4ReadInputRegistersTask(144, Priority.LOW, //
-						m(EvseGoe.ChannelId.VOLTAGE_N, new UnsignedDoublewordElement(144).wordOrder(LSWMSW),
-								SCALE_FACTOR_3), //
-						m(pr.channelActivePowerL1(), new UnsignedDoublewordElement(146).wordOrder(LSWMSW),
-								SCALE_FACTOR_2), //
-						m(pr.channelActivePowerL2(), new UnsignedDoublewordElement(148).wordOrder(LSWMSW),
-								SCALE_FACTOR_2), //
-						m(pr.channelActivePowerL3(), new UnsignedDoublewordElement(150).wordOrder(LSWMSW),
-								SCALE_FACTOR_2), //
-						m(EvseGoe.ChannelId.POWER_FACTOR_L1, new UnsignedDoublewordElement(152).wordOrder(LSWMSW)), //
-						m(EvseGoe.ChannelId.POWER_FACTOR_L2, new UnsignedDoublewordElement(154).wordOrder(LSWMSW)), //
-						m(EvseGoe.ChannelId.POWER_FACTOR_L3, new UnsignedDoublewordElement(156).wordOrder(LSWMSW))), //
+						m(EvseGoe.ChannelId.VOLTAGE_N, new UnsignedDoublewordElement(144), SCALE_FACTOR_3), //
+						m(pr.channelActivePowerL1(), new UnsignedDoublewordElement(146), SCALE_FACTOR_2), //
+						m(pr.channelActivePowerL2(), new UnsignedDoublewordElement(148), SCALE_FACTOR_2), //
+						m(pr.channelActivePowerL3(), new UnsignedDoublewordElement(150), SCALE_FACTOR_2), //
+						m(EvseGoe.ChannelId.POWER_FACTOR_L1, new UnsignedDoublewordElement(152)), //
+						m(EvseGoe.ChannelId.POWER_FACTOR_L2, new UnsignedDoublewordElement(154)), //
+						m(EvseGoe.ChannelId.POWER_FACTOR_L3, new UnsignedDoublewordElement(156))), //
 				new FC4ReadInputRegistersTask(205, Priority.LOW, //
 						m(EvseGoe.ChannelId.PHASES, new UnsignedWordElement(205))), //
-				new FC3ReadRegistersTask(200, Priority.HIGH, //
-						m(EvseGoe.ChannelId.SET_ALLOW_CHARGING, new UnsignedWordElement(200))), //
+				new FC3ReadRegistersTask(200, Priority.LOW, //
+						m(EvseGoe.ChannelId.ALLOW_CHARGING, new UnsignedWordElement(200))), //
 				new FC3ReadRegistersTask(211, Priority.LOW, //
 						m(EvseGoe.ChannelId.HARDWARE_MAX_CURRENT, new UnsignedWordElement(211), SCALE_FACTOR_3)), //
 				new FC3ReadRegistersTask(299, Priority.HIGH, //
 						m(EvseGoe.ChannelId.SET_CHARGING_CURRENT, new UnsignedWordElement(299), SCALE_FACTOR_3)), //
 				new FC3ReadRegistersTask(332, Priority.LOW, //
-						m(EvseGoe.ChannelId.SET_PHASE_SWITCH_MODE, new UnsignedWordElement(332))));
+						m(EvseGoe.ChannelId.SET_PHASE_SWITCH_MODE, new UnsignedWordElement(332))), //
+				new FC3ReadRegistersTask(337, Priority.HIGH, //
+						m(EvseGoe.ChannelId.SET_FORCE_STATE, new UnsignedWordElement(337))));
 
 		if (!this.config.readOnly()) {
 			// FC6 is not supported by go-e. Register 299 is volatile; the EEPROM register
-			// 300 must never be written cyclically.
+			// 300 must never be written cyclically. Charging is started and stopped via
+			// FORCE_STATE (337); ALLOW (200) is only the result of the charging logic.
 			modbusProtocol.addTasks(//
 					new FC16WriteRegistersTask(299, //
 							m(EvseGoe.ChannelId.SET_CHARGING_CURRENT, new UnsignedWordElement(299),
 									SCALE_FACTOR_3)), //
-					new FC16WriteRegistersTask(200, //
-							m(EvseGoe.ChannelId.SET_ALLOW_CHARGING, new UnsignedWordElement(200))), //
+					new FC16WriteRegistersTask(337, //
+							m(EvseGoe.ChannelId.SET_FORCE_STATE, new UnsignedWordElement(337))), //
 					new FC16WriteRegistersTask(332, //
 							m(EvseGoe.ChannelId.SET_PHASE_SWITCH_MODE, new UnsignedWordElement(332))));
 		}
@@ -277,7 +271,9 @@ public class EvseGoeImpl extends AbstractOpenemsModbusComponent implements EvseG
 		if (!this.config.readOnly()) {
 			b //
 					.append("|SetCurrent:") //
-					.append(this.channel(EvseGoe.ChannelId.DEBUG_SET_CHARGING_CURRENT).value().asString());
+					.append(this.channel(EvseGoe.ChannelId.DEBUG_SET_CHARGING_CURRENT).value().asString()) //
+					.append("|Force:") //
+					.append(this.channel(EvseGoe.ChannelId.DEBUG_SET_FORCE_STATE).value().asOptionString());
 		}
 		return b.toString();
 	}
@@ -334,43 +330,53 @@ public class EvseGoeImpl extends AbstractOpenemsModbusComponent implements EvseG
 	private void applySetPoint(int requestedSetPointInMilliAmpere) {
 		// register 299 holds whole Amperes
 		final var setPointInMilliAmpere = requestedSetPointInMilliAmpere / 1000 * 1000;
+		final var now = Instant.now(this.componentManager.getClock());
 		try {
 			// register 299 accepts only 6..32 A, so charging is started and stopped via
-			// ALLOW; ALLOW is reconciled with its readback in every cycle
-			this.applyAllowCharging(setPointInMilliAmpere > 0);
+			// FORCE_STATE; both registers are reconciled with their readback
+			this.applyForceState(now, setPointInMilliAmpere > 0 ? ForceState.ON : ForceState.OFF);
 			if (setPointInMilliAmpere == 0) {
-				this.previousSetPoint = null; // the current is written immediately on restart
+				this.previousSetPointWrite = null; // the current is written immediately on restart
 				return;
 			}
-			final var now = Instant.now(this.componentManager.getClock());
-			if (this.isSetPointWriteThrottled(now, setPointInMilliAmpere)) {
-				return;
-			}
-			this.previousSetPoint = Tuple2.of(now, setPointInMilliAmpere);
-			this.setSetChargingCurrent(setPointInMilliAmpere);
+			this.applyChargingCurrent(now, setPointInMilliAmpere);
 		} catch (OpenemsNamedException e) {
 			this.log.error("Failed to apply set-point", e);
 		}
 	}
 
-	private boolean isSetPointWriteThrottled(Instant now, int setPointInMilliAmpere) {
-		if (this.previousSetPoint == null) {
-			return false;
-		}
-		final var previousValue = this.previousSetPoint.b();
-		final var elapsedSeconds = Duration.between(this.previousSetPoint.a(), now).getSeconds();
-		final var interval = previousValue == setPointInMilliAmpere //
-				? SAME_SET_POINT_INTERVAL_SECONDS //
-				: NEW_SET_POINT_INTERVAL_SECONDS;
-		return elapsedSeconds < interval;
-	}
-
-	private void applyAllowCharging(boolean allowCharging) throws OpenemsNamedException {
-		final var readback = this.getSetAllowChargingChannel().value().get();
-		if (readback != null && readback == allowCharging) {
+	private void applyForceState(Instant now, ForceState forceState) throws OpenemsNamedException {
+		final ForceState readback = this.getSetForceStateChannel().value().asEnum();
+		if (readback == forceState) {
 			return;
 		}
-		this.setSetAllowCharging(allowCharging);
+		// the readback follows a write with a delay; do not repeat the same value in
+		// every Cycle until then
+		final var previous = this.previousForceState;
+		if (previous != null && previous.b() == forceState
+				&& isWithinSeconds(previous.a(), now, FORCE_STATE_REPEAT_INTERVAL_SECONDS)) {
+			return;
+		}
+		this.previousForceState = Tuple2.of(now, forceState);
+		this.setSetForceState(forceState);
+	}
+
+	private void applyChargingCurrent(Instant now, int setPointInMilliAmpere) throws OpenemsNamedException {
+		// register 299 is reset to the EEPROM value on every boot of the charge point
+		final var readback = this.getSetChargingCurrentChannel().value().get();
+		if (readback != null && readback == setPointInMilliAmpere) {
+			return;
+		}
+		final var previous = this.previousSetPointWrite;
+		if (previous != null && isWithinSeconds(previous, now, SET_POINT_WRITE_INTERVAL_SECONDS)) {
+			return;
+		}
+		this.previousSetPointWrite = now;
+		this.setSetChargingCurrent(setPointInMilliAmpere);
+	}
+
+	private static boolean isWithinSeconds(Instant since, Instant now, long seconds) {
+		return Duration.between(since, now).getSeconds() < seconds;
 	}
 
 	private void applyPhaseSwitch(PhaseSwitchDirection direction) {

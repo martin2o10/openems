@@ -90,7 +90,8 @@ public class EvseGoeImplTest {
 		// READ_WRITE Channels: TestCase.output() checks the write value, so the
 		// readback is asserted directly
 		assertEquals(16000, sut.getSetChargingCurrentChannel().value().get());
-		assertEquals(true, sut.getSetAllowChargingChannel().value().get());
+		assertEquals(true, sut.channel(EvseGoe.ChannelId.ALLOW_CHARGING).value().get());
+		assertEquals(ForceState.ON, sut.getSetForceStateChannel().value().asEnum());
 		assertEquals(2, sut.getSetPhaseSwitchModeChannel().value().get());
 	}
 
@@ -100,7 +101,8 @@ public class EvseGoeImplTest {
 			"1, READY_NO_EV, false, false", //
 			"0, DEFECT, false, false", //
 			"3, WAITING_FOR_VEHICLE, true, true", //
-			"4, FINISHED_EV_CONNECTED, false, true", //
+			"4, FINISHED_EV_CONNECTED, true, true", // stays ready, e.g. after a stop via FORCE_STATE
+			"5, ERROR, false, false", //
 			"99, UNDEFINED, false, false" //
 	})
 	public void testCarStateMapping(int carStateRegister, CarState expectedCarState, boolean expectedReadyForCharging,
@@ -123,6 +125,7 @@ public class EvseGoeImplTest {
 			"1, RCCB, true, false, false, false", //
 			"3, PHASE, false, true, false, false", //
 			"8, NO_GROUND, false, false, true, false", //
+			"10, INTERNAL, false, false, false, true", //
 			"4711, INTERNAL, false, false, false, true" // unknown values map to INTERNAL as documented by go-e
 	})
 	public void testErrorMapping(int errorRegister, ErrorCode expectedErrorCode, boolean rccb, boolean phase,
@@ -148,7 +151,8 @@ public class EvseGoeImplTest {
 				.withRegisters(200, 1) //
 				.withRegisters(211, 32) //
 				.withRegisters(299, 16) //
-				.withRegisters(332, 2);
+				.withRegisters(332, 2) //
+				.withRegisters(337, 2);
 		final var test = prepareGoeTest(sut, bridge, createDummyClock(), config()) //
 				.next(new TestCase(), 20);
 
@@ -234,7 +238,8 @@ public class EvseGoeImplTest {
 		final var bridge = new DummyModbusBridge("modbus0") //
 				.withRegisters(200, 1) //
 				.withRegisters(211, 32) //
-				.withRegisters(299, 16); // register 332 is not available
+				.withRegisters(299, 16) //
+				.withRegisters(337, 2); // register 332 is not available
 		final var withoutPhaseSwitchModeTest = prepareGoeTest(withoutPhaseSwitchMode, bridge, createDummyClock(),
 				config()) //
 				.next(new TestCase(), 20);
@@ -265,83 +270,153 @@ public class EvseGoeImplTest {
 	}
 
 	@Test
-	public void testSetPointWriteInterval() throws Exception {
+	public void testWordOrder() throws Exception {
 		final var sut = new EvseGoeImpl();
-		final var clock = createDummyClock();
-		final var test = prepareGoeTest(sut, createFixtureBridge(32), clock, config()) //
+		final var bridge = createFixtureBridge(32) //
+				.withInputRegisters(108, 0, 229) //
+				.withInputRegisters(120, 0, 20400);
+		prepareGoeTest(sut, bridge, createDummyClock(), config()) //
+				.next(new TestCase(), 20) //
+				.next(new TestCase("High word first: 108 = 0, 109 = 229 is 229 V; 120 = 0, 121 = 20400 is 204 W") //
+						.output(ElectricityMeter.ChannelId.VOLTAGE_L1, 229000) //
+						.output(ElectricityMeter.ChannelId.ACTIVE_POWER, 204)) //
+				.deactivate();
+	}
+
+	@Test
+	public void testNoWriteToAllowAndEeprom() throws Exception {
+		final var sut = new EvseGoeImpl();
+		final var test = prepareGoeTest(sut, createFixtureBridge(32), createDummyClock(), config()) //
 				.next(new TestCase(), 20);
 
-		// first Set-Point is written
-		sut.apply(actions(sut, 16000));
-		assertEquals(16000, sut.getSetChargingCurrentChannel().getNextWriteValueAndReset().get());
-		assertEquals(16, getWriteRegisterValue(sut, 299));
-
-		// a changed Set-Point is delayed for 5 seconds
-		sut.apply(actions(sut, 20000));
-		assertFalse(sut.getSetChargingCurrentChannel().getNextWriteValue().isPresent(),
-				"A changed Set-Point must not be written within 5 seconds");
-
-		clock.leap(6, SECONDS);
-		sut.apply(actions(sut, 20000));
-		assertEquals(20000, sut.getSetChargingCurrentChannel().getNextWriteValueAndReset().get());
-		assertEquals(20, getWriteRegisterValue(sut, 299));
-
-		// the identical Set-Point is not written again within 30 seconds
-		clock.leap(10, SECONDS);
-		sut.apply(actions(sut, 20000));
-		assertFalse(sut.getSetChargingCurrentChannel().getNextWriteValue().isPresent(),
-				"An identical Set-Point must not be written within 30 seconds");
-
-		// ... but after 30 seconds, e.g. to restore it after a restart of the charge
-		// point
-		clock.leap(21, SECONDS);
-		sut.apply(actions(sut, 20000));
-		assertEquals(20000, sut.getSetChargingCurrentChannel().getNextWriteValueAndReset().get());
-
-		// the Set-Point is rounded down to whole Amperes: 16500 mA -> 16 A
-		clock.leap(6, SECONDS);
-		sut.apply(actions(sut, 16500));
-		assertEquals(16000, sut.getSetChargingCurrentChannel().getNextWriteValueAndReset().get());
-		assertEquals(16, getWriteRegisterValue(sut, 299));
-
-		// 16500 mA and 16000 mA are the same whole Ampere value, not a new Set-Point
-		clock.leap(6, SECONDS);
-		sut.apply(actions(sut, 16000));
-		assertFalse(sut.getSetChargingCurrentChannel().getNextWriteValue().isPresent(),
-				"16000 mA and 16500 mA must be treated as the same Set-Point");
+		ModbusProtocol protocol = getValueViaReflection(sut, "protocol");
+		final var writeAddresses = protocol.getTaskManager().getTasks().stream() //
+				.filter(FC16WriteRegistersTask.class::isInstance) //
+				.map(t -> t.getStartAddress()) //
+				.toList();
+		assertTrue(writeAddresses.contains(337), "FORCE_STATE must be writable");
+		assertFalse(writeAddresses.contains(200), "ALLOW must not be written");
+		assertFalse(writeAddresses.contains(300), "The EEPROM register 300 must never be written");
 
 		test.deactivate();
 	}
 
 	@Test
-	public void testAllowCharging() throws Exception {
+	public void testCurrentReconciledWithReadback() throws Exception {
 		final var sut = new EvseGoeImpl();
 		final var clock = createDummyClock();
 		final var bridge = createFixtureBridge(32);
 		final var test = prepareGoeTest(sut, bridge, clock, config()) //
 				.next(new TestCase(), 20);
 
-		// ALLOW reads 1: a positive Set-Point writes only the current
+		// register 299 reads 16 A: the identical Set-Point is not written
 		sut.apply(actions(sut, 16000));
-		assertEquals(16000, sut.getSetChargingCurrentChannel().getNextWriteValueAndReset().get());
-		assertFalse(sut.getSetAllowChargingChannel().getNextWriteValue().isPresent(),
-				"ALLOW must not be re-written if the charge point already allows charging");
+		assertFalse(sut.getSetChargingCurrentChannel().getNextWriteValue().isPresent(),
+				"A Set-Point equal to the readback must not be written");
 
-		// stopping is applied immediately via ALLOW=0; register 299 accepts only 6..32 A
+		// a changed Set-Point is written
+		sut.apply(actions(sut, 20000));
+		assertEquals(20000, sut.getSetChargingCurrentChannel().getNextWriteValueAndReset().get());
+		assertEquals(20, getWriteRegisterValue(sut, 299));
+
+		// the readback still reads 16 A: no repeated write within 5 seconds
+		sut.apply(actions(sut, 20000));
+		assertFalse(sut.getSetChargingCurrentChannel().getNextWriteValue().isPresent(),
+				"The Set-Point must not be repeated within 5 seconds");
+
+		// ... but after 5 seconds, e.g. if the write was lost
+		clock.leap(5, SECONDS);
+		sut.apply(actions(sut, 20000));
+		assertEquals(20000, sut.getSetChargingCurrentChannel().getNextWriteValueAndReset().get());
+		assertEquals(20, getWriteRegisterValue(sut, 299));
+
+		// the readback confirms 20 A: no more writes
+		test.next(new TestCase().onBeforeProcessImage(() -> bridge.withRegisters(299, 20)));
+		test.next(new TestCase(), 20);
+		clock.leap(60, SECONDS);
+		sut.apply(actions(sut, 20000));
+		assertFalse(sut.getSetChargingCurrentChannel().getNextWriteValue().isPresent(),
+				"A confirmed Set-Point must not be written again");
+
+		// a restart of the charge point resets register 299 to the EEPROM value
+		test.next(new TestCase().onBeforeProcessImage(() -> bridge.withRegisters(299, 16)));
+		test.next(new TestCase(), 20);
+		sut.apply(actions(sut, 20000));
+		assertEquals(20000, sut.getSetChargingCurrentChannel().getNextWriteValueAndReset().get());
+		assertEquals(20, getWriteRegisterValue(sut, 299));
+
+		// the Set-Point is rounded down to whole Amperes: 17500 mA -> 17 A
+		clock.leap(5, SECONDS);
+		sut.apply(actions(sut, 17500));
+		assertEquals(17000, sut.getSetChargingCurrentChannel().getNextWriteValueAndReset().get());
+		assertEquals(17, getWriteRegisterValue(sut, 299));
+
+		test.deactivate();
+	}
+
+	@Test
+	public void testForceState() throws Exception {
+		final var sut = new EvseGoeImpl();
+		final var clock = createDummyClock();
+		final var bridge = createFixtureBridge(32);
+		final var test = prepareGoeTest(sut, bridge, clock, config()) //
+				.next(new TestCase(), 20);
+
+		// FORCE_STATE reads 2 = on: a positive Set-Point does not write it again
+		sut.apply(actions(sut, 16000));
+		assertFalse(sut.getSetForceStateChannel().getNextWriteValue().isPresent(),
+				"FORCE_STATE must not be re-written if the charge point is already forced on");
+
+		// stopping writes FORCE_STATE = 1; register 299 accepts only 6..32 A
 		sut.apply(actions(sut, 0));
-		assertEquals(false, sut.getSetAllowChargingChannel().getNextWriteValueAndReset().get());
-		assertEquals(0, getWriteRegisterValue(sut, 200));
+		assertEquals(ForceState.OFF.getValue(), sut.getSetForceStateChannel().getNextWriteValueAndReset().get());
+		assertEquals(1, getWriteRegisterValue(sut, 337));
 		assertFalse(sut.getSetChargingCurrentChannel().getNextWriteValue().isPresent(),
 				"A zero Set-Point must not write the current register");
 
-		// ALLOW reads 0: restarting writes ALLOW=1 and the current
-		test.next(new TestCase().onBeforeProcessImage(() -> bridge.withRegisters(200, 0)));
+		// FORCE_STATE reads 1: restarting writes FORCE_STATE = 2 and the current
+		test.next(new TestCase().onBeforeProcessImage(() -> bridge.withRegisters(337, 1)));
 		test.next(new TestCase(), 20);
-		clock.leap(6, SECONDS);
+		sut.apply(actions(sut, 20000));
+		assertEquals(ForceState.ON.getValue(), sut.getSetForceStateChannel().getNextWriteValueAndReset().get());
+		assertEquals(2, getWriteRegisterValue(sut, 337));
+		assertEquals(20000, sut.getSetChargingCurrentChannel().getNextWriteValueAndReset().get());
+		assertEquals(20, getWriteRegisterValue(sut, 299));
+
+		test.deactivate();
+	}
+
+	@Test
+	public void testForceStateRepeatInterval() throws Exception {
+		final var sut = new EvseGoeImpl();
+		final var clock = createDummyClock();
+		final var bridge = createFixtureBridge(32).withRegisters(337, 0);
+		final var test = prepareGoeTest(sut, bridge, clock, config()) //
+				.next(new TestCase(), 20);
+
+		// FORCE_STATE reads 0 = neutral: stopping writes 1
+		sut.apply(actions(sut, 0));
+		assertEquals(1, getWriteRegisterValue(sut, 337));
+		sut.getSetForceStateChannel().getNextWriteValueAndReset();
+
+		// the readback has not followed yet: the same value is not repeated
+		sut.apply(actions(sut, 0));
+		assertFalse(sut.getSetForceStateChannel().getNextWriteValue().isPresent(),
+				"FORCE_STATE must not be repeated within 2 seconds");
+
+		// a changed value is written immediately
 		sut.apply(actions(sut, 16000));
-		assertEquals(true, sut.getSetAllowChargingChannel().getNextWriteValueAndReset().get());
-		assertEquals(1, getWriteRegisterValue(sut, 200));
-		assertEquals(16000, sut.getSetChargingCurrentChannel().getNextWriteValueAndReset().get());
+		assertEquals(2, getWriteRegisterValue(sut, 337));
+		sut.getSetForceStateChannel().getNextWriteValueAndReset();
+		sut.getSetChargingCurrentChannel().getNextWriteValueAndReset();
+
+		// after 2 seconds the value is repeated while the readback still differs
+		sut.apply(actions(sut, 16000));
+		assertFalse(sut.getSetForceStateChannel().getNextWriteValue().isPresent(),
+				"FORCE_STATE must not be repeated within 2 seconds");
+		clock.leap(2, SECONDS);
+		sut.apply(actions(sut, 16000));
+		assertEquals(2, getWriteRegisterValue(sut, 337));
 
 		test.deactivate();
 	}
@@ -353,15 +428,16 @@ public class EvseGoeImplTest {
 		final var test = prepareGoeTest(sut, createFixtureBridge(32), clock, config()) //
 				.next(new TestCase(), 20);
 
-		// first stop request: the write of ALLOW=0 is lost, ALLOW still reads 1
+		// first stop request: the write of FORCE_STATE = 1 is lost, it still reads 2
 		sut.apply(actions(sut, 0));
-		assertEquals(false, sut.getSetAllowChargingChannel().getNextWriteValueAndReset().get());
-		assertEquals(0, getWriteRegisterValue(sut, 200));
+		assertEquals(ForceState.OFF.getValue(), sut.getSetForceStateChannel().getNextWriteValueAndReset().get());
+		assertEquals(1, getWriteRegisterValue(sut, 337));
 
-		// the next stop request retries ALLOW=0 immediately
+		// the stop is retried as soon as the repeat interval has elapsed
+		clock.leap(2, SECONDS);
 		sut.apply(actions(sut, 0));
-		assertEquals(false, sut.getSetAllowChargingChannel().getNextWriteValueAndReset().get());
-		assertEquals(0, getWriteRegisterValue(sut, 200));
+		assertEquals(ForceState.OFF.getValue(), sut.getSetForceStateChannel().getNextWriteValueAndReset().get());
+		assertEquals(1, getWriteRegisterValue(sut, 337));
 
 		test.deactivate();
 	}
@@ -388,8 +464,8 @@ public class EvseGoeImplTest {
 				.build());
 		assertFalse(sut.getSetChargingCurrentChannel().getNextWriteValue().isPresent(),
 				"Read-only mode must not write the current register");
-		assertFalse(sut.getSetAllowChargingChannel().getNextWriteValue().isPresent(),
-				"Read-only mode must not write the ALLOW register");
+		assertFalse(sut.getSetForceStateChannel().getNextWriteValue().isPresent(),
+				"Read-only mode must not write the FORCE_STATE register");
 
 		// reads still work
 		test.next(new TestCase() //
@@ -423,28 +499,29 @@ public class EvseGoeImplTest {
 				.withInputRegisters(105, 0x3530, 0x3600)
 				// ERROR (107): 0 = no error
 				.withInputRegisters(107, 0)
+				// 32-bit values (108-157) with the high word first
 				// VOLT_L1/L2/L3 (108-113): 230, 231, 229 V
-				.withInputRegisters(108, 230, 0)
-				.withInputRegisters(110, 231, 0)
-				.withInputRegisters(112, 229, 0)
+				.withInputRegisters(108, 0, 230)
+				.withInputRegisters(110, 0, 231)
+				.withInputRegisters(112, 0, 229)
 				// AMP_L1/L2/L3 (114-119): 10.5, 10.3, 10.7 A in 0.1 A units
-				.withInputRegisters(114, 105, 0)
-				.withInputRegisters(116, 103, 0)
-				.withInputRegisters(118, 107, 0)
+				.withInputRegisters(114, 0, 105)
+				.withInputRegisters(116, 0, 103)
+				.withInputRegisters(118, 0, 107)
 				// POWER_TOTAL (120/121): 360000 in 0.01 W units = 3600 W
-				.withInputRegisters(120, 360000 & 0xFFFF, 360000 >>> 16)
+				.withInputRegisters(120, 360000 >>> 16, 360000 & 0xFFFF)
 				// ENERGY_TOTAL (128/129): 360 in 0.1 kWh units = 36 kWh
-				.withInputRegisters(128, 360, 0)
+				.withInputRegisters(128, 0, 360)
 				// VOLT_N (144/145): 0 V
 				.withInputRegisters(144, 0, 0)
 				// POWER_L1/L2/L3 (146-151): 1200 W each in 0.1 kW units
-				.withInputRegisters(146, 12, 0)
-				.withInputRegisters(148, 12, 0)
-				.withInputRegisters(150, 12, 0)
+				.withInputRegisters(146, 0, 12)
+				.withInputRegisters(148, 0, 12)
+				.withInputRegisters(150, 0, 12)
 				// POWER_FACTOR_L1/L2/L3 (152-157): 98, 97, 99 %
-				.withInputRegisters(152, 98, 0)
-				.withInputRegisters(154, 97, 0)
-				.withInputRegisters(156, 99, 0)
+				.withInputRegisters(152, 0, 98)
+				.withInputRegisters(154, 0, 97)
+				.withInputRegisters(156, 0, 99)
 				// PHASES (205): all three phases present before/after contactor
 				.withInputRegisters(205, 0b00111000)
 				// SNR (304-309): "0123456789AB" as ASCII
@@ -456,7 +533,9 @@ public class EvseGoeImplTest {
 				// AMPERE_VOLATILE (299): 16 A
 				.withRegisters(299, 16)
 				// PHASE_SWITCH_MODE (332): 2 = three-phased
-				.withRegisters(332, 2);
+				.withRegisters(332, 2)
+				// FORCE_STATE (337): 2 = on
+				.withRegisters(337, 2);
 	}
 
 	private static ChargePointActions actions(EvseGoeImpl sut, int setPointInMilliAmpere) {

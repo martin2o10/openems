@@ -17,7 +17,11 @@ public enum CarState implements OptionsEnum {
 	READY_NO_EV(1, "Ready, no EV connected", false, false), //
 	CHARGING(2, "Charging", true, true), //
 	WAITING_FOR_VEHICLE(3, "Waiting for vehicle", true, true), //
-	FINISHED_EV_CONNECTED(4, "Charging finished, EV connected", true, false) //
+	// Ready for charging: after a stop via FORCE_STATE the charge point may report
+	// this state, so a controller must still be able to restart charging
+	FINISHED_EV_CONNECTED(4, "Charging finished, EV connected", true, true), //
+	// Only documented for the HTTP API key "car"
+	ERROR(5, "Error", false, false) //
 	;
 
 	public final boolean isEvConnected;

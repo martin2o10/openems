@@ -9,9 +9,9 @@ import io.openems.common.channel.Level;
 import io.openems.common.channel.PersistencePriority;
 import io.openems.common.channel.Unit;
 import io.openems.common.exceptions.OpenemsError.OpenemsNamedException;
-import io.openems.edge.common.channel.BooleanWriteChannel;
 import io.openems.edge.common.channel.Doc;
 import io.openems.edge.common.channel.EnumReadChannel;
+import io.openems.edge.common.channel.EnumWriteChannel;
 import io.openems.edge.common.channel.IntegerReadChannel;
 import io.openems.edge.common.channel.IntegerWriteChannel;
 import io.openems.edge.common.component.OpenemsComponent;
@@ -83,12 +83,17 @@ public interface EvseGoe extends EvseChargePoint, ElectricityMeter, OpenemsCompo
 				.persistencePriority(PersistencePriority.LOW)//
 				.onChannelSetNextWriteMirrorToDebugChannel(DEBUG_SET_CHARGING_CURRENT)//
 				.text("Charging current")), //
-		DEBUG_SET_ALLOW_CHARGING(Doc.of(BOOLEAN)), //
-		SET_ALLOW_CHARGING(Doc.of(BOOLEAN)//
+		DEBUG_SET_FORCE_STATE(Doc.of(ForceState.values())), //
+		SET_FORCE_STATE(Doc.of(ForceState.values())//
 				.accessMode(READ_WRITE)//
 				.persistencePriority(PersistencePriority.LOW)//
-				.onChannelSetNextWriteMirrorToDebugChannel(DEBUG_SET_ALLOW_CHARGING)//
-				.text("Allow charging")) //
+				.onChannelSetNextWriteMirrorToDebugChannel(DEBUG_SET_FORCE_STATE)//
+				.text("Force state: 1 = off, 2 = on")), //
+		// Result of the charging logic of the charge point; control is via
+		// SET_FORCE_STATE
+		ALLOW_CHARGING(Doc.of(BOOLEAN)//
+				.persistencePriority(PersistencePriority.LOW)//
+				.text("Charging allowed")) //
 		;
 
 		private final Doc doc;
@@ -150,22 +155,22 @@ public interface EvseGoe extends EvseChargePoint, ElectricityMeter, OpenemsCompo
 	}
 
 	/**
-	 * Gets the Channel for {@link ChannelId#SET_ALLOW_CHARGING}.
+	 * Gets the Channel for {@link ChannelId#SET_FORCE_STATE}.
 	 *
 	 * @return the Channel
 	 */
-	public default BooleanWriteChannel getSetAllowChargingChannel() {
-		return this.channel(ChannelId.SET_ALLOW_CHARGING);
+	public default EnumWriteChannel getSetForceStateChannel() {
+		return this.channel(ChannelId.SET_FORCE_STATE);
 	}
 
 	/**
-	 * Sets the next Write Value for {@link ChannelId#SET_ALLOW_CHARGING}.
+	 * Sets the next Write Value for {@link ChannelId#SET_FORCE_STATE}.
 	 *
-	 * @param value true to allow charging
+	 * @param value the {@link ForceState}
 	 * @throws OpenemsNamedException on error
 	 */
-	public default void setSetAllowCharging(boolean value) throws OpenemsNamedException {
-		this.getSetAllowChargingChannel().setNextWriteValue(value);
+	public default void setSetForceState(ForceState value) throws OpenemsNamedException {
+		this.getSetForceStateChannel().setNextWriteValue(value);
 	}
 
 	/**
