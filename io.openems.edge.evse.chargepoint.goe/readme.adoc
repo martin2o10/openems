@@ -1,0 +1,101 @@
+= EVSE Charge-Point go-e
+
+Implementation for the go-e Gemini charging station series.
+
+== Supported devices
+
+- go-e Gemini
+- go-e Gemini flex
+
+== Requirements
+
+- go-e firmware 057.1 or newer (Modbus/TCP API v2; FORCE_STATE requires 055.6), except 060.3, which swaps the byte order (fixed in 060.4)
+- Modbus settings "swap registers" (`msr`) and "swap bytes" (`msb`) disabled: 32-bit values are read with the high word first
+
+== Verification status
+
+Verified on a go-e Gemini 11 kW with firmware 059.4:
+
+- Reading of car state (ready, no EV), error, firmware version and hardware maximum current
+- Reading of the holding registers 299 (current) and 200 (allow)
+
+Not yet verified on hardware:
+
+- Word order of the 32-bit values (meter values)
+- Starting and stopping via FORCE_STATE (register 337) and the effect of the charging current
+- Car states while an EV is connected or charging, especially after a stop via FORCE_STATE
+- Meter values under load
+- Phase switching (register 332) during charging
+- FORCE_STATE after a restart of the charge point
+
+== Communication
+
+This component communicates via Modbus/TCP (go-e Modbus TCP API v2). The Modbus interface has to be enabled in the go-e App or via the HTTP API key `men`. Writes use function code 16 only, because function code 6 is not supported by go-e.
+
+== Configuration
+
+[cols="1,1,1,1"]
+|===
+|Property |Type |Default |Description
+
+|id
+|String
+|evseChargePoint0
+|Unique ID of this Component
+
+|alias
+|String
+|
+|Human-readable name of this Component
+
+|enabled
+|Boolean
+|true
+|Is this Component enabled?
+
+|readOnly
+|Boolean
+|false
+|Defines that this charge point is read only
+
+|modbus_id
+|String
+|modbus0
+|ID of Modbus bridge
+
+|modbusUnitId
+|Integer
+|1
+|The Unit-ID of the Modbus device
+
+|phaseRotation
+|PhaseRotation
+|L1_L2_L3
+|Apply standard or rotated wiring
+
+|wiring
+|SingleOrThreePhase
+|THREE_PHASE
+|Physical wiring of the charge point. `SINGLE_PHASE` disables phase switching
+
+|maxCurrent
+|Integer
+|32000
+|Maximum charging current in [mA]; internally limited by the charge point hardware (register 211 AMPERE_MAX)
+|===
+
+== Features
+
+- Supports reading of meter values (voltage, current, power, energy)
+- Supports setting charging current via the volatile register 299, reconciled with its readback; the EEPROM register 300 is never written
+- Supports starting and stopping charging via FORCE_STATE (register 337: 2 = on, 1 = off); ALLOW (register 200) is read as status only
+- Supports switching between 1-phase and 3-phase charging
+- Phase switching writes register 332 (1 = single-phase, 2 = three-phase). A charge point configured for automatic phase switching (332 = 0) is set to the mode requested by OpenEMS on the first phase switch
+- Maximum charging current is limited by the hardware maximum of the charge point
+
+== Known limitations
+
+- FORCE_STATE is not reset when the component is deactivated or configured read-only; if charging stays off, set it back to neutral in the go-e App
+- Changing `readOnly` from true to false takes effect after a restart of the component
+
+https://github.com/OpenEMS/openems/tree/develop/io.openems.edge.evse.chargepoint.goe[Source Code icon:github[]]
