@@ -11,6 +11,7 @@ class HeatMyPvModeDomainTypesTest {
 		assertEquals(ChannelMode.OFF, ChannelMode.fromMode(Mode.OFF));
 		assertEquals(ChannelMode.FAST_HEAT, ChannelMode.fromMode(Mode.FAST_HEAT));
 		assertEquals(ChannelMode.SURPLUS, ChannelMode.fromMode(Mode.SURPLUS));
+		assertEquals(ChannelMode.EXTERNAL, ChannelMode.fromMode(Mode.EXTERNAL));
 	}
 
 	@Test
@@ -23,6 +24,8 @@ class HeatMyPvModeDomainTypesTest {
 		assertEquals("FAST_HEAT", ChannelMode.FAST_HEAT.getName());
 		assertEquals(3, ChannelMode.SURPLUS.getValue());
 		assertEquals("SURPLUS", ChannelMode.SURPLUS.getName());
+		assertEquals(4, ChannelMode.EXTERNAL.getValue());
+		assertEquals("EXTERNAL", ChannelMode.EXTERNAL.getName());
 		assertEquals(ChannelMode.UNDEFINED, ChannelMode.OFF.getUndefined());
 	}
 

@@ -26,7 +26,7 @@ public @interface Config {
 	@AttributeDefinition(name = "Read Only", description = "Defines that this my-PV heating element is read only.")
 	boolean readOnly() default true;
 
-	@AttributeDefinition(name = "Mode", description = "Set the type of mode.")
+	@AttributeDefinition(name = "Mode", description = "Set the type of mode. EXTERNAL takes the set-point of a different Controller, which has to run before this Component in every Cycle; the power is zero if there is none.")
 	Mode mode() default Mode.OFF;
 
 	@AttributeDefinition(name = "JSCalendar Schedule", description = "Takes a JSON-Array in JSCalendar format")

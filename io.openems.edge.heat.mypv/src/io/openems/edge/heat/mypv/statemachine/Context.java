@@ -1,6 +1,7 @@
 package io.openems.edge.heat.mypv.statemachine;
 
 import java.time.Clock;
+import java.util.Optional;
 
 import io.openems.common.exceptions.OpenemsError.OpenemsNamedException;
 import io.openems.edge.common.channel.ChannelUtils;
@@ -48,6 +49,18 @@ public class Context extends AbstractContext<HeatMyPvImpl> {
 	public Integer getRequestedTargetActivePower() {
 		IntegerWriteChannel channel = this.getParent().channel(ManagedHeatElement.ChannelId.TARGET_ACTIVE_POWER);
 		return channel.getNextWriteValue().orElse(channel.value().get());
+	}
+
+	/**
+	 * Gets the TARGET_ACTIVE_POWER that was requested since the last call and
+	 * resets it.
+	 *
+	 * @return the requested target active power in watts; not-present if there was
+	 *         no request
+	 */
+	public Optional<Integer> takeRequestedTargetActivePower() {
+		IntegerWriteChannel channel = this.getParent().channel(ManagedHeatElement.ChannelId.TARGET_ACTIVE_POWER);
+		return channel.getNextWriteValueAndReset();
 	}
 
 	public int getActivePower() {

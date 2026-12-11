@@ -192,6 +192,87 @@ class HeatMyPvImplTest {
 	}
 
 	@Test
+	void testModeExternal() throws Exception {
+		// The write value is reset by the Component -> read the mirrored value
+		final var target = ManagedHeatElement.ChannelId.DEBUG_TARGET_ACTIVE_POWER;
+		new ControllerTest(new HeatMyPvImpl()) //
+				.addReference("configurationAdmin", new DummyConfigurationAdmin()) //
+				.addReference("componentManager", new DummyComponentManager()) //
+				.activate(MyConfig.create() //
+						.setId("component0") //
+						.setModbusId("modbus0") //
+						.setReadOnly(false) //
+						.setMode(Mode.EXTERNAL) //
+						.setMaxHeatPower(MAX_HEAT_POWER) //
+						.build()) //
+				.next(new TestCase("Off until the first set-point") //
+						.output(target, 0) //
+						.output(HeatMyPv.ChannelId.MODE, ChannelMode.EXTERNAL) //
+						.output(HeatMyPv.ChannelId.STATE_MACHINE, State.EXTERNAL)) //
+				.next(new TestCase("Takes the set-point") //
+						.input(ManagedHeatElement.ChannelId.TARGET_ACTIVE_POWER, 1_500) //
+						.output(target, 1_500)) //
+				.next(new TestCase("Limits to maximum power") //
+						.input(ManagedHeatElement.ChannelId.TARGET_ACTIVE_POWER, 4_000) //
+						.output(target, MAX_HEAT_POWER)) //
+				.next(new TestCase("Off if there is no set-point in this Cycle") //
+						.output(target, 0)) //
+				.next(new TestCase("Still off") //
+						.output(target, 0)) //
+				.next(new TestCase("Never negative") //
+						.input(ManagedHeatElement.ChannelId.TARGET_ACTIVE_POWER, -500) //
+						.output(target, 0)) //
+				.deactivate();
+	}
+
+	@Test
+	void testModeExternalDropsSetPointOfPreviousMode() throws Exception {
+		var clock = createDummyClock();
+		var sut = new HeatMyPvImpl();
+		var test = new ControllerTest(sut) //
+				.addReference("configurationAdmin", new DummyConfigurationAdmin()) //
+				.addReference("componentManager", new DummyComponentManager(clock)) //
+				.activate(MyConfig.create() //
+						.setId("component0") //
+						.setModbusId("modbus0") //
+						.setReadOnly(false) //
+						.setMode(Mode.EXTERNAL) //
+						.setJsCalendar(jsCalendarTask("00:00:00", "PT2H", Mode.FAST_HEAT)) //
+						.setMaxHeatPower(MAX_HEAT_POWER) //
+						.build()) //
+				.next(new TestCase() //
+						.output(ManagedHeatElement.ChannelId.DEBUG_TARGET_ACTIVE_POWER, MAX_HEAT_POWER) //
+						.output(HeatMyPv.ChannelId.STATE_MACHINE, State.FAST_HEAT));
+		IntegerWriteChannel channel = sut.channel(ManagedHeatElement.ChannelId.TARGET_ACTIVE_POWER);
+		assertEquals(MAX_HEAT_POWER, channel.getNextWriteValue().get());
+
+		test.next(new TestCase() //
+				.timeleap(clock, 2, ChronoUnit.HOURS) //
+				.output(ManagedHeatElement.ChannelId.DEBUG_TARGET_ACTIVE_POWER, 0) //
+				.output(HeatMyPv.ChannelId.STATE_MACHINE, State.EXTERNAL)) //
+				.deactivate();
+	}
+
+	@Test
+	void testReadOnlyModeExternal() throws Exception {
+		new ControllerTest(new HeatMyPvImpl()) //
+				.addReference("configurationAdmin", new DummyConfigurationAdmin()) //
+				.addReference("componentManager", new DummyComponentManager()) //
+				.activate(MyConfig.create() //
+						.setId("component0") //
+						.setModbusId("modbus0") //
+						.setReadOnly(true) //
+						.setMode(Mode.EXTERNAL) //
+						.setMaxHeatPower(MAX_HEAT_POWER) //
+						.build()) //
+				.next(new TestCase() //
+						.output(ManagedHeatElement.ChannelId.DEBUG_TARGET_ACTIVE_POWER, null) //
+						.output(ManagedHeatElement.ChannelId.CONTROL_NOT_ALLOWED, true) //
+						.output(HeatMyPv.ChannelId.MODE, ChannelMode.EXTERNAL)) //
+				.deactivate();
+	}
+
+	@Test
 	void testModeFastHeat() throws Exception {
 		new ControllerTest(new HeatMyPvImpl()) //
 				.addReference("configurationAdmin", new DummyConfigurationAdmin()) //

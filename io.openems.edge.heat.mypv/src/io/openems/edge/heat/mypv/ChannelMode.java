@@ -12,7 +12,8 @@ public enum ChannelMode implements OptionsEnum {
 	UNDEFINED(-1, "UNDEFINED"), //
 	OFF(1, "OFF"), //
 	FAST_HEAT(2, "FAST_HEAT"), //
-	SURPLUS(3, "SURPLUS"); //
+	SURPLUS(3, "SURPLUS"), //
+	EXTERNAL(4, "EXTERNAL"); //
 
 	private final int value;
 	private final String name;
@@ -34,6 +35,7 @@ public enum ChannelMode implements OptionsEnum {
 		case OFF -> OFF;
 		case FAST_HEAT -> FAST_HEAT;
 		case SURPLUS -> SURPLUS;
+		case EXTERNAL -> EXTERNAL;
 		};
 	}
 

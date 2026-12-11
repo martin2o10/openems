@@ -10,7 +10,9 @@ import io.openems.common.types.OptionsEnum;
 public enum Mode implements OptionsEnum {
 	OFF(1, "OFF"), //
 	FAST_HEAT(2, "FAST_HEAT"), //
-	SURPLUS(3, "SURPLUS"); //
+	SURPLUS(3, "SURPLUS"), //
+	/** The power is set by a different Controller in every Cycle. */
+	EXTERNAL(4, "EXTERNAL"); //
 
 	private final int value;
 	private final String name;

@@ -11,7 +11,8 @@ public class StateMachine extends AbstractStateMachine<StateMachine.State, Conte
 		OFF(1), //
 		FAST_HEAT(2), //
 		FAST_HEAT_PROTECTION_PAUSE(3), //
-		SURPLUS(4); //
+		SURPLUS(4), //
+		EXTERNAL(5); //
 
 		private final int value;
 
@@ -56,6 +57,7 @@ public class StateMachine extends AbstractStateMachine<StateMachine.State, Conte
 			case OFF -> State.OFF;
 			case FAST_HEAT -> State.FAST_HEAT;
 			case SURPLUS -> State.SURPLUS;
+			case EXTERNAL -> State.EXTERNAL;
 		};
 	}
 
@@ -76,6 +78,7 @@ public class StateMachine extends AbstractStateMachine<StateMachine.State, Conte
 			case OFF -> state == State.OFF;
 			case FAST_HEAT -> state == State.FAST_HEAT || state == State.FAST_HEAT_PROTECTION_PAUSE;
 			case SURPLUS -> state == State.SURPLUS;
+			case EXTERNAL -> state == State.EXTERNAL;
 		};
 	}
 
@@ -86,6 +89,7 @@ public class StateMachine extends AbstractStateMachine<StateMachine.State, Conte
 			case FAST_HEAT -> new FastHeatHandler();
 			case FAST_HEAT_PROTECTION_PAUSE -> new FastHeatProtectionPauseHandler();
 			case SURPLUS -> new SurplusHandler();
+			case EXTERNAL -> new ExternalHandler();
 		};
 	}
 }

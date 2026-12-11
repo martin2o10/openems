@@ -147,7 +147,8 @@ public class EnergyScheduler {
 					var energy = switch (activeMode) {
 					case FAST_HEAT -> csc.limitToRemainingHeatEnergy(maxHeatEnergy);
 					case SURPLUS -> csc.limitToRemainingHeatEnergy(clamp(ef.getSurplus(), 0, maxHeatEnergy));
-					case OFF -> 0;
+					// The power in EXTERNAL mode is not known in advance
+					case OFF, EXTERNAL -> 0;
 					};
 					var actualEnergy = ef.addManagedConsumption(id, energy);
 					if (activeMode != Mode.OFF) {

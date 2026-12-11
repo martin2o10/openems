@@ -4,6 +4,13 @@ Implements a my-PV heating element.
 
 See https://www.my-pv.com/de/
 
+== Modes
+
+* `OFF`: no heating
+* `FAST_HEAT`: heats with maximum power, with a pause after 10 hours
+* `SURPLUS`: heats with the power that is fed to the grid
+* `EXTERNAL`: takes the set-point that a different Controller writes to the Channel `TargetActivePower`. That Controller has to run before this Component and write the set-point in every Cycle. Without a set-point the power is zero.
+
 == Modbus Register Documentation
 
 * https://download.my-pv.com/acthor/Documentation-Controls_AC-THOR_AC-THOR%209s_EN241205.pdf[AC THOR 9s (External Link)]
