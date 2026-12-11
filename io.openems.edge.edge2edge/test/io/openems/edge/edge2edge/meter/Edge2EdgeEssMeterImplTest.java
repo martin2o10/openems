@@ -4,10 +4,15 @@ import static io.openems.common.types.MeterType.PRODUCTION;
 
 import org.junit.jupiter.api.Test;
 
+import io.openems.common.channel.AccessMode;
 import io.openems.common.test.DummyConfigurationAdmin;
 import io.openems.edge.bridge.modbus.test.DummyModbusBridge;
+import io.openems.edge.common.component.OpenemsComponent;
 import io.openems.edge.common.test.AbstractComponentTest.TestCase;
 import io.openems.edge.common.test.ComponentTest;
+import io.openems.edge.edge2edge.common.DummyRemoteEdge;
+import io.openems.edge.meter.api.ElectricityMeter;
+import io.openems.edge.meter.test.DummyElectricityMeter;
 
 public class Edge2EdgeEssMeterImplTest {
 
@@ -23,6 +28,27 @@ public class Edge2EdgeEssMeterImplTest {
 						.setMeterType(PRODUCTION) //
 						.build())
 				.next(new TestCase()) //
+				.deactivate();
+	}
+
+	@Test
+	public void testReadsRemoteMeter() throws Exception {
+		final var remoteEdge = new DummyRemoteEdge("modbus0") //
+				.addComponent(new DummyElectricityMeter("meter0").withActivePower(1234), //
+						OpenemsComponent.getModbusSlaveNatureTable(AccessMode.READ_ONLY), //
+						ElectricityMeter.getModbusSlaveNatureTable(AccessMode.READ_ONLY));
+		new ComponentTest(new Edge2EdgeMeterImpl()) //
+				.addReference("cm", new DummyConfigurationAdmin()) //
+				.addReference("setModbus", remoteEdge) //
+				.activate(MyConfig.create() //
+						.setId("meter0") //
+						.setModbusId("modbus0") //
+						.setRemoteComponentId("meter0") //
+						.setMeterType(PRODUCTION) //
+						.build())
+				.next(new TestCase(), 15) //
+				.next(new TestCase() //
+						.output(ElectricityMeter.ChannelId.ACTIVE_POWER, 1234)) //
 				.deactivate();
 	}
 

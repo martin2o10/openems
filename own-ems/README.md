@@ -2,7 +2,7 @@
 
 Eine zweite, eigene OpenEMS-Edge verteilt PV-Überschuss auf eine Wallbox (go-e) und zwei AC•THOR 9s. Die Haupt-Edge (das bestehende EMS mit Speichersteuerung) regelt den Speicher allein weiter und wird nur gelesen.
 
-Stand: 10.12.2026. Dieser Schritt umfasst Bestandsaufnahme, Entwurf und Testaufbau. Controller, Adapter und Treiberänderungen sind noch nicht umgesetzt.
+Stand: 11.12.2026. Fertig sind Bestandsaufnahme, Entwurf, Testaufbau und die lesende Anbindung `Edge2Edge.Sum.*`. Controller, Adapter und Treiberänderungen sind noch nicht umgesetzt.
 
 | Datei | Inhalt |
 |---|---|
@@ -14,7 +14,7 @@ Stand: 10.12.2026. Dieser Schritt umfasst Bestandsaufnahme, Entwurf und Testaufb
 
 ## Ergebnis in Kürze
 
-- **Rein lesende Anbindung ist möglich:** `Controller.Api.ModbusTcp.ReadOnly` an der Haupt-Edge verwirft jeden Schreibzugriff. Auf unserer Seite fehlen kleine Komponenten, die `_sum` lesen.
+- **Rein lesende Anbindung ist möglich:** `Controller.Api.ModbusTcp.ReadOnly` an der Haupt-Edge verwirft jeden Schreibzugriff. Auf unserer Seite lesen die neuen Komponenten `Edge2Edge.Sum.*` nur `_sum`.
 - **Der my-PV-Treiber ist brauchbar, aber nicht fremdsteuerbar:** Er überschreibt jeden Sollwert eines anderen Controllers. Er braucht einen Modus `EXTERNAL`.
 - **Fehlende Messwerte gelten heute als 0:** Das betrifft my-PV und den EVSE-Cluster. Beide laufen bei einem Ausfall der Haupt-Edge weiter. Der neue Controller darf das nicht übernehmen.
 - **Die go-e hat keinen dokumentierten Timeout:** Fällt die eigene Edge aus, lädt sie vermutlich weiter.
@@ -70,7 +70,7 @@ Gegen den zweiten Fall hilft keine Logik in der Edge selbst. Möglich sind ein a
 - **Beschränkung auf `_sum`:** Die Adressen bleiben gleich, weil `_sum` an erster Stelle steht. Solange alles freigegeben ist, enthält die Karte auch ein Schreibregister (1162, `ctrlBalancing0/SetGridActivePower`). Der Server verwirft Zugriffe darauf.
 - **Blocklängen:** Die Längenangabe je Komponente zählt die 20 Kopfregister nicht mit. Der nächste Block beginnt deshalb innerhalb des letzten Nature-Blocks. Das ist im Simulator nachgebildet.
 - **Undefinierte Werte** (0xFFFF, NaN) übersetzt `AbstractEdge2Edge` richtig in „kein Wert“.
-- **Schwäche:** `AbstractEdge2Edge` sucht die Register nur beim Start, teils ohne Wiederholung. Ändert sich danach die Komponentenliste der Haupt-Edge, würde es falsche Adressen lesen.
+- **Schwäche:** `AbstractEdge2Edge` sucht die Register nur beim Start, teils ohne Wiederholung. Ändert sich danach die Komponentenliste der Haupt-Edge, würde es falsche Adressen lesen. `Edge2Edge.Sum.*` behebt das für sich; `Edge2Edge.Meter` und `.Ess` verhalten sich unverändert.
 
 Relevante Register:
 
@@ -163,8 +163,7 @@ Szenarien: `sunny`, `clouds`, `ems-outage`, `ems-undefined`, `car-full`, `buffer
 ### Was heute schon läuft und was nicht
 
 - `Scheduler.FixedOrder` enthält die volle künftige Reihenfolge. Priority-Controller und Adapter fehlen noch. **Die Edge meldet sie in jedem Zyklus als fehlend; das ist bis zum nächsten Schritt normal.**
-- `Edge2Edge.Meter` und `Edge2Edge.Ess` sind Platzhalter für den Test. Sie brauchen `meter0` und `ess0`. Mit `--components sum` zeigt der Simulator nur `_sum`, dann finden sie nichts.
-- PV und reine Batterieleistung kann die Edge erst mit `Edge2Edge.Sum.*` lesen.
+- `meter0`, `charger0` und `ess0` lesen Netz, DC-PV und Speicher mit `Edge2Edge.Sum.*`. Dafür genügt `_sum`; mit `--components sum` zeigt der Simulator nur das, wie später die Haupt-Edge.
 - `heat0`, `heat1` stehen auf `OFF`, die Wallbox auf `ZERO`. Beide werden beschrieben, aber nur mit 0 W und Stopp.
 
 ### Annahmen im Simulator
@@ -195,6 +194,20 @@ Zusätzlich liefen `heat0` und die Wallbox in einer Kopie der Konfiguration in i
 
 Nicht geprüft: Die Edge lief nur mit den Szenarien „Ausfall der Haupt-Edge“ und einer Variante mit vollem Speicher. Die übrigen Szenarien sind nur durch die Simulator-Tests abgedeckt. Den Vergleich mit dem Export führt der Test nur aus, wenn `EMS_REGISTER_EXPORT` auf die Datei zeigt; sie liegt nicht im Repo.
 
+### Geprüft am 11.12.2026: `Edge2Edge.Sum.*`
+
+Edge mit `edge-sim`, Simulator mit `--components sum`, Ausfall von 100 bis 140 s, undefinierte Werte von 200 bis 220 s.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Speicher lädt 7500 W, PV 8000 W, Haus 500 W | `_sum` der eigenen Edge stimmt mit der Anlage überein, Hausverbrauch 500 W |
+| Verbindung weg, undefinierte Werte | Netz, Speicher, SoC, PV und Verbrauch sind „undefiniert“, nicht 0 |
+| Rückkehr nach 40 s Ausfall | Speicher nach etwa 7 s, PV nach 9 s, Netz nach 19 s |
+| Schreibzugriffe auf die Haupt-Edge | 0 |
+
+- **Die drei Komponenten kommen nacheinander zurück.** Die Modbus-Bridge verlängert die Wartezeit je Komponente mit jedem Fehlversuch um 2 s (höchstens 5 min). In dieser Zeit ist der Hausverbrauch in `_sum` unvollständig. Der Priority-Controller prüft deshalb Netz, Speicher und SoC einzeln und startet erst, wenn alle 30 s stabil sind (siehe [DESIGN.md](DESIGN.md#überwachung-der-messwerte)).
+- **DC-PV hinkt einen Zyklus nach:** Das vorhandene `SumImpl` liest die DC-Erzeugung, bevor es sie neu berechnet. Die Überschussformel nutzt die PV nicht und ist nicht betroffen.
+
 ## Entscheidungen
 
 | Frage | Entscheidung |
@@ -216,7 +229,7 @@ Nicht geprüft: Die Edge lief nur mit den Szenarien „Ausfall der Haupt-Edge“
 
 ## Nächste Schritte
 
-1. `Edge2Edge.Sum.*` lesend
+1. ~~`Edge2Edge.Sum.*` lesend~~ (fertig)
 2. Nature und Priority-Controller mit Tests
 3. Heat-Adapter und Modus `EXTERNAL`
 4. EVSE-Budget und Adapter

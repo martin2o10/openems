@@ -1,6 +1,6 @@
 # Entwurf: Priorisierungs-Controller für PV-Überschuss
 
-Status: Entwurf. Nichts davon ist implementiert. Bestandsaufnahme und Testaufbau stehen in [README.md](README.md).
+Status: Entwurf. Umgesetzt ist bisher nur die [lesende Anbindung](#lesende-anbindung-des-bestehenden-ems). Bestandsaufnahme und Testaufbau stehen in [README.md](README.md).
 
 Vorzeichen wie in OpenEMS: Netz + = Bezug, Speicher + = Entladung.
 
@@ -73,6 +73,8 @@ Je ein eigener Commit, Standardverhalten bleibt unverändert:
 | `maxIncreasePerSecond` | 100 W/s | Rampe aufwärts |
 | `maxDecreasePerSecond` | 500 W/s | Rampe abwärts |
 | `fallbackDelay` | 10 s | So lange dürfen Messwerte fehlen |
+| `recoveryDelay` | 30 s | So lange müssen alle Messwerte ununterbrochen gültig sein, bevor die Regelung wieder startet |
+| `frozenValuesTimeout` | 120 s | Ändern sich die Werte so lange nicht, gilt das als Ausfall |
 
 ```json
 [
@@ -115,14 +117,34 @@ Beispieldateien liegen unter [config/planned](config/planned).
 ## Ablauf pro Zyklus
 
 1. **Messwerte lesen:** `GridActivePower`, `EssDischargePower` und `EssSoc` aus `Sum`, `getParams()` aller Verbraucher.
-   - Fehlt einer der drei Werte, bleibt die letzte Zuteilung höchstens `fallbackDelay` bestehen. Danach `applyFallback()` für alle, Filter zurücksetzen.
-   - Nach der Rückkehr startet die Regelung bei 0 W.
+   - Gültigkeit, Rückkehr und eingefrorene Werte prüft der Baustein unter [Überwachung der Messwerte](#überwachung-der-messwerte).
+   - Bei Ausfall `applyFallback()` für alle, Filter zurücksetzen. Nach der Rückkehr startet die Regelung bei 0 W.
 2. **Überschuss berechnen** nach der Formel unten.
 3. **Dämpfen:** `PT1Filter`, danach Rampe in W/s. `RampFilter` rechnet je Aufruf, die Grenze wird daher mit der Zykluszeit multipliziert.
 4. **Stufen durchgehen:** Status und `enabled` prüfen. Start ab Mindestleistung + Hysterese, Stopp unter Mindestleistung und frühestens nach der Mindestlaufzeit.
 5. **In der Gruppe verteilen,** auf `step` abrunden, Rest an die nächste Stufe geben.
 6. **Belegte Leistung abziehen:** bei laufenden Verbrauchern das Größere aus Zuteilung und Messwert. So heizen die AC•THOR nicht mit Leistung, die die Wallbox in ihrer Ausschaltverzögerung noch zieht.
 7. **`applyPower()`** für alle, Channels setzen.
+
+### Überwachung der Messwerte
+
+Eigener Baustein im Priority-Controller, nicht in `Edge2Edge.Sum.*`.
+
+**Fehlende Werte**
+- `GridActivePower`, `EssDischargePower` und `EssSoc` werden **einzeln** geprüft. Ein fehlender Wert zählt nie als 0.
+- Fehlt einer davon, bleibt die letzte Zuteilung höchstens `fallbackDelay` bestehen. Danach gilt Fallback.
+- Der Fallback endet erst, wenn **alle drei wieder da und mindestens `recoveryDelay` (30 s) ununterbrochen gültig** sind. Jede Lücke startet die Zeit neu.
+- Grund: Die Komponenten kommen nacheinander zurück, im Simulator nach 7–19 s, nach langen Ausfällen erst nach bis zu 5 min.
+
+**Eingefrorene Werte (hängende Haupt-Edge)**
+- Ändern sich `GridActivePower`, `EssDischargePower` **und** `ProductionDcActualPower` zusammen länger als `frozenValuesTimeout` (120 s) nicht, gilt das wie ein Ausfall. Der Fallback greift dann sofort, ohne zusätzliches `fallbackDelay`.
+- Ändert sich einer der drei Werte, beginnt die Zeit neu. So löst eine konstante PV von 0 W in der Nacht allein nichts aus.
+- Für die Rückkehr gilt ebenfalls `recoveryDelay`, gerechnet ab der ersten Änderung.
+- Bis zur Erkennung laufen die Verbraucher bis zu 120 s mit der letzten Zuteilung weiter.
+- Im Simulator bleiben die Werte in ruhigen Szenarien konstant. Für Läufe mit dem Priority-Controller braucht er ein leichtes Rauschen der Hauslast, sonst schlägt die Erkennung fälschlich an.
+
+**Versatz zwischen den Werten**
+- Netz, PV und Speicher können aus verschiedenen Zyklen der Haupt-Edge stammen. Mit dem `PT1Filter` ist das akzeptabel, eine Synchronisierung ist nicht vorgesehen.
 
 ### Formel
 
@@ -175,24 +197,33 @@ Der feste Abzug macht die Ladeleistung sofort frei. Die Alternative „nur Ladel
 | `ESS_CHARGE_COUNTS_AS_SURPLUS` | Schwelle erreicht (mit Hysterese) |
 | `STATE_MACHINE` | `RUNNING`, `WAITING_FOR_DATA`, `FALLBACK` |
 | `DATA_UNAVAILABLE` | Warnung: Messwerte fehlen |
+| `DATA_FROZEN` | Warnung: Messwerte ändern sich nicht mehr |
 | `CONFIG_INVALID` | Warnung: Liste fehlerhaft |
 
 Je Adapter: `ALLOWED_POWER`, `CONSUMER_STATUS`.
 
 ## Lesende Anbindung des bestehenden EMS
 
-Drei kleine Komponenten in `io.openems.edge.edge2edge` auf Basis von `AbstractEdge2Edge`:
+**Umgesetzt** in `io.openems.edge.edge2edge`, Paket `sum`, auf Basis von `AbstractEdge2Edge`:
 
-| Komponente | Natures | Register (relativ zu 302) |
+| Komponente | Natures | Werte aus `_sum` |
 |---|---|---|
-| `Edge2Edge.Sum.Meter` | `ElectricityMeter`, fest Typ `GRID` | 13, 95–99 |
-| `Edge2Edge.Sum.Charger` | `EssDcCharger` | 37 |
-| `Edge2Edge.Sum.Ess` | `SymmetricEss`, `HybridEss` | 0, 1, 113, 118 |
+| `Edge2Edge.Sum.Meter` | `ElectricityMeter`, fest Typ `GRID` | Netzleistung gesamt und L1–L3, Bezug, Einspeisung |
+| `Edge2Edge.Sum.Charger` | `EssDcCharger` | DC-Erzeugung, Leistung und Energie |
+| `Edge2Edge.Sum.Ess` | `SymmetricEss`, `HybridEss` | SoC, Kapazität, Netzmodus, Leistung mit und ohne DC-PV, Blindleistung, Energien |
 
-- Bewusst **nicht** `ManagedSymmetricEss` und kein Schreib-Task. Damit ist Schreiben auch auf unserer Seite strukturell ausgeschlossen.
+- Bewusst **nicht** `ManagedSymmetricEss`, kein Schreib-Task und kein schreibbarer Channel. Damit ist Schreiben auch auf unserer Seite strukturell ausgeschlossen.
 - Die PV wird als `EssDcCharger` abgebildet, **nicht** als Zähler vom Typ `PRODUCTION`. `SumImpl` rechnet Verbrauch = Speicher (AC) + Netz + AC-Erzeugung. `EssActivePower` enthält die DC-PV bereits; als Zähler zählte sie im Hausverbrauch doppelt.
-- `AbstractEdge2Edge` sucht die Register nur beim Start, teils ohne Wiederholung. Die neuen Komponenten müssen nach jedem Verbindungsverlust neu suchen, weil sich Adressen mit der Komponentenliste ändern können.
-- Register 101 (`SystemTimeUtc`) eignet sich als Lebenszeichen: Bleibt es stehen, gelten die Werte als fehlend.
+- **Ein Lesevorgang je Komponente** (höchstens 122 Register). Er enthält Kennung und Länge des `Sum`-Blocks. Werte gelten nur, wenn beide stimmen, sonst sind sie undefiniert und `MAPPING_REMOTE_PROTOCOL_FAULT` ist gesetzt.
+- **Ein gemeinsamer Lesevorgang für alle drei** wäre nur mit einer vierten Komponente möglich, weil jede Komponente ihr eigenes Modbus-Protokoll hat. Folge: Die Werte können aus zwei aufeinanderfolgenden Zyklen der Haupt-Edge stammen. Der Filter dämpft das.
+- **Nach einem Lesefehler** wird zuerst die bekannte Adresse neu geprüft, sonst die Registerkarte ganz neu durchsucht.
+
+Grenzen:
+
+- AC-Erzeugung der Haupt-Edge wird nicht übernommen. Gäbe es sie, wäre der Hausverbrauch in unserem `_sum` zu niedrig.
+- Die Phasenwerte des Speichers sind ein Drittel der Gesamtleistung. Das entspricht der Haupt-Edge, solange ihr Speicher keine eigenen Phasenwerte liefert.
+- Ein anderer Aufbau von `Sum` nach einem Update der Haupt-Edge führt zum Fault, nicht zu falschen Werten. Dann muss die eigene Edge mit aktualisiert werden.
+- Eine hängende Haupt-Edge, deren Modbus-API weiter antwortet, erkennen diese Komponenten nicht. Das übernimmt die [Überwachung der Messwerte](#überwachung-der-messwerte) im Priority-Controller.
 
 ## Tests
 
@@ -206,6 +237,7 @@ JUnit 5 nach `.github/skills/oe-junit/SKILL.md`, mit `ControllerTest`, `DummySum
 **Dämpfung**
 - Filter und Rampe mit Testuhr, unabhängig von der Zykluszeit
 - Messwerte 2 s verzögert: kein Aufschwingen
+- Netz, PV und Speicher um 1–2 Zyklen gegeneinander versetzt, jeder Wert einmal als Nachzügler: kein Aufschwingen, kein Pendeln der Verbraucher
 
 **Verteilung**
 - Wallbox unter Mindestleistung: Leistung geht an die AC•THOR, danach startet die Wallbox
@@ -215,6 +247,8 @@ JUnit 5 nach `.github/skills/oe-junit/SKILL.md`, mit `ControllerTest`, `DummySum
 
 **Fehlerfälle**
 - Netz, Speicher und SoC einzeln undefiniert: AC•THOR 0 W, Wallbox Stopp, sauberer Wiederanlauf
+- Rückkehr nacheinander (7, 9, 19 s): Fallback bis 30 s nach dem letzten Wert; kurze Lücke startet die 30 s neu
+- Eingefrorene Werte: Fallback nach 120 s; keine Auslösung, solange sich einer der drei Werte ändert; eingestellte Zeit wirkt
 - Ungültige Liste, doppelte und unbekannte IDs
 
 **Änderungen an Bestehendem**

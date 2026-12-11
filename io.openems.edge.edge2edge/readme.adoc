@@ -5,6 +5,9 @@ Enables Edge-to-Edge connection of devices from a slave OpenEMS Edge via Modbus.
 == Implementations:
 
 - Edge2Edge.Ess
+- Edge2Edge.Sum.Meter
+- Edge2Edge.Sum.Charger
+- Edge2Edge.Sum.Ess
 
 == Example application
 
@@ -28,5 +31,15 @@ NOTE: This is the setup you will find after purchasing a "FEMS App Modbus/TCP Sc
 *** `modbus_id`: `modbus0`
 
 ** Now you are able to access the remote energy storage system as if it was connected locally, e.g. configure a `Controller Ess Fix Active Power` on `ess0` to set a fixed charge or discharge command.
+
+== Read-only access to the Sum-Component
+
+The `Edge2Edge.Sum` Components read the `_sum` Component of a remote OpenEMS Edge, e.g. to let a second Edge control additional consumers while the remote Edge keeps control of the energy storage system. They never write; `Controller Api Modbus/TCP Read-Only` with `_sum` is sufficient on the remote Edge.
+
+* `Edge2Edge.Sum.Meter`: Grid-Meter
+* `Edge2Edge.Sum.Charger`: DC production of hybrid inverters
+* `Edge2Edge.Sum.Ess`: energy storage system; it is not a `ManagedSymmetricEss`
+
+Use all three together to get the same power values in the local `_sum`. AC production of the remote Edge is not provided. Values are undefined if the connection is lost or if the structure of the remote `_sum` does not match; the latter sets the Fault-State `MAPPING_REMOTE_PROTOCOL_FAULT`.
 
 https://github.com/OpenEMS/openems/tree/develop/io.openems.edge.edge2edge[Source Code icon:github[]]

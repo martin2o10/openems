@@ -85,6 +85,17 @@ public abstract class AbstractEdge2Edge extends AbstractOpenemsModbusComponent
 			return true;
 		}
 
+		this.readRemoteProtocol(remoteComponentId);
+		return false;
+	}
+
+	/**
+	 * Reads the structure of the remote Modbus/TCP-Api and maps the remote
+	 * Channels. Called once by activate().
+	 *
+	 * @param remoteComponentId the remote Component-ID
+	 */
+	protected void readRemoteProtocol(String remoteComponentId) {
 		this.isOpenems().thenAccept(isOpenems -> {
 			this._setRemoteNoOpenems(!isOpenems);
 			if (!isOpenems) {
@@ -119,7 +130,6 @@ public abstract class AbstractEdge2Edge extends AbstractOpenemsModbusComponent
 								});
 					});
 		});
-		return false;
 	}
 
 	@Deactivate
