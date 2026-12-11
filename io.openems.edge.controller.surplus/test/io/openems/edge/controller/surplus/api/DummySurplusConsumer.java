@@ -23,7 +23,10 @@ public class DummySurplusConsumer extends AbstractDummyOpenemsComponent<DummySur
 	private boolean isFallback = false;
 
 	public DummySurplusConsumer(String id) {
-		super(id, OpenemsComponent.ChannelId.values());
+		super(id, //
+				OpenemsComponent.ChannelId.values(), //
+				SurplusConsumer.ChannelId.values() //
+		);
 	}
 
 	@Override

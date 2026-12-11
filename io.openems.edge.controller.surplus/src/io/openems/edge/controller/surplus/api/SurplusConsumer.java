@@ -1,5 +1,11 @@
 package io.openems.edge.controller.surplus.api;
 
+import static io.openems.common.channel.PersistencePriority.HIGH;
+import static io.openems.common.types.OpenemsType.INTEGER;
+
+import io.openems.common.channel.Unit;
+import io.openems.common.types.OptionsEnum;
+import io.openems.edge.common.channel.Doc;
 import io.openems.edge.common.component.OpenemsComponent;
 
 /**
@@ -7,6 +13,32 @@ import io.openems.edge.common.component.OpenemsComponent;
  * known to the Controller that distributes the power.
  */
 public interface SurplusConsumer extends OpenemsComponent {
+
+	public enum ChannelId implements io.openems.edge.common.channel.ChannelId {
+		CONSUMER_STATUS(Doc.of(Status.values()) //
+				.persistencePriority(HIGH) //
+				.text("Ability of the consumer to use surplus power")), //
+		ALLOWED_POWER(Doc.of(INTEGER) //
+				.unit(Unit.WATT) //
+				.persistencePriority(HIGH) //
+				.text("Power that was assigned to the consumer")), //
+		USABLE_POWER(Doc.of(INTEGER) //
+				.unit(Unit.WATT) //
+				.persistencePriority(HIGH) //
+				.text("Maximum power that the consumer is currently able to use")), //
+		;
+
+		private final Doc doc;
+
+		private ChannelId(Doc doc) {
+			this.doc = doc;
+		}
+
+		@Override
+		public Doc doc() {
+			return this.doc;
+		}
+	}
 
 	/**
 	 * Gets a snapshot of the consumer for the current Cycle.
@@ -47,14 +79,35 @@ public interface SurplusConsumer extends OpenemsComponent {
 			Integer deviation) {
 	}
 
-	public enum Status {
-		/** Able to use power. */
-		AVAILABLE,
-		/** Target is reached, e.g. the buffer is hot or the car is full. */
-		SATISFIED,
+	public enum Status implements OptionsEnum {
 		/** Not able to use power, e.g. not connected or faulty. */
-		NOT_AVAILABLE,
+		NOT_AVAILABLE(0), //
+		/** Able to use power. */
+		AVAILABLE(1), //
+		/** Target is reached, e.g. the buffer is hot or the car is full. */
+		SATISFIED(2), //
 		/** Controlled by something else; the power is treated as house load. */
-		EXTERNALLY_CONTROLLED
+		EXTERNALLY_CONTROLLED(3);
+
+		private final int value;
+
+		private Status(int value) {
+			this.value = value;
+		}
+
+		@Override
+		public int getValue() {
+			return this.value;
+		}
+
+		@Override
+		public String getName() {
+			return this.name();
+		}
+
+		@Override
+		public OptionsEnum getUndefined() {
+			return NOT_AVAILABLE;
+		}
 	}
 }

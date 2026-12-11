@@ -57,4 +57,16 @@ Missing measurements are never treated as zero. All consumers are stopped if
 
 The Controller starts again from 0 W after all measurements were valid for `recoveryDelay` without interruption.
 
+== Controller.Surplus.Heat
+
+Makes a heating element (Natures `Heat`, `ManagedHeatElement` and `ElectricityMeter`) available as consumer. The heating element has to accept the set-point of a Controller, e.g. `Heat.MyPv` in mode `EXTERNAL`.
+
+Order of execution: `Controller.Surplus.Priority`, `Controller.Surplus.Heat`, heating element. Without a power from `Controller.Surplus.Priority` in the same Cycle, the set-point is zero.
+
+* `SATISFIED`: target temperature is reached. It heats again after the temperature fell by `temperatureHysteresis`.
+* `NOT_AVAILABLE`: temperatures are unknown or the device reports an error.
+* `EXTERNALLY_CONTROLLED`: read-only, or the device is controlled by something else.
+
+If the heating element uses clearly less power than allowed for 60 s, `USABLE_POWER` is reduced to a value slightly above the measured power. The remaining surplus power is then available for the next consumer.
+
 https://github.com/OpenEMS/openems/tree/develop/io.openems.edge.controller.surplus[Source Code icon:github[]]
