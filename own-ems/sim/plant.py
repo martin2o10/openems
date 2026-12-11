@@ -552,14 +552,20 @@ def _clouds(t):
     return 9000.0 if t % 600 < 420 else 2000.0
 
 
+def _rising(t):
+    """The surplus is not sufficient for the charger in the beginning."""
+    return 5000.0 if t < 300 else 8000.0
+
+
 SCENARIOS = {
     "sunny": Scenario(pv=_day, soc=30),
     "clouds": Scenario(pv=_clouds, soc=85),
-    "ems-outage": Scenario(soc=85, ems_offline=(120, 300)),
-    "ems-undefined": Scenario(soc=85, ems_undefined=(120, 300)),
-    "ems-frozen": Scenario(soc=85, ems_frozen=(180, 360)),
+    "ems-outage": Scenario(soc=85, ems_offline=(240, 420)),
+    "ems-undefined": Scenario(soc=85, ems_undefined=(240, 420)),
+    "ems-frozen": Scenario(soc=85, ems_frozen=(300, 480)),
     "car-full": Scenario(soc=85, evse={"car_energy": 59_950.0}),
-    "buffer-warm": Scenario(soc=85, heater={"temperature": 59.95}),
+    "buffer-warm": Scenario(soc=85, heater={"temperature": 59.95}, evse={"connected": False}),
+    "evse-below-minimum": Scenario(pv=_rising, soc=85),
     "reserved-charge": Scenario(soc=85),
     "battery-taper": Scenario(soc=98.5),
 }

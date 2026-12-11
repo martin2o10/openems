@@ -1,6 +1,6 @@
 # Entwurf: Priorisierungs-Controller für PV-Überschuss
 
-Status: Umgesetzt sind die [lesende Anbindung](#lesende-anbindung-des-bestehenden-ems), die Nature `SurplusConsumer` und `Controller.Surplus.Priority`. Die Adapter und die Änderungen an `Heat.MyPv` und am EVSE-Cluster sind noch Entwurf. Bestandsaufnahme und Testaufbau stehen in [README.md](README.md).
+Status: Umgesetzt, einschließlich der Adapter und der Änderungen an `Heat.MyPv` und am EVSE-Cluster. Geprüft mit JUnit-Tests und gegen den Simulator, nicht an echten Geräten. Bestandsaufnahme, Testaufbau und Ergebnisse stehen in [README.md](README.md).
 
 Vorzeichen wie in OpenEMS: Netz + = Bezug, Speicher + = Entladung.
 
@@ -46,16 +46,18 @@ public interface SurplusConsumer extends OpenemsComponent {
 - `deviation` ist der Abstand zum Sollwert in 0,1 K. Ohne Wert gilt der Verbraucher als letzter seiner Gruppe.
 - `step` ist 0 bei stufenloser Leistung. Die Wallbox meldet 230 W (einphasig) oder 690 W (dreiphasig) je Ampere.
 
-### Nötige Änderungen an bestehenden Bundles
+### Änderungen an bestehenden Bundles
 
-Je ein eigener Commit, Standardverhalten bleibt unverändert:
+Je ein eigener Commit, das Standardverhalten ist unverändert:
 
-1. **`Heat.MyPv`: Modus `EXTERNAL`.** Der Treiber übernimmt den Sollwert eines anderen Controllers. Kam im Zyklus keiner, schreibt er 0. Heute schreibt er auch in `OFF` jeden Zyklus 0 und überschreibt damit jeden fremden Sollwert.
-2. **`Evse.Controller.Cluster`: optionales Leistungsbudget.**
+1. **`Heat.MyPv`: Modus `EXTERNAL`.** Der Treiber übernimmt den Sollwert eines anderen Controllers. Kam im Zyklus keiner, schreibt er 0. Alle anderen Modi überschreiben einen fremden Sollwert weiterhin, auch `OFF` schreibt jeden Zyklus 0. Die Weboberfläche kennt `EXTERNAL` noch nicht; der Modus wird in der Konfiguration eingestellt.
+2. **`Evse.Controller.Cluster`: optionales Leistungsbudget** (`externalPowerBudget`, Standard aus).
    - Im Budget-Modus ersetzt das Budget die eigene Überschussrechnung. Netz- und Speicherwerte liest der Cluster dann gar nicht.
-   - Heute rechnet `EvsePowerDistributionManager.calculateTotalExcessPower()` mit `getGridActivePower().orElse(0)` und `getEssDischargePower().orElse(0)`. Fehlende Werte wirken wie „kein Bezug, keine Entladung“, die Wallbox lädt weiter.
+   - Ohne Budget-Modus rechnet `EvsePowerDistributionManager.calculateTotalExcessPower()` weiterhin mit `getGridActivePower().orElse(0)` und `getEssDischargePower().orElse(0)`. Fehlende Werte wirken wie „kein Bezug, keine Entladung“, die Wallbox lädt weiter.
    - **Fehlt das Budget oder stammt es nicht aus dem aktuellen Zyklus, gilt Stopp.** Ein fehlender Wert zählt nie als 0.
-   - Beim Fallback stoppt der Cluster sofort, ohne Ausschaltverzögerung und Rampe.
+   - Beim Fallback stoppt der Cluster sofort, ohne Ausschaltverzögerung und Rampe. Das gilt in jedem Modus, auch bei Sofortladen.
+   - Das Budget gilt nur für den Modus `SURPLUS`. Ein- und Ausschaltverzögerung des Clusters entfallen, dafür sorgen Mindestlaufzeit und Hysterese im Priority-Controller.
+   - Bekannte Grenze: `Evse.Controller.Single` erlaubt in einigen Zuständen auch bei Budget 0 die Mindestleistung. Nach dem Anstecken lädt das Auto deshalb bis zu 60 s mit 6 A, und ein volles Auto darf kurz anlaufen. Nur ohne Budget (Fallback) ist die Wallbox immer aus.
 
 ## Konfiguration
 
@@ -96,10 +98,23 @@ Je ein eigener Commit, Standardverhalten bleibt unverändert:
 
 | Komponente | Eigenschaften |
 |---|---|
-| `Controller.Surplus.Heat` | `heat.id`, `targetTemperature` (leer = Höchsttemperatur vom Gerät), `temperatureHysteresis` 3 K, `maxPower` 9000 W |
+| `Controller.Surplus.Heat` | `heat.id`, `targetTemperature` (0 = Höchsttemperatur vom Gerät), `temperatureHysteresis` 3 K, `maxPower` 9000 W |
 | `Controller.Surplus.Evse` | `cluster.id`. Fallback ist fest Stopp |
 
-Beispieldateien liegen unter [config/planned](config/planned).
+Beispieldateien liegen unter [config/edge-sim/Controller/Surplus](config/edge-sim/Controller/Surplus). Die Geräte müssen fremdgesteuert sein: `Heat.MyPv` im Modus `EXTERNAL`, der Cluster mit `externalPowerBudget`, der Ladepunkt im Modus `SURPLUS`.
+
+**Status der Wallbox**
+
+| Status | Wann |
+|---|---|
+| `SATISFIED` | Auto voll, Auto startet nicht, oder Energiegrenze der Ladung erreicht |
+| `NOT_AVAILABLE` | Kein Auto, Ladepunkt nicht bereit, Modus `ZERO` |
+| `EXTERNALLY_CONTROLLED` | Modus `FORCE` oder `MINIMUM`, oder `externalPowerBudget` nicht eingeschaltet |
+
+**Tatsächliche Höchstleistung (`USABLE_POWER`)**
+- Nimmt ein Verbraucher 60 s lang deutlich weniger auf als erlaubt, meldet der Adapter nur noch den Messwert plus Toleranz (200 W, bei der Wallbox ein Schritt). Der Rest wird für die anderen frei.
+- Nutzt der Verbraucher diesen Abstand wieder aus, entfällt die Grenze.
+- Ausnahme: Ein Verbraucher, der immer denselben **Anteil** nutzt, etwa ein einphasiges Auto an der dreiphasigen Box. Eine Grenze würde seine Leistung Schritt für Schritt drosseln. Das erkennt der Adapter nach der ersten Grenze und hebt sie auf.
 
 ## Reihenfolge im Zyklus
 
@@ -112,7 +127,7 @@ Beispieldateien liegen unter [config/planned](config/planned).
 5. `ctrlDebugLog0`, `ctrlApiWebsocket0`.
 
 - Alles wirkt im selben Zyklus.
-- Die Reihenfolge setzt den Modus `EXTERNAL` voraus. Mit dem heutigen Modus `OFF` würde `heat0` den Sollwert danach mit 0 überschreiben.
+- Die Reihenfolge setzt den Modus `EXTERNAL` voraus. Im Modus `OFF` würde `heat0` den Sollwert danach mit 0 überschreiben.
 - `Evse.Controller.Single` fehlt bewusst: `run()` ist dort leer, die Logik läuft im Cluster.
 - `Scheduler.FixedOrder` führt nur genannte Controller aus. Auch `ctrlApiWebsocket0` und später `ctrlBackend0` müssen deshalb in die Liste.
 
@@ -125,10 +140,10 @@ Beispieldateien liegen unter [config/planned](config/planned).
 3. **Dämpfen:** PT1-Filter mit getrennten Zeiten für sinkenden und steigenden Überschuss (`PT1Filter` kennt nur eine), danach Rampe in W/s. `RampFilter` rechnet je Aufruf, die Grenze wird daher mit der Zykluszeit multipliziert.
 4. **Stufen durchgehen:** Status und `enabled` prüfen. Start ab Mindestleistung + Hysterese, Stopp unter Mindestleistung und frühestens nach der Mindestlaufzeit.
 5. **In der Gruppe verteilen,** auf `step` abrunden, Rest an die nächste Stufe geben.
-6. **Belegte Leistung abziehen:** bei laufenden Verbrauchern das Größere aus Zuteilung und Messwert. So heizen die AC•THOR nicht mit Leistung, die die Wallbox in ihrer Ausschaltverzögerung noch zieht.
+6. **Belegte Leistung abziehen:** bei laufenden Verbrauchern das Größere aus Zuteilung und Messwert. So heizen die AC•THOR nicht mit Leistung, die die Wallbox noch zieht.
 7. **`applyPower()`** für alle, Channels setzen.
 
-Bekannte Grenze: Nimmt ein laufender Verbraucher dauerhaft weniger auf als zugeteilt, bleibt der Rest für die nachfolgenden gesperrt und geht in Speicher oder Netz. Die Adapter sollen deshalb `maxPower` an die tatsächliche Aufnahme anpassen oder `SATISFIED` melden.
+Nimmt ein laufender Verbraucher dauerhaft weniger auf als zugeteilt, meldet sein Adapter nach 60 s eine kleinere Höchstleistung. Bekannte Grenze: Bei einem einphasigen Auto an der dreiphasigen Box und bei automatischer Phasenumschaltung geht das nicht. Dort bleibt der Rest für die nachfolgenden gesperrt und geht in Speicher oder Netz.
 
 Ist die Leistung eines Verbrauchers unbekannt, zählt sie in der Formel als 0. Das verringert den Überschuss und ist die sichere Seite.
 
@@ -207,7 +222,7 @@ Der feste Abzug macht die Ladeleistung sofort frei. Die Alternative „nur Ladel
 | `DATA_FROZEN` | Warnung: Messwerte ändern sich nicht mehr |
 | `CONFIG_INVALID` | Warnung: Liste fehlerhaft |
 
-Je Adapter: `ALLOWED_POWER`, `CONSUMER_STATUS`.
+Je Adapter: `ALLOWED_POWER`, `CONSUMER_STATUS`, `USABLE_POWER`. Am Cluster: `POWER_BUDGET` (undefiniert, wenn keines kam).
 
 ## Lesende Anbindung des bestehenden EMS
 

@@ -2,7 +2,7 @@
 
 Eine zweite, eigene OpenEMS-Edge verteilt PV-Überschuss auf eine Wallbox (go-e) und zwei AC•THOR 9s. Die Haupt-Edge (das bestehende EMS mit Speichersteuerung) regelt den Speicher allein weiter und wird nur gelesen.
 
-Stand: 11.12.2026. Fertig sind Bestandsaufnahme, Entwurf, Testaufbau, die lesende Anbindung `Edge2Edge.Sum.*` und der Priority-Controller (`io.openems.edge.controller.surplus`). Adapter und Treiberänderungen sind noch nicht umgesetzt.
+Stand: 11.12.2026. Die Regelung ist vollständig umgesetzt und läuft gegen den Simulator: lesende Anbindung `Edge2Edge.Sum.*`, Priority-Controller, Adapter für Wallbox und AC•THOR. An echten Geräten ist nichts geprüft.
 
 | Datei | Inhalt |
 |---|---|
@@ -10,13 +10,12 @@ Stand: 11.12.2026. Fertig sind Bestandsaufnahme, Entwurf, Testaufbau, die lesend
 | [sim/plant.py](sim/plant.py) | Anlagensimulator, Modbus/TCP nur auf 127.0.0.1 |
 | [sim/test_plant.py](sim/test_plant.py) | Tests des Simulators und der Überschussformel |
 | [config/edge-sim](config/edge-sim) | Edge-Konfiguration gegen den Simulator |
-| [config/planned](config/planned) | Beispiel für die künftigen Komponenten, heute nicht ladbar |
 
 ## Ergebnis in Kürze
 
 - **Rein lesende Anbindung ist möglich:** `Controller.Api.ModbusTcp.ReadOnly` an der Haupt-Edge verwirft jeden Schreibzugriff. Auf unserer Seite lesen die neuen Komponenten `Edge2Edge.Sum.*` nur `_sum`.
-- **Der my-PV-Treiber ist brauchbar, aber nicht fremdsteuerbar:** Er überschreibt jeden Sollwert eines anderen Controllers. Er braucht einen Modus `EXTERNAL`.
-- **Fehlende Messwerte gelten heute als 0:** Das betrifft my-PV und den EVSE-Cluster. Beide laufen bei einem Ausfall der Haupt-Edge weiter. Der neue Controller darf das nicht übernehmen.
+- **Der my-PV-Treiber ist jetzt fremdsteuerbar:** Der neue Modus `EXTERNAL` übernimmt den Sollwert eines Controllers. Ohne Sollwert im Zyklus schreibt er 0 W.
+- **Fehlende Messwerte gelten in den vorhandenen Überschuss-Modi als 0:** Das betrifft my-PV und den EVSE-Cluster. Beide laufen bei einem Ausfall der Haupt-Edge weiter. Mit `EXTERNAL` und dem Budget-Modus des Clusters stoppen sie.
 - **Die go-e hat keinen dokumentierten Timeout:** Fällt die eigene Edge aus, lädt sie vermutlich weiter.
 
 ## Bestandsaufnahme
@@ -36,7 +35,7 @@ Zwei Komponenten: `Heat.MyPv` schreibt. `Heat.MyPv.AcThor9s` liest nur, obwohl s
 Lücken:
 
 1. **Verbindungsverlust zur Haupt-Edge:** `statemachine/Context.java` rechnet im Modus `SURPLUS` mit `getGridActivePower().orElse(0)`. Ohne Netzwert gilt „Überschuss = eigene Leistung“, der Stab heizt mit aktueller Leistung weiter.
-2. **Keine Fremdsteuerung:** `HeatMyPvImpl` ist selbst Controller und schreibt auch im Modus `OFF` jeden Zyklus 0.
+2. **Keine Fremdsteuerung (behoben):** `HeatMyPvImpl` ist selbst Controller und schreibt auch im Modus `OFF` jeden Zyklus 0. Dafür gibt es jetzt den Modus `EXTERNAL`. Die Weboberfläche kennt ihn noch nicht.
 3. **Zwei Geräte:** Im Modus `SURPLUS` verplanen beide denselben Überschuss.
 4. **Einheiten, nebensächlich:** Laut Registerdoku liefern 1061/1067/1072 Volt und 1062/1068/1073 Zehntel-Ampere. Der Treiber übernimmt sie ohne Umrechnung in Channels mit mV und mA. Die Leistung ist nicht betroffen.
 
@@ -87,7 +86,7 @@ Relevante Register:
 
 | Baustein | Nutzen | Lücke |
 |---|---|---|
-| `Evse.Controller.Single` / `.Cluster` | Zustände, Phasenumschaltung, Rampen, Verzögerungen, „Auto voll“ | Rechnet Überschuss selbst und kennt die AC•THOR nicht. `EvsePowerDistributionManager` (Zeile 172 f.) nutzt `orElse(0)` für Netz **und** Speicher |
+| `Evse.Controller.Single` / `.Cluster` | Zustände, Phasenumschaltung, Rampen, Verzögerungen, „Auto voll“ | Rechnet Überschuss selbst und nutzt dabei `orElse(0)` für Netz **und** Speicher. Mit `externalPowerBudget` kommt die Leistung von außen |
 | `PowerDistribution` (EVSE) | Muster: erst Mindestleistung, dann Rest | Fest an EVSE-Typen, Paket nicht exportiert. Reihenfolge folgt der Bindung, nicht der Konfiguration |
 | `Heat`, `ManagedHeatElement` | Temperatur und Sollwert, herstellerneutral | Keine Angabe von Mindest- und Höchstleistung |
 | `PT1Filter`, `RampFilter` (`edge.common.filter`) | Dämpfung | Rampe rechnet je Aufruf, nicht je Sekunde |
@@ -158,14 +157,14 @@ Edge starten (Repo-Pfad anpassen, falls nötig):
 java "-Dfelix.cm.dir=$env:TEMP\own-ems-config" "-Dopenems.data.dir=$env:TEMP\own-ems-data" -jar C:/git/openems/build/openems-edge.jar
 ```
 
-Szenarien: `sunny`, `clouds`, `ems-outage`, `ems-undefined`, `ems-frozen`, `car-full`, `buffer-warm`, `reserved-charge`, `battery-taper`. Weitere Schalter zeigt `--help`. `--speed` über 10 löst mit laufender Edge den Timeout der AC•THOR aus.
+Szenarien: `sunny`, `clouds`, `ems-outage`, `ems-undefined`, `ems-frozen`, `car-full`, `buffer-warm`, `evse-below-minimum`, `reserved-charge`, `battery-taper`. Weitere Schalter zeigt `--help`. `--speed` über 10 löst mit laufender Edge den Timeout der AC•THOR aus.
 
-### Was heute schon läuft und was nicht
+### Aufbau der Konfiguration
 
-- `Scheduler.FixedOrder` enthält die volle künftige Reihenfolge. Die drei Adapter fehlen noch. **Die Edge meldet sie in jedem Zyklus als fehlend, und `ctrlSurplusPriority0` zeigt die Warnung `CONFIG_INVALID`; das ist bis zum nächsten Schritt normal.**
-- `ctrlSurplusPriority0` berechnet den Überschuss, verteilt ihn ohne Adapter aber noch nicht.
+- `Scheduler.FixedOrder` enthält alle Controller in fester Reihenfolge. Wer dort fehlt, läuft nicht.
+- `ctrlSurplusPriority0` berechnet und verteilt den Überschuss. `surplusEvse0`, `surplusHeat0` und `surplusHeat1` geben ihn an die Geräte weiter.
 - `meter0`, `charger0` und `ess0` lesen Netz, DC-PV und Speicher mit `Edge2Edge.Sum.*`. Dafür genügt `_sum`; mit `--components sum` zeigt der Simulator nur das, wie später die Haupt-Edge.
-- `heat0`, `heat1` stehen auf `OFF`, die Wallbox auf `ZERO`. Beide werden beschrieben, aber nur mit 0 W und Stopp.
+- `heat0`, `heat1` stehen auf `EXTERNAL`, der Ladepunkt auf `SURPLUS` und der Cluster auf `externalPowerBudget`. Ohne Priority-Controller bekommen alle 0 W.
 
 ### Annahmen im Simulator
 
@@ -189,7 +188,7 @@ Alles lief nur auf 127.0.0.1, kein echtes Gerät wurde angesprochen.
 | Schreibzugriffe auf die Haupt-Edge | 0 in allen drei Läufen |
 | Ausfall der Haupt-Edge | `_sum` wird „undefiniert“, nicht 0. Nach der Rückkehr kommen die Werte wieder |
 
-Zusätzlich liefen `heat0` und die Wallbox in einer Kopie der Konfiguration in ihren **heutigen** Überschuss-Modi. Das bestätigt zwei Befunde:
+Zusätzlich liefen `heat0` und die Wallbox in einer Kopie der Konfiguration in ihren **vorhandenen** Überschuss-Modi. Das bestätigt zwei Befunde:
 
 - **Ausfall wird ignoriert:** Während 160 s ohne Werte der Haupt-Edge liefen Wallbox (4830 W) und Heizstab (2000 W) unverändert weiter.
 - **`Edge2Edge.Ess` ist beim Hybrid unbrauchbar:** Bei 8000 W PV und 500 W Haus meldete die Edge 500 W Entladung, während der Speicher mit 7500 W lud. Bei vollem Speicher und 7000 W Einspeisung blieben Heizstab und Wallbox deshalb aus.
@@ -223,7 +222,28 @@ Edge mit `edge-sim`, Simulator mit `--components sum`, SoC 85 %, 8000 W PV, 500 
 | Eingefrorene Werte | Fallback nach 60 s, Neustart 30 s nach der ersten Änderung |
 | Schreibzugriffe auf die Haupt-Edge | 0 |
 
-Die Verteilung auf Verbraucher ist bisher nur in den JUnit-Tests mit Dummy-Verbrauchern geprüft, auch im geschlossenen Kreis mit 1–2 Zyklen Versatz.
+### Geprüft am 11.12.2026: ganze Regelung, alle Szenarien
+
+Edge mit `edge-sim`, Simulator mit `--components sum`, alle Adapter aktiv. Soweit nicht anders genannt: SoC 85 %, 8000 W PV, 500 W Haus, also rund 5250 W Überschuss.
+
+| Szenario | Ergebnis |
+|---|---|
+| `reserved-charge` | Wallbox zuerst mit 4830 W (7 A), die übrigen 420 W an den AC•THOR. Der Speicher lädt mit 2250 W weiter |
+| `evse-below-minimum` | 2250 W Überschuss reichen der Wallbox nicht, sie gehen an den AC•THOR. Als die PV steigt, startet die Wallbox nach 60 s |
+| `car-full` | 60 s nach dem Ladeende gibt der Adapter alles über 4140 W frei, nach 5 min gilt das Auto als voll und die AC•THOR bekommen die ganzen 5250 W |
+| `buffer-warm` (kein Auto) | Beide Puffer melden „warm“, alle Verbraucher bekommen 0 W |
+| `ems-outage`, `ems-undefined` | 12 s nach dem letzten Wert sind Wallbox und AC•THOR aus. Neustart 30 s, nachdem alle Werte wieder da sind |
+| `ems-frozen` | Abschaltung nach 60 s, Neustart 30 s nach der ersten Änderung |
+| `clouds` | PV fällt schlagartig von 9000 auf 2000 W: Die Verbraucher laufen höchstens 18 s aus dem Speicher, kein Pendeln |
+| `battery-taper` (SoC 98,5 %) | Die freigehaltene Ladeleistung sinkt mit der Ladekurve auf 0, die Verbraucher übernehmen bis auf 250 W |
+| `sunny` (ganzer Tag, 10-fach beschleunigt) | Bis SoC 80 % nur Speicher, danach Wallbox bis 11 040 W, nach vollem Auto die AC•THOR bis 9000 W. Keine Entladung durch Verbraucher |
+| `reserved-charge`, Wallbox auf `FORCE` | Wallbox lädt mit 11 040 W und zählt als Hauslast, die AC•THOR bleiben aus |
+
+**Schreibzugriffe auf die Haupt-Edge: 0 in allen elf Läufen.** Ebenso 0 Schreibzugriffe auf verschleißende Register von go-e und AC•THOR und 0 Timeouts der AC•THOR.
+
+- **Fehler dabei gefunden und behoben:** Die go-e nimmt den Sollwert in Milliampere an, rundet aber auf ganze Ampere ab. Bis zu 690 W blieben dadurch ungenutzt. Der Adapter rechnet jetzt mit mindestens 1 A je Stufe.
+- **`car-full`:** In den 5 min bis „voll“ gehen rund 4100 W in den Speicher oder bei vollem Speicher ins Netz. Die Zeit stammt aus der vorhandenen Erkennung in `Evse.Controller.Single`.
+- **Nicht im Simulator geprüft:** Wolke kurz nach dem Start der Wallbox. Dann läuft sie wegen `minRuntime` bis zu 300 s mit 6 A aus dem Speicher weiter. Einphasiges Laden und Phasenumschaltung sind nur in JUnit-Tests geprüft.
 
 ## Entscheidungen
 
@@ -248,7 +268,7 @@ Die Verteilung auf Verbraucher ist bisher nur in den JUnit-Tests mit Dummy-Verbr
 
 1. ~~`Edge2Edge.Sum.*` lesend~~ (fertig)
 2. ~~Nature und Priority-Controller mit Tests~~ (fertig)
-3. Heat-Adapter und Modus `EXTERNAL`
-4. EVSE-Budget und Adapter
-5. Durchlauf aller Szenarien im Simulator
+3. ~~Heat-Adapter und Modus `EXTERNAL`~~ (fertig)
+4. ~~EVSE-Budget und Adapter~~ (fertig)
+5. ~~Durchlauf aller Szenarien im Simulator~~ (fertig)
 6. Backend und InfluxDB
