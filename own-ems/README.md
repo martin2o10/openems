@@ -2,7 +2,7 @@
 
 Eine zweite, eigene OpenEMS-Edge verteilt PV-Überschuss auf eine Wallbox (go-e) und zwei AC•THOR 9s. Die Haupt-Edge (das bestehende EMS mit Speichersteuerung) regelt den Speicher allein weiter und wird nur gelesen.
 
-Stand: 11.12.2026. Fertig sind Bestandsaufnahme, Entwurf, Testaufbau und die lesende Anbindung `Edge2Edge.Sum.*`. Controller, Adapter und Treiberänderungen sind noch nicht umgesetzt.
+Stand: 11.12.2026. Fertig sind Bestandsaufnahme, Entwurf, Testaufbau, die lesende Anbindung `Edge2Edge.Sum.*` und der Priority-Controller (`io.openems.edge.controller.surplus`). Adapter und Treiberänderungen sind noch nicht umgesetzt.
 
 | Datei | Inhalt |
 |---|---|
@@ -158,16 +158,18 @@ Edge starten (Repo-Pfad anpassen, falls nötig):
 java "-Dfelix.cm.dir=$env:TEMP\own-ems-config" "-Dopenems.data.dir=$env:TEMP\own-ems-data" -jar C:/git/openems/build/openems-edge.jar
 ```
 
-Szenarien: `sunny`, `clouds`, `ems-outage`, `ems-undefined`, `car-full`, `buffer-warm`, `reserved-charge`, `battery-taper`. Weitere Schalter zeigt `--help`. `--speed` über 10 löst mit laufender Edge den Timeout der AC•THOR aus.
+Szenarien: `sunny`, `clouds`, `ems-outage`, `ems-undefined`, `ems-frozen`, `car-full`, `buffer-warm`, `reserved-charge`, `battery-taper`. Weitere Schalter zeigt `--help`. `--speed` über 10 löst mit laufender Edge den Timeout der AC•THOR aus.
 
 ### Was heute schon läuft und was nicht
 
-- `Scheduler.FixedOrder` enthält die volle künftige Reihenfolge. Priority-Controller und Adapter fehlen noch. **Die Edge meldet sie in jedem Zyklus als fehlend; das ist bis zum nächsten Schritt normal.**
+- `Scheduler.FixedOrder` enthält die volle künftige Reihenfolge. Die drei Adapter fehlen noch. **Die Edge meldet sie in jedem Zyklus als fehlend, und `ctrlSurplusPriority0` zeigt die Warnung `CONFIG_INVALID`; das ist bis zum nächsten Schritt normal.**
+- `ctrlSurplusPriority0` berechnet den Überschuss, verteilt ihn ohne Adapter aber noch nicht.
 - `meter0`, `charger0` und `ess0` lesen Netz, DC-PV und Speicher mit `Edge2Edge.Sum.*`. Dafür genügt `_sum`; mit `--components sum` zeigt der Simulator nur das, wie später die Haupt-Edge.
 - `heat0`, `heat1` stehen auf `OFF`, die Wallbox auf `ZERO`. Beide werden beschrieben, aber nur mit 0 W und Stopp.
 
 ### Annahmen im Simulator
 
+- Die Hauslast rauscht um ±20 W (reproduzierbar). Sonst wären alle Werte konstant und sähen aus wie eine hängende Haupt-Edge.
 - Nach dem Timeout schaltet der AC•THOR ab.
 - Die go-e behält den letzten Sollwert.
 - Die go-e meldet bei gestopptem oder vollem Auto den Zustand 4.
@@ -208,6 +210,21 @@ Edge mit `edge-sim`, Simulator mit `--components sum`, Ausfall von 100 bis 140 s
 - **Die drei Komponenten kommen nacheinander zurück.** Die Modbus-Bridge verlängert die Wartezeit je Komponente mit jedem Fehlversuch um 2 s (höchstens 5 min). In dieser Zeit ist der Hausverbrauch in `_sum` unvollständig. Der Priority-Controller prüft deshalb Netz, Speicher und SoC einzeln und startet erst, wenn alle 30 s stabil sind (siehe [DESIGN.md](DESIGN.md#überwachung-der-messwerte)).
 - **DC-PV hinkt einen Zyklus nach:** Das vorhandene `SumImpl` liest die DC-Erzeugung, bevor es sie neu berechnet. Die Überschussformel nutzt die PV nicht und ist nicht betroffen.
 
+### Geprüft am 11.12.2026: `Controller.Surplus.Priority`
+
+Edge mit `edge-sim`, Simulator mit `--components sum`, SoC 85 %, 8000 W PV, 500 W Haus. Ausfall von 120 bis 160 s, eingefrorene Werte von 300 bis 390 s.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Überschuss gegen die Referenz im Simulator | Beide rund 5250 W |
+| Normalbetrieb mit Rauschen | Keine falsche Erkennung eingefrorener Werte |
+| Verbindung weg | Zuteilung bleibt 10 s, dann Fallback |
+| Rückkehr | 30 s nach dem letzten fehlenden Wert, Start bei 0 W mit 100 W/s |
+| Eingefrorene Werte | Fallback nach 60 s, Neustart 30 s nach der ersten Änderung |
+| Schreibzugriffe auf die Haupt-Edge | 0 |
+
+Die Verteilung auf Verbraucher ist bisher nur in den JUnit-Tests mit Dummy-Verbrauchern geprüft, auch im geschlossenen Kreis mit 1–2 Zyklen Versatz.
+
 ## Entscheidungen
 
 | Frage | Entscheidung |
@@ -230,7 +247,7 @@ Edge mit `edge-sim`, Simulator mit `--components sum`, Ausfall von 100 bis 140 s
 ## Nächste Schritte
 
 1. ~~`Edge2Edge.Sum.*` lesend~~ (fertig)
-2. Nature und Priority-Controller mit Tests
+2. ~~Nature und Priority-Controller mit Tests~~ (fertig)
 3. Heat-Adapter und Modus `EXTERNAL`
 4. EVSE-Budget und Adapter
 5. Durchlauf aller Szenarien im Simulator

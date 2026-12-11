@@ -1,6 +1,6 @@
 # Entwurf: Priorisierungs-Controller für PV-Überschuss
 
-Status: Entwurf. Umgesetzt ist bisher nur die [lesende Anbindung](#lesende-anbindung-des-bestehenden-ems). Bestandsaufnahme und Testaufbau stehen in [README.md](README.md).
+Status: Umgesetzt sind die [lesende Anbindung](#lesende-anbindung-des-bestehenden-ems), die Nature `SurplusConsumer` und `Controller.Surplus.Priority`. Die Adapter und die Änderungen an `Heat.MyPv` und am EVSE-Cluster sind noch Entwurf. Bestandsaufnahme und Testaufbau stehen in [README.md](README.md).
 
 Vorzeichen wie in OpenEMS: Netz + = Bezug, Speicher + = Entladung.
 
@@ -74,7 +74,7 @@ Je ein eigener Commit, Standardverhalten bleibt unverändert:
 | `maxDecreasePerSecond` | 500 W/s | Rampe abwärts |
 | `fallbackDelay` | 10 s | So lange dürfen Messwerte fehlen |
 | `recoveryDelay` | 30 s | So lange müssen alle Messwerte ununterbrochen gültig sein, bevor die Regelung wieder startet |
-| `frozenValuesTimeout` | 120 s | Ändern sich die Werte so lange nicht, gilt das als Ausfall |
+| `frozenValuesTimeout` | 60 s | Ändern sich die Werte so lange nicht, gilt das als Ausfall. 0 schaltet die Erkennung ab |
 
 ```json
 [
@@ -86,6 +86,7 @@ Je ein eigener Commit, Standardverhalten bleibt unverändert:
 ```
 
 - Die Reihenfolge der Stufen ist die Priorität. Regeln: `LARGEST_DEVIATION_FIRST`, `EQUAL`, `FIXED_ORDER`.
+- Standardwerte je Verbraucher: `enabled` true, `minPower` 0, `minRuntime` 0, `hysteresis` 100 W.
 - `minPower` ergänzt die Mindestleistung des Geräts; es gilt der größere Wert.
 - `@Modified` übernimmt Änderungen im Betrieb. Filter und Laufzeiten bleiben erhalten.
 - Unbekannte oder doppelte IDs setzen `CONFIG_INVALID`, der Rest läuft weiter. Entfernte Verbraucher bekommen einmal 0 W.
@@ -126,6 +127,10 @@ Beispieldateien liegen unter [config/planned](config/planned).
 6. **Belegte Leistung abziehen:** bei laufenden Verbrauchern das Größere aus Zuteilung und Messwert. So heizen die AC•THOR nicht mit Leistung, die die Wallbox in ihrer Ausschaltverzögerung noch zieht.
 7. **`applyPower()`** für alle, Channels setzen.
 
+Bekannte Grenze: Nimmt ein laufender Verbraucher dauerhaft weniger auf als zugeteilt, bleibt der Rest für die nachfolgenden gesperrt und geht in Speicher oder Netz. Die Adapter sollen deshalb `maxPower` an die tatsächliche Aufnahme anpassen oder `SATISFIED` melden.
+
+Ist die Leistung eines Verbrauchers unbekannt, zählt sie in der Formel als 0. Das verringert den Überschuss und ist die sichere Seite.
+
 ### Überwachung der Messwerte
 
 Eigener Baustein im Priority-Controller, nicht in `Edge2Edge.Sum.*`.
@@ -137,11 +142,11 @@ Eigener Baustein im Priority-Controller, nicht in `Edge2Edge.Sum.*`.
 - Grund: Die Komponenten kommen nacheinander zurück, im Simulator nach 7–19 s, nach langen Ausfällen erst nach bis zu 5 min.
 
 **Eingefrorene Werte (hängende Haupt-Edge)**
-- Ändern sich `GridActivePower`, `EssDischargePower` **und** `ProductionDcActualPower` zusammen länger als `frozenValuesTimeout` (120 s) nicht, gilt das wie ein Ausfall. Der Fallback greift dann sofort, ohne zusätzliches `fallbackDelay`.
+- Ändern sich `GridActivePower`, `EssDischargePower` **und** `ProductionDcActualPower` zusammen länger als `frozenValuesTimeout` (60 s) nicht, gilt das wie ein Ausfall. Der Fallback greift dann sofort, ohne zusätzliches `fallbackDelay`.
 - Ändert sich einer der drei Werte, beginnt die Zeit neu. So löst eine konstante PV von 0 W in der Nacht allein nichts aus.
 - Für die Rückkehr gilt ebenfalls `recoveryDelay`, gerechnet ab der ersten Änderung.
-- Bis zur Erkennung laufen die Verbraucher bis zu 120 s mit der letzten Zuteilung weiter.
-- Im Simulator bleiben die Werte in ruhigen Szenarien konstant. Für Läufe mit dem Priority-Controller braucht er ein leichtes Rauschen der Hauslast, sonst schlägt die Erkennung fälschlich an.
+- Bis zur Erkennung laufen die Verbraucher bis zu 60 s mit der letzten Zuteilung weiter.
+- Im Simulator blieben die Werte in ruhigen Szenarien konstant. Deshalb rauscht dort die Hauslast um ±20 W (`house_noise`), sonst schlüge die Erkennung fälschlich an.
 
 **Versatz zwischen den Werten**
 - Netz, PV und Speicher können aus verschiedenen Zyklen der Haupt-Edge stammen. Mit dem `PT1Filter` ist das akzeptabel, eine Synchronisierung ist nicht vorgesehen.
@@ -184,6 +189,7 @@ Der feste Abzug macht die Ladeleistung sofort frei. Die Alternative „nur Ladel
 - **Über der Schwelle** heben sich Speicher- und Netzänderungen in der Summe auf. Übrig bleibt PV minus Hauslast. Den Zeitversatz der Messwerte von wenigen Sekunden dämpft der Filter.
 - **Unter der Schwelle** nimmt der Speicher jede frei werdende Leistung. Laufende Verbraucher regeln über die Reserve in einigen Minuten herunter, bis der Speicher voll lädt.
 - **Kurze Entladung** von 10–30 s bei Wolken ist akzeptiert. Der Simulator misst die längste Dauer.
+- **Offen:** Mit `filterTimeConstant` 45 s entlädt der Speicher im Test rund 52 s, wenn die PV schlagartig von 9000 auf 2000 W fällt (nur AC•THOR, SoC 85 %). Mit 25 s sind es rund 30 s, ebenfalls ohne Schwingen bei 2 Zyklen Versatz (`ClosedLoopTest`).
 - **Mindestlaufzeit der Wallbox** kann diese Dauer verlängern. 300 s bedeuten im ungünstigsten Fall 300 s Bezug aus Speicher oder Netz mit mindestens 4140 W. Das ist beim Einstellen abzuwägen.
 
 ## Channels
@@ -193,9 +199,9 @@ Der feste Abzug macht die Ladeleistung sofort frei. Die Alternative „nur Ladel
 | `SURPLUS_POWER_RAW` | Überschuss vor der Dämpfung |
 | `SURPLUS_POWER` | Überschuss nach Filter und Rampe |
 | `DISTRIBUTED_POWER` | Summe der Zuteilungen |
-| `ESS_RESERVED_CHARGE_POWER` | Aktuell freigehaltene Ladeleistung |
+| `ESS_RESERVED_CHARGE_POWER` | Aktuell freigehaltene Ladeleistung; undefiniert unter der Schwelle |
 | `ESS_CHARGE_COUNTS_AS_SURPLUS` | Schwelle erreicht (mit Hysterese) |
-| `STATE_MACHINE` | `RUNNING`, `WAITING_FOR_DATA`, `FALLBACK` |
+| `STATE_MACHINE` | `RUNNING`; `WAITING_FOR_DATA` (Werte fehlen kurz, Zuteilung bleibt); `FALLBACK` (auch nach dem Start, bis alle Werte stabil sind) |
 | `DATA_UNAVAILABLE` | Warnung: Messwerte fehlen |
 | `DATA_FROZEN` | Warnung: Messwerte ändern sich nicht mehr |
 | `CONFIG_INVALID` | Warnung: Liste fehlerhaft |
@@ -248,7 +254,7 @@ JUnit 5 nach `.github/skills/oe-junit/SKILL.md`, mit `ControllerTest`, `DummySum
 **Fehlerfälle**
 - Netz, Speicher und SoC einzeln undefiniert: AC•THOR 0 W, Wallbox Stopp, sauberer Wiederanlauf
 - Rückkehr nacheinander (7, 9, 19 s): Fallback bis 30 s nach dem letzten Wert; kurze Lücke startet die 30 s neu
-- Eingefrorene Werte: Fallback nach 120 s; keine Auslösung, solange sich einer der drei Werte ändert; eingestellte Zeit wirkt
+- Eingefrorene Werte: Fallback nach 60 s; keine Auslösung, solange sich einer der drei Werte ändert; eingestellte Zeit wirkt
 - Ungültige Liste, doppelte und unbekannte IDs
 
 **Änderungen an Bestehendem**

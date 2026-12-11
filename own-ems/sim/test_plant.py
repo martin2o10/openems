@@ -149,16 +149,46 @@ class PlantTest(unittest.TestCase):
     def test_grid_is_balanced_to_zero(self):
         plant = Plant(Scenario(evse={"connected": False}))
         run(plant, 60)
-        self.assertAlmostEqual(0, plant.grid, delta=5)
-        self.assertAlmostEqual(-7500, plant.battery, delta=5)
+        self.assertAlmostEqual(0, plant.grid, delta=30)
+        self.assertAlmostEqual(-7500, plant.battery, delta=30)
 
     def test_hybrid_powers(self):
         plant = Plant(Scenario(evse={"connected": False}))
         run(plant, 60)
         # AC side of the hybrid inverter only supplies the house
-        self.assertAlmostEqual(500, plant.published["_sum/EssActivePower"], delta=5)
-        self.assertAlmostEqual(-7500, plant.published["_sum/EssDischargePower"], delta=5)
+        self.assertAlmostEqual(500, plant.published["_sum/EssActivePower"], delta=30)
+        self.assertAlmostEqual(-7500, plant.published["_sum/EssDischargePower"], delta=30)
         self.assertEqual(8000, plant.published["_sum/ProductionDcActualPower"])
+
+    def longest_unchanged_period(self, scenario, seconds=600):
+        """Longest period without a change of grid, battery and PV power in whole watts."""
+        plant = Plant(scenario)
+        longest = unchanged = 0
+        last = None
+        for _ in range(seconds):
+            run(plant, 1)
+            values = [round(plant.published[f"_sum/{name}"]) for name in (
+                "GridActivePower", "EssDischargePower", "ProductionDcActualPower")]
+            unchanged = unchanged + 1 if values == last else 0
+            longest = max(longest, unchanged)
+            last = values
+        return longest
+
+    def test_house_noise_avoids_frozen_values(self):
+        for soc in (50, 85, 100):
+            with self.subTest(soc=soc):
+                self.assertLess(self.longest_unchanged_period(Scenario(soc=soc)), 5)
+        self.assertGreater(self.longest_unchanged_period(Scenario(house_noise=0)), 60)
+
+    def test_house_noise_is_reproducible(self):
+        plants = [Plant(Scenario()), Plant(Scenario())]
+        for plant in plants:
+            run(plant, 10)
+            self.assertAlmostEqual(500, plant.house, delta=20)
+        self.assertEqual(plants[0].house, plants[1].house)
+
+    def test_frozen_scenario(self):
+        self.assertGreaterEqual(self.longest_unchanged_period(SCENARIOS["ems-frozen"]), 179)
 
     def test_full_battery_exports(self):
         plant = Plant(Scenario(soc=99, evse={"connected": False}))
@@ -313,14 +343,14 @@ class SurplusReferenceTest(unittest.TestCase):
     def test_closed_loop_keeps_reserved_charge_power(self):
         plant = Plant(Scenario(soc=85, evse={"connected": False}))
         run(plant, 600, on_step=follow_surplus(plant, SurplusReference()))
-        self.assertAlmostEqual(5250, plant.consumers, delta=30)
-        self.assertAlmostEqual(-2250, plant.battery, delta=30)
+        self.assertAlmostEqual(5250, plant.consumers, delta=50)
+        self.assertAlmostEqual(-2250, plant.battery, delta=50)
 
     def test_closed_loop_battery_first(self):
         plant = Plant(Scenario(soc=50, evse={"connected": False}))
         run(plant, 600, on_step=follow_surplus(plant, SurplusReference()))
         self.assertEqual(0, plant.consumers)
-        self.assertAlmostEqual(-7500, plant.battery, delta=5)
+        self.assertAlmostEqual(-7500, plant.battery, delta=30)
 
     def test_closed_loop_battery_taper(self):
         plant = Plant(Scenario(soc=98.5, evse={"connected": False}))

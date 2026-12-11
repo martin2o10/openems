@@ -13,6 +13,7 @@ Usage: python plant.py --help
 import argparse
 import csv
 import math
+import random
 import socketserver
 import struct
 import sys
@@ -531,9 +532,13 @@ class Scenario:
 
     pv: callable = lambda t: 8000.0
     house: callable = lambda t: 500.0
+    # Amplitude of the noise on the house load [W]. Without noise all values are
+    # constant and look like a frozen Edge.
+    house_noise: float = 20.0
     soc: float = 50.0
     ems_offline: tuple = ()  # (from, to)
     ems_undefined: tuple = ()  # (from, to)
+    ems_frozen: tuple = ()  # (from, to); answers with old values
     heater: dict = field(default_factory=dict)
     evse: dict = field(default_factory=dict)
 
@@ -552,6 +557,7 @@ SCENARIOS = {
     "clouds": Scenario(pv=_clouds, soc=85),
     "ems-outage": Scenario(soc=85, ems_offline=(120, 300)),
     "ems-undefined": Scenario(soc=85, ems_undefined=(120, 300)),
+    "ems-frozen": Scenario(soc=85, ems_frozen=(180, 360)),
     "car-full": Scenario(soc=85, evse={"car_energy": 59_950.0}),
     "buffer-warm": Scenario(soc=85, heater={"temperature": 59.95}),
     "reserved-charge": Scenario(soc=85),
@@ -577,11 +583,12 @@ class Plant:
     def __init__(self, scenario):
         self.scenario = scenario
         self.time = 0.0
+        self._random = random.Random(0)  # reproducible noise
         self.soc = float(scenario.soc)
         self.heaters = [Heater(**scenario.heater), Heater(**scenario.heater)]
         self.evse = Evse(**scenario.evse)
         self.pv = scenario.pv(0)
-        self.house = scenario.house(0)
+        self.house = self._house_load()
         self.battery = 0.0
         self.grid = 0.0
         self.energy = dict.fromkeys(
@@ -612,10 +619,14 @@ class Plant:
         """Full power up to 95 %, then linear down to zero at 100 %."""
         return self.CHARGE_MAX * max(0.0, min(1.0, (100 - self.soc) / 5))
 
+    def _house_load(self):
+        noise = self.scenario.house_noise
+        return max(0.0, self.scenario.house(self.time) + self._random.uniform(-noise, noise))
+
     def step(self, dt):
         self.time += dt
         available_pv = self.scenario.pv(self.time)
-        self.house = self.scenario.house(self.time)
+        self.house = self._house_load()
         for device in (*self.heaters, self.evse):
             device.step(dt)
 
@@ -636,7 +647,8 @@ class Plant:
         self._since_publish += dt
         if self._since_publish >= self.EMS_CYCLE:
             self._since_publish = 0.0
-            self.published = self._publish()
+            if not self._active(self.scenario.ems_frozen):
+                self.published = self._publish()
 
     def _count_energy(self, dt):
         ac = self.pv + self.battery
@@ -765,7 +777,7 @@ class SurplusReference:
             self._reserved = self.reserved_charge_power
         if soc >= 100:
             self._reserved = 0
-        elif grid < -self.reserve_power / 2:
+        elif grid < -max(50, self.reserve_power / 2):
             # Grid is only fed if the battery does not take more power
             self._exporting += dt
             if self._exporting >= self.export_delay:
