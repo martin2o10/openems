@@ -62,6 +62,26 @@ public class UsablePowerTest {
 	}
 
 	@Test
+	public void testProportionalConsumerHasNoLimit() {
+		// Single-phase car at a three-phase charge point
+		this.run(61, 9000, 3000);
+		assertEquals(3200, this.sut.get(MAX_POWER));
+		this.run(5, 3200, 3000); // reacts with a delay
+		this.run(70, 3200, 1067);
+		assertEquals(MAX_POWER, this.sut.get(MAX_POWER));
+		this.run(300, 9000, 3000);
+		assertEquals(MAX_POWER, this.sut.get(MAX_POWER));
+	}
+
+	@Test
+	public void testFallingPower() {
+		this.run(61, 9000, 6000);
+		assertEquals(6200, this.sut.get(MAX_POWER));
+		this.run(61, 6200, 2000);
+		assertEquals(2200, this.sut.get(MAX_POWER));
+	}
+
+	@Test
 	public void testConsumerWithoutReaction() {
 		this.run(61, 6000, 0);
 		assertEquals(TOLERANCE, this.sut.get(MAX_POWER));

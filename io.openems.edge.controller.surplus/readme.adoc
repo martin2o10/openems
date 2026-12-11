@@ -69,4 +69,18 @@ Order of execution: `Controller.Surplus.Priority`, `Controller.Surplus.Heat`, he
 
 If the heating element uses clearly less power than allowed for 60 s, `USABLE_POWER` is reduced to a value slightly above the measured power. The remaining surplus power is then available for the next consumer.
 
+== Controller.Surplus.Evse
+
+Makes an `Evse.Controller.Cluster` available as consumer. `externalPowerBudget` has to be activated in the Cluster and its charge points have to be in mode `SURPLUS`.
+
+Order of execution: `Controller.Surplus.Priority`, `Controller.Surplus.Evse`, `Evse.Controller.Cluster`. Without a power from `Controller.Surplus.Priority` in the same Cycle, the Cluster stops charging.
+
+* `SATISFIED`: the car is full or does not start, or the energy limit of the session is reached.
+* `NOT_AVAILABLE`: no car is connected, the charge point is not ready, or the mode is `ZERO`.
+* `EXTERNALLY_CONTROLLED`: mode is `FORCE` or `MINIMUM`, or `externalPowerBudget` is not activated. The power is treated as house load.
+
+Minimum and maximum power result from charge point and electric vehicle, e.g. 4140 W to 11040 W with three phases. `USABLE_POWER` is reduced if the car uses clearly less power than allowed for 60 s, but not if automatic phase switching is possible.
+
+NOTE: The Cluster does not delay start and stop. Set `minRuntime` and `hysteresis` for this consumer in `priorities`.
+
 https://github.com/OpenEMS/openems/tree/develop/io.openems.edge.controller.surplus[Source Code icon:github[]]
