@@ -1,0 +1,60 @@
+= Surplus Controller
+
+Distributes surplus power to consumers in a configurable order. The energy storage system is only read; it is possibly controlled by another OpenEMS Edge.
+
+== Controller.Surplus.Priority
+
+Calculates the surplus power from grid power, discharge power and State-of-Charge of `_sum`, damps it by a PT1 filter and a ramp and distributes it to all configured consumers. A consumer is any Component that implements the Nature `SurplusConsumer`.
+
+NOTE: The Controller has to be executed before the Controllers of the consumers. `Scheduler.FixedOrder` only executes Controllers that are listed in its configuration.
+
+=== Priorities
+
+`priorities` is a JSON-Array of stages. The order of the stages is their priority.
+
+[source,json]
+----
+[
+  { "strategy": "FIXED_ORDER",
+    "consumers": [ { "id": "surplusEvse0", "minPower": 4140, "minRuntime": 300, "hysteresis": 300 } ] },
+  { "strategy": "LARGEST_DEVIATION_FIRST",
+    "consumers": [ { "id": "surplusHeat0" }, { "id": "surplusHeat1" } ] }
+]
+----
+
+[cols="1,3"]
+|===
+|`strategy`
+|`FIXED_ORDER`: order of the list; `LARGEST_DEVIATION_FIRST`: largest distance to the target first; `EQUAL`: same power for everyone
+
+|`enabled`
+|Default `true`
+
+|`minPower`
+|Minimum power in [W], default 0; the larger value of configuration and consumer applies
+
+|`minRuntime`
+|Minimum runtime in [s], default 0. The consumer keeps its minimum power during this time even if this requires power from battery or grid
+
+|`hysteresis`
+|Additional power to start the consumer in [W], default 100
+|===
+
+Faulty entries, unknown and duplicated consumers are skipped and set the Warning `CONFIG_INVALID`. Changes are applied without losing filter values and runtimes.
+
+=== Surplus power
+
+`consumers - grid - battery - reserved charge power - reserve power`, with grid positive = buy and battery positive = discharge.
+
+With `ESS_FIRST`, charge power of the battery is no surplus below the SoC threshold. Between the threshold and 100 % a configurable charge power is kept free for the battery.
+
+=== Missing and frozen measurements
+
+Missing measurements are never treated as zero. All consumers are stopped if
+
+* grid power, discharge power or State-of-Charge is missing for longer than `fallbackDelay`, or
+* grid, discharge and DC production power all do not change for `frozenValuesTimeout`, e.g. because a remote Edge hangs.
+
+The Controller starts again from 0 W after all measurements were valid for `recoveryDelay` without interruption.
+
+https://github.com/OpenEMS/openems/tree/develop/io.openems.edge.controller.surplus[Source Code icon:github[]]
