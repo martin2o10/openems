@@ -193,6 +193,30 @@ public class ControllerEvseSingleImpl extends AbstractOpenemsComponent
 		}
 	}
 
+	@Override
+	public void stop() {
+		final var abilities = this.chargePoint.getChargePointAbilities();
+		if (abilities == null) {
+			return;
+		}
+		final var actions = ChargePointActions.from(abilities) //
+				.setApplyZeroSetPoint() //
+				.setIdealSetPointInWatt(0) //
+				.build();
+
+		// The forced state is entered without executing its handler
+		this.stateMachine.forceNextState(EvseSingleState.CHARGE_DISABLED);
+		this.apply(Mode.ZERO, actions);
+
+		// Try again afterwards; a full car is detected anew
+		this.history.unsetAppearsToBeFullyCharged();
+
+		if (!this.chargePoint.isReadOnly()) {
+			this.chargePoint.apply(actions);
+			this.addHistoryEntry(actions);
+		}
+	}
+
 	void addHistoryEntry(ChargePointActions actions) {
 		final var setPointInWatt = actions.abilities().applySetPoint().toPower(actions.applySetPoint().value());
 		final var idealSetPoint = actions.idealSetPointInWatt() == null ? setPointInWatt

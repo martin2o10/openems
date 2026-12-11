@@ -9,6 +9,7 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 		private String id;
 		private DistributionStrategy distributionStrategy;
 		private String[] ctrlIds;
+		private boolean externalPowerBudget = false;
 		private LogVerbosity logVerbosity;
 
 		private Builder() {
@@ -26,6 +27,11 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 
 		public Builder setCtrlIds(String... ctrlIds) {
 			this.ctrlIds = ctrlIds;
+			return this;
+		}
+
+		public Builder setExternalPowerBudget(boolean externalPowerBudget) {
+			this.externalPowerBudget = externalPowerBudget;
 			return this;
 		}
 
@@ -63,6 +69,11 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 	@Override
 	public String[] ctrl_ids() {
 		return this.builder.ctrlIds;
+	}
+
+	@Override
+	public boolean externalPowerBudget() {
+		return this.builder.externalPowerBudget;
 	}
 
 	@Override

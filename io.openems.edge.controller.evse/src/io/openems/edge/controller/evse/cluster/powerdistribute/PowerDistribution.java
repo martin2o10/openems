@@ -51,7 +51,22 @@ public class PowerDistribution {
 		var totalFixedPower = this.calculateTotalSetPoint();
 		var totalDistributablePower = Math.max(0, this.totalExcessPower - totalFixedPower);
 
-		var remainingDistributablePower = this.distributeSurplusMinPower(totalDistributablePower);
+		this.distributeAmongSurplusEntries(totalDistributablePower);
+	}
+
+	/**
+	 * Distribute a power budget to Controllers in {@link Mode#SURPLUS} mode.
+	 *
+	 * <p>
+	 * The power of Controllers in other modes is not part of the budget.
+	 */
+	public void distributePowerBudget() {
+		this.initializeSetPoints();
+		this.distributeAmongSurplusEntries(Math.max(0, this.totalExcessPower));
+	}
+
+	private void distributeAmongSurplusEntries(int distributablePower) {
+		var remainingDistributablePower = this.distributeSurplusMinPower(distributablePower);
 		this.distributeSurplusRemainingPower(remainingDistributablePower);
 		this.distributeToApplySetPointStep();
 	}

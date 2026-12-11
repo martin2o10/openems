@@ -1,5 +1,7 @@
 package io.openems.edge.controller.evse.cluster;
 
+import static io.openems.edge.common.channel.ChannelUtils.setValue;
+import static io.openems.edge.common.event.EdgeEventConstants.TOPIC_CYCLE_BEFORE_PROCESS_IMAGE;
 import static io.openems.edge.controller.evse.cluster.EnergyScheduler.buildEnergyScheduleHandler;
 import static io.openems.edge.energy.api.handler.RescheduleMode.OPTIMIZE_CURRENT_PERIOD;
 import static org.osgi.service.component.annotations.ReferenceCardinality.MULTIPLE;
@@ -17,6 +19,9 @@ import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.ConfigurationPolicy;
 import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Reference;
+import org.osgi.service.event.Event;
+import org.osgi.service.event.EventHandler;
+import org.osgi.service.event.propertytypes.EventTopics;
 import org.osgi.service.metatype.annotations.Designate;
 
 import com.google.common.collect.ImmutableMap;
@@ -38,6 +43,7 @@ import io.openems.edge.controller.evse.cluster.powerdistribute.ramp.LimitIncreas
 import io.openems.edge.controller.evse.cluster.powerdistribute.ramp.PowerDistributionRamp;
 import io.openems.edge.controller.evse.single.ControllerEvseSingle;
 import io.openems.edge.controller.evse.single.Mode;
+import io.openems.edge.controller.evse.single.Params;
 import io.openems.edge.energy.api.EnergySchedulable;
 import io.openems.edge.energy.api.handler.DifferentModes.Modes.JointModes.JointMode;
 import io.openems.edge.energy.api.handler.DifferentModes.Period;
@@ -50,9 +56,12 @@ import io.openems.edge.energy.api.handler.EshWithDifferentModes;
 		immediate = true, //
 		configurationPolicy = ConfigurationPolicy.REQUIRE //
 )
+@EventTopics({ //
+		TOPIC_CYCLE_BEFORE_PROCESS_IMAGE //
+})
 @GenerateTargetsFromReferences("ctrls")
 public class ControllerEvseClusterImpl extends AbstractOpenemsComponent
-		implements OpenemsComponent, ControllerEvseCluster, Controller, ComponentJsonApi, EnergySchedulable {
+		implements OpenemsComponent, ControllerEvseCluster, Controller, ComponentJsonApi, EnergySchedulable, EventHandler {
 
 	@Reference
 	private ComponentManager componentManager;
@@ -63,6 +72,9 @@ public class ControllerEvseClusterImpl extends AbstractOpenemsComponent
 	private Config config;
 	private EshWithDifferentModes<JointMode<Mode>, OptimizationContext, ClusterScheduleContext> energyScheduleHandler;
 	private PowerDistributionRamp powerDistributionRamp;
+
+	/** Power budget of the current Cycle in [W]; null if there is none. */
+	private volatile Integer powerBudget = null;
 
 	// TODO sort by configuration
 	private List<ControllerEvseSingle> ctrls = new CopyOnWriteArrayList<ControllerEvseSingle>();
@@ -122,20 +134,65 @@ public class ControllerEvseClusterImpl extends AbstractOpenemsComponent
 	}
 
 	@Override
+	public void handleEvent(Event event) {
+		switch (event.getTopic()) {
+		case TOPIC_CYCLE_BEFORE_PROCESS_IMAGE //
+			-> this.powerBudget = null; // valid for one Cycle only
+		}
+	}
+
+	@Override
+	public boolean isExternalPowerBudget() {
+		return this.config.externalPowerBudget();
+	}
+
+	@Override
+	public void setPowerBudget(int power) {
+		if (this.config.externalPowerBudget()) {
+			this.powerBudget = power;
+		}
+	}
+
+	@Override
+	public List<SingleState> getSingleStates() {
+		final var params = this.getParams();
+		final var distributionManager = this.createDistributionManager(params, null);
+		return params.stream() //
+				.map(p -> new SingleState(p, distributionManager.calculateMode(p))) //
+				.toList();
+	}
+
+	@Override
 	public void run() {
+		final var powerBudget = this.powerBudget;
+		setValue(this, ControllerEvseCluster.ChannelId.POWER_BUDGET, powerBudget);
+
+		if (this.config.externalPowerBudget() && powerBudget == null) {
+			// A budget of zero is not sufficient here, because some states of
+			// Evse.Controller.Single allow charging with minimum power
+			this.powerDistributionRamp.clearLastSetPoints();
+			this.ctrls.forEach(ControllerEvseSingle::stop);
+			return;
+		}
+
+		this.createDistributionManager(this.getParams(), powerBudget).runAndApply(this.ctrls);
+	}
+
+	private List<Params> getParams() {
+		return this.ctrls.stream() //
+				.map(ControllerEvseSingle::getParams) //
+				.filter(Objects::nonNull) //
+				.toList();
+	}
+
+	private EvsePowerDistributionManager createDistributionManager(List<Params> params, Integer powerBudget) {
 		final var eshPeriod = this.energyScheduleHandler.getCurrentPeriod();
 		final var eshMode = Optional.ofNullable(eshPeriod) //
 				.map(Period::mode) //
 				.orElse(null);
-
-		var params = this.ctrls.stream() //
-				.map(ControllerEvseSingle::getParams) //
-				.filter(Objects::nonNull) //
-				.toList();
-
-		var distributionManager = new EvsePowerDistributionManager(params, this.config.distributionStrategy(), eshMode,
-				this.powerDistributionRamp, this.config.logVerbosity(), this.sum, this.componentManager.getClock());
-		distributionManager.runAndApply(this.ctrls);
+		return new EvsePowerDistributionManager(params, this.config.distributionStrategy(), eshMode,
+				this.powerDistributionRamp, this.config.logVerbosity(), this.sum, this.componentManager.getClock(),
+				powerBudget);
 	}
 
 	@Override

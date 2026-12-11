@@ -44,6 +44,8 @@ public class EvsePowerDistributionManager {
 
 	private final Sum sum;
 	private final Clock clock;
+	/** Replaces the own calculation of excess power if not null. */
+	private final Integer powerBudget;
 
 	protected static final DurationUnit DELAY_BETWEEN_SURPLUS_CHARGE_STATE_CHANGE = DurationUnit.ofMinutes(5);
 	protected static final DurationUnit DELAY_BEFORE_CHARGE_PAUSE = DurationUnit.ofSeconds(60);
@@ -61,6 +63,12 @@ public class EvsePowerDistributionManager {
 	public EvsePowerDistributionManager(List<Params> params, DistributionStrategy distributionStrategy,
 			JointModes.JointMode<Mode> eshModes, PowerDistributionRamp ramp, LogVerbosity logVerbosity, Sum sum,
 			Clock clock) {
+		this(params, distributionStrategy, eshModes, ramp, logVerbosity, sum, clock, null);
+	}
+
+	public EvsePowerDistributionManager(List<Params> params, DistributionStrategy distributionStrategy,
+			JointModes.JointMode<Mode> eshModes, PowerDistributionRamp ramp, LogVerbosity logVerbosity, Sum sum,
+			Clock clock, Integer powerBudget) {
 		this.allParams = params;
 		this.distributionStrategy = distributionStrategy;
 		this.eshModes = eshModes;
@@ -68,6 +76,7 @@ public class EvsePowerDistributionManager {
 		this.logVerbosity = logVerbosity;
 		this.sum = sum;
 		this.clock = clock;
+		this.powerBudget = powerBudget;
 	}
 
 	/**
@@ -139,10 +148,7 @@ public class EvsePowerDistributionManager {
 	}
 
 	private PowerDistributionEntries runPowerDistribution(PowerDistributionEntries entries) {
-		var powerDistribution = new PowerDistribution(entries, this.distributionStrategy,
-				this.calculateTotalExcessPower(entries));
-		powerDistribution.distributeSurplusPower();
-
+		this.distributePower(entries);
 		return entries;
 	}
 
@@ -156,16 +162,26 @@ public class EvsePowerDistributionManager {
 	private PowerDistributionEntries runSetPointPowerDistribution() {
 		var entries = this.createEntriesForSetPoint();
 
-		var powerDistribution = new PowerDistribution(entries, this.distributionStrategy,
-				this.calculateTotalExcessPower(entries));
-
-		powerDistribution.distributeSurplusPower();
+		var powerDistribution = this.distributePower(entries);
 		if (this.ramp != null) {
 			powerDistribution.applyRamp(this.ramp);
 			powerDistribution.storeLastSetPointsInRamp(this.ramp);
 		}
 
 		return entries;
+	}
+
+	private PowerDistribution distributePower(PowerDistributionEntries entries) {
+		if (this.powerBudget != null) {
+			var powerDistribution = new PowerDistribution(entries, this.distributionStrategy, this.powerBudget);
+			powerDistribution.distributePowerBudget();
+			return powerDistribution;
+		}
+
+		var powerDistribution = new PowerDistribution(entries, this.distributionStrategy,
+				this.calculateTotalExcessPower(entries));
+		powerDistribution.distributeSurplusPower();
+		return powerDistribution;
 	}
 
 	private int calculateTotalExcessPower(PowerDistributionEntries entries) {
@@ -214,6 +230,9 @@ public class EvsePowerDistributionManager {
 
 	protected Mode applyOnOffDelayToMode(Params params) {
 		var mode = this.calculateMode(params);
+		if (this.powerBudget != null) {
+			return mode; // Delays are up to the Controller that sets the budget
+		}
 		if (mode == Mode.SURPLUS && params.state() != null) {
 			switch (params.state()) {
 			case EvseSingleState.CHARGING -> {
@@ -237,7 +256,14 @@ public class EvsePowerDistributionManager {
 		return mode;
 	}
 
-	protected Mode calculateMode(Params params) {
+	/**
+	 * Gets the actual {@link Mode}.
+	 *
+	 * @param params the {@link Params}
+	 * @return the {@link Mode} of the Energy Scheduler; or the configured
+	 *         {@link Mode} if there is none
+	 */
+	public Mode calculateMode(Params params) {
 		if (this.eshModes != null) {
 			var eshMode = this.eshModes.getMode(params.ctrlSingleId());
 			if (eshMode != null) {
@@ -349,6 +375,10 @@ public class EvsePowerDistributionManager {
 	}
 
 	private BlockReason.HysteresisActive isHysteresisActive(Params params) {
+		if (this.powerBudget != null) {
+			return null;
+		}
+
 		final var lastChargeStateChangeTriggeredBySurplus = params.history()
 				.getLastChargeStateChangeTriggeredBySurplus();
 		if (lastChargeStateChangeTriggeredBySurplus == null) {

@@ -27,4 +27,9 @@ public class DummyControllerEvseSingle extends AbstractDummyControllerEvseSingle
 	public void apply(Mode mode, ChargePointActions actions) {
 		// do nothing
 	}
+
+	@Override
+	public void stop() {
+		// do nothing
+	}
 }

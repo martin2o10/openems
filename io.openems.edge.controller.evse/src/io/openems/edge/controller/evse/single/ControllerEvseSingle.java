@@ -63,6 +63,11 @@ public interface ControllerEvseSingle extends OpenemsComponent {
 	public void apply(Mode mode, ChargePointActions actions);
 
 	/**
+	 * Stops charging immediately, independent of the current state.
+	 */
+	public void stop();
+
+	/**
 	 * Gets the Channel for {@link ChannelId#SESSION_ENERGY}.
 	 *
 	 * @return the Channel

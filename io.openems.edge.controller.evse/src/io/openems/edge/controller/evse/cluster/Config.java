@@ -23,6 +23,9 @@ import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 	@AttributeDefinition(name = "Charge-Point-Controller-IDs", description = "IDs of EVSE Charge-Point-Controllers", required = true)
 	String[] ctrl_ids() default { "ctrlEvseSingle0" };
 
+	@AttributeDefinition(name = "External power budget?", description = "Surplus charging uses the power budget of a different Controller instead of its own calculation of the excess power. Charging is stopped if there is no budget in the current Cycle.")
+	boolean externalPowerBudget() default false;
+
 	@AttributeDefinition(name = "Log-Verbosity", description = "The log verbosity.")
 	LogVerbosity logVerbosity() default LogVerbosity.NONE;
 

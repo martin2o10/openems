@@ -57,6 +57,15 @@ The cluster controller workflow is:
 
 This design keeps the cluster controller focused on optimization and distribution, while each `Evse.Controller.Single` remains responsible for actual charge point interaction and local state transitions.
 
+=== External power budget
+
+By default, the cluster calculates the excess power for `SURPLUS` charging from grid and ESS power. With `externalPowerBudget` a different Controller sets the available power via `ControllerEvseCluster.setPowerBudget(...)` instead:
+
+- Grid and ESS power are not read at all.
+- The budget is valid for one Cycle only. Without a budget, charging is stopped immediately in every mode and state, without delay or ramp.
+- The budget applies to `SURPLUS` only; `FORCE` and `MINIMUM` are not limited by it.
+- The delays to start and pause surplus charging are not used; they are up to the Controller that sets the budget.
+
 == Phase-Switching Support Detection
 
 Phase-switching is only available when both the charge point and the electric vehicle support it.
