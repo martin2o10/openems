@@ -67,7 +67,7 @@ public class ClosedLoopTest {
 		private int dischargeDuration = 0;
 
 		private Plant(IntUnaryOperator production, int soc, int gridDelay, int batteryDelay, int productionDelay,
-				int filterTimeConstant) throws Exception {
+				int filterDown, int filterUp) throws Exception {
 			this.production = production;
 			this.soc = soc;
 			this.gridDelay = new Delay(gridDelay);
@@ -80,7 +80,8 @@ public class ClosedLoopTest {
 					.activate(MyConfig.create() //
 							.setId("ctrl0") //
 							.setPriorities(PRIORITIES) //
-							.setFilterTimeConstant(filterTimeConstant) //
+							.setFilterTimeConstantDown(filterDown) //
+							.setFilterTimeConstantUp(filterUp) //
 							.build());
 		}
 
@@ -145,20 +146,20 @@ public class ClosedLoopTest {
 		}
 	}
 
-	@ParameterizedTest(name = "Delay of grid {0}, battery {1}, production {2}; filter {3} s")
+	@ParameterizedTest(name = "Delay of grid {0}, battery {1}, production {2}; filter {3}/{4} s")
 	@CsvSource({ //
-			"0, 0, 0, 45", //
-			"1, 0, 0, 45", "2, 0, 0, 45", //
-			"0, 1, 0, 45", "0, 2, 0, 45", //
-			"0, 0, 1, 45", "0, 0, 2, 45", //
-			"2, 1, 0, 45", "1, 2, 0, 45", "2, 2, 2, 45", //
-			"2, 0, 0, 25", "0, 2, 0, 25", "2, 2, 2, 25", //
+			"0, 0, 0, 25, 45", //
+			"1, 0, 0, 25, 45", "2, 0, 0, 25, 45", //
+			"0, 1, 0, 25, 45", "0, 2, 0, 25, 45", //
+			"0, 0, 1, 25, 45", "0, 0, 2, 25, 45", //
+			"2, 1, 0, 25, 45", "1, 2, 0, 25, 45", "2, 2, 2, 25, 45", //
+			"2, 2, 2, 25, 25", "2, 2, 2, 45, 45", //
 	})
-	public void testDelayedValuesDoNotOscillate(int grid, int battery, int production, int filterTimeConstant)
-			throws Exception {
+	public void testDelayedValuesDoNotOscillate(int grid, int battery, int production, int filterDown,
+			int filterUp) throws Exception {
 		// Production drops and returns
 		final var plant = new Plant(t -> t <= 900 || t > 1800 ? 9000 : 6000, 85, grid, battery, production,
-				filterTimeConstant);
+				filterDown, filterUp);
 
 		// House load, reserved charge power and reserve power
 		for (var expected : List.of(9000 - 2750, 6000 - 2750, 9000 - 2750)) {
@@ -177,22 +178,45 @@ public class ClosedLoopTest {
 
 	@Test
 	public void testBatteryFirst() throws Exception {
-		final var plant = new Plant(t -> 8000, 50, 1, 1, 1, 45);
+		final var plant = new Plant(t -> 8000, 50, 1, 1, 1, 25, 45);
 		plant.run(600, () -> assertEquals(0, plant.getAllowedPower()));
 		assertEquals(-7500, plant.battery, 100);
 	}
 
-	@ParameterizedTest(name = "Filter time constant {0} s: battery discharges up to {1} s")
-	@CsvSource({ "45, 52", "25, 30" })
-	public void testClouds(int filterTimeConstant, int expected) throws Exception {
-		final var plant = new Plant(t -> t <= 600 ? 9000 : 2000, 85, 1, 2, 1, filterTimeConstant);
+	@ParameterizedTest(name = "Filter {0}/{1} s: battery discharges up to {2} s")
+	@CsvSource({ "45, 45, 52", "25, 25, 30", "25, 45, 30" })
+	public void testClouds(int filterDown, int filterUp, int expected) throws Exception {
+		final var plant = new Plant(t -> t <= 600 || t > 900 ? 9000 : 2000, 85, 1, 2, 1, filterDown, filterUp);
 		plant.evse.withStatus(Status.NOT_AVAILABLE);
 		plant.run(600, () -> {
 			// settle
 		});
+
+		// Cloud
 		final var longestDischarge = new int[1];
 		plant.run(300, () -> longestDischarge[0] = Math.max(longestDischarge[0], plant.dischargeDuration));
 		assertEquals(expected, longestDischarge[0], 2);
 		assertEquals(0, plant.getConsumerPower(), 1);
+
+		// Sun returns: power rises steadily, without any discharge
+		final var last = new int[1];
+		plant.run(300, () -> {
+			final var power = plant.getAllowedPower();
+			assertEquals(Math.max(last[0], power), power, 60);
+			assertEquals(0, plant.dischargeDuration);
+			last[0] = power;
+		});
+		assertEquals(9000 - 2750, last[0], 60);
+	}
+
+	@Test
+	public void testRisingSurplusIsFollowedSlower() {
+		final var settings = new SurplusFilter.Settings(25, 45, 10_000, 10_000);
+		final var sut = new SurplusFilter();
+		sut.apply(settings, 1000, 1);
+		assertEquals(1000 + 1000 / 46, sut.apply(settings, 2000, 1), 1);
+		sut.reset();
+		sut.apply(settings, 1000, 1);
+		assertEquals(1000 - 1000 / 26, sut.apply(settings, 0, 1), 1);
 	}
 }

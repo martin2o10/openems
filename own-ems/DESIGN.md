@@ -69,7 +69,8 @@ Je ein eigener Commit, Standardverhalten bleibt unverändert:
 | `essSocHysteresis` | 5 % | Zurück erst unter Schwelle minus Hysterese |
 | `essReservedChargePower` | 2000 W | Freigehaltene Ladeleistung ab der Schwelle bis SoC 100 % |
 | `reservePower` | 250 W | Ständiger Abstand zur Null |
-| `filterTimeConstant` | 45 s | Mittelung des Überschusses |
+| `filterTimeConstantDown` | 25 s | Mittelung bei sinkendem Überschuss |
+| `filterTimeConstantUp` | 45 s | Mittelung bei steigendem Überschuss |
 | `maxIncreasePerSecond` | 100 W/s | Rampe aufwärts |
 | `maxDecreasePerSecond` | 500 W/s | Rampe abwärts |
 | `fallbackDelay` | 10 s | So lange dürfen Messwerte fehlen |
@@ -121,7 +122,7 @@ Beispieldateien liegen unter [config/planned](config/planned).
    - Gültigkeit, Rückkehr und eingefrorene Werte prüft der Baustein unter [Überwachung der Messwerte](#überwachung-der-messwerte).
    - Bei Ausfall `applyFallback()` für alle, Filter zurücksetzen. Nach der Rückkehr startet die Regelung bei 0 W.
 2. **Überschuss berechnen** nach der Formel unten.
-3. **Dämpfen:** `PT1Filter`, danach Rampe in W/s. `RampFilter` rechnet je Aufruf, die Grenze wird daher mit der Zykluszeit multipliziert.
+3. **Dämpfen:** PT1-Filter mit getrennten Zeiten für sinkenden und steigenden Überschuss (`PT1Filter` kennt nur eine), danach Rampe in W/s. `RampFilter` rechnet je Aufruf, die Grenze wird daher mit der Zykluszeit multipliziert.
 4. **Stufen durchgehen:** Status und `enabled` prüfen. Start ab Mindestleistung + Hysterese, Stopp unter Mindestleistung und frühestens nach der Mindestlaufzeit.
 5. **In der Gruppe verteilen,** auf `step` abrunden, Rest an die nächste Stufe geben.
 6. **Belegte Leistung abziehen:** bei laufenden Verbrauchern das Größere aus Zuteilung und Messwert. So heizen die AC•THOR nicht mit Leistung, die die Wallbox in ihrer Ausschaltverzögerung noch zieht.
@@ -149,7 +150,7 @@ Eigener Baustein im Priority-Controller, nicht in `Edge2Edge.Sum.*`.
 - Im Simulator blieben die Werte in ruhigen Szenarien konstant. Deshalb rauscht dort die Hauslast um ±20 W (`house_noise`), sonst schlüge die Erkennung fälschlich an.
 
 **Versatz zwischen den Werten**
-- Netz, PV und Speicher können aus verschiedenen Zyklen der Haupt-Edge stammen. Mit dem `PT1Filter` ist das akzeptabel, eine Synchronisierung ist nicht vorgesehen.
+- Netz, PV und Speicher können aus verschiedenen Zyklen der Haupt-Edge stammen. Mit dem PT1-Filter ist das akzeptabel, eine Synchronisierung ist nicht vorgesehen.
 
 ### Formel
 
@@ -189,7 +190,7 @@ Der feste Abzug macht die Ladeleistung sofort frei. Die Alternative „nur Ladel
 - **Über der Schwelle** heben sich Speicher- und Netzänderungen in der Summe auf. Übrig bleibt PV minus Hauslast. Den Zeitversatz der Messwerte von wenigen Sekunden dämpft der Filter.
 - **Unter der Schwelle** nimmt der Speicher jede frei werdende Leistung. Laufende Verbraucher regeln über die Reserve in einigen Minuten herunter, bis der Speicher voll lädt.
 - **Kurze Entladung** von 10–30 s bei Wolken ist akzeptiert. Der Simulator misst die längste Dauer.
-- **Offen:** Mit `filterTimeConstant` 45 s entlädt der Speicher im Test rund 52 s, wenn die PV schlagartig von 9000 auf 2000 W fällt (nur AC•THOR, SoC 85 %). Mit 25 s sind es rund 30 s, ebenfalls ohne Schwingen bei 2 Zyklen Versatz (`ClosedLoopTest`).
+- **Wolken:** Fällt die PV schlagartig von 9000 auf 2000 W (nur AC•THOR, SoC 85 %), entlädt der Speicher im Test rund 30 s; mit 45 s abwärts wären es rund 52 s. Kehrt die Sonne zurück, steigt die Leistung ohne Entladung wieder an. Kein Schwingen bei 2 Zyklen Versatz (`ClosedLoopTest`).
 - **Mindestlaufzeit der Wallbox** kann diese Dauer verlängern. 300 s bedeuten im ungünstigsten Fall 300 s Bezug aus Speicher oder Netz mit mindestens 4140 W. Das ist beim Einstellen abzuwägen.
 
 ## Channels

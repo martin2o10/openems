@@ -84,7 +84,8 @@ public class ControllerSurplusPriorityImplTest {
 				.setId("ctrl0") //
 				.setPriorities(priorities) //
 				.setReservePower(0) //
-				.setFilterTimeConstant(0) //
+				.setFilterTimeConstantDown(0) //
+				.setFilterTimeConstantUp(0) //
 				.setMaxIncreasePerSecond(1_000_000) //
 				.setMaxDecreasePerSecond(1_000_000) //
 				.setRecoveryDelay(0);
@@ -224,7 +225,8 @@ public class ControllerSurplusPriorityImplTest {
 	@Test
 	public void testFilterAndRamp() throws Exception {
 		this.test.activate(undamped("[]") //
-				.setFilterTimeConstant(45) //
+				.setFilterTimeConstantDown(25) //
+				.setFilterTimeConstantUp(45) //
 				.setMaxIncreasePerSecond(100) //
 				.setMaxDecreasePerSecond(500) //
 				.build());
@@ -243,11 +245,11 @@ public class ControllerSurplusPriorityImplTest {
 				.output(SURPLUS_POWER, 5000));
 
 		// Filter: about 63 % of the step after the time constant
-		for (var i = 0; i < 44; i++) {
+		for (var i = 0; i < 24; i++) {
 			this.next(0, 0, 50, new TestCase());
 		}
 		this.next(0, 0, 50, new TestCase() //
-				.output(SURPLUS_POWER, 1860));
+				.output(SURPLUS_POWER, 1876));
 		// Never negative
 		for (var i = 0; i < 60; i++) {
 			this.next(5000, 0, 50, new TestCase());
@@ -387,7 +389,7 @@ public class ControllerSurplusPriorityImplTest {
 					{ "strategy": "FIXED_ORDER", "consumers": [
 						{ "id": "evse0", "minRuntime": 300 }, { "id": "heat1", "enabled": false } ] }
 				]""";
-		this.test.modified(undamped(heatThenEvse).setFilterTimeConstant(45).build());
+		this.test.modified(undamped(heatThenEvse).setFilterTimeConstantUp(45).build());
 		final var calls = this.heat1.getApplyPowerCalls();
 		this.nextWithSurplus(5000);
 		this.assertPowers(4140, 5000, 0);

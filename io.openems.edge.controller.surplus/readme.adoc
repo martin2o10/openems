@@ -4,7 +4,7 @@ Distributes surplus power to consumers in a configurable order. The energy stora
 
 == Controller.Surplus.Priority
 
-Calculates the surplus power from grid power, discharge power and State-of-Charge of `_sum`, damps it by a PT1 filter and a ramp and distributes it to all configured consumers. A consumer is any Component that implements the Nature `SurplusConsumer`.
+Calculates the surplus power from grid power, discharge power and State-of-Charge of `_sum`, damps it by a PT1 filter (with separate time constants for falling and rising surplus) and a ramp and distributes it to all configured consumers. A consumer is any Component that implements the Nature `SurplusConsumer`.
 
 NOTE: The Controller has to be executed before the Controllers of the consumers. `Scheduler.FixedOrder` only executes Controllers that are listed in its configuration.
 

@@ -63,7 +63,7 @@ public class ControllerSurplusPriorityImpl extends AbstractOpenemsComponent
 			cardinality = ReferenceCardinality.MULTIPLE, target = "(enabled=true)")
 	private volatile List<SurplusConsumer> consumers = List.of();
 
-	private SurplusFilter surplusFilter;
+	private final SurplusFilter surplusFilter = new SurplusFilter();
 	private Priorities priorities;
 	private DataMonitor.Settings dataMonitorSettings;
 	private SurplusCalculator.Settings calculatorSettings;
@@ -83,7 +83,6 @@ public class ControllerSurplusPriorityImpl extends AbstractOpenemsComponent
 	@Activate
 	private void activate(ComponentContext context, Config config) {
 		super.activate(context, config.id(), config.alias(), config.enabled());
-		this.surplusFilter = new SurplusFilter(this.componentManager.getClock());
 		this.applyConfig(config);
 	}
 
@@ -118,8 +117,8 @@ public class ControllerSurplusPriorityImpl extends AbstractOpenemsComponent
 				Duration.ofSeconds(config.frozenValuesTimeout()));
 		this.calculatorSettings = new SurplusCalculator.Settings(config.essPriority(), config.essSocThreshold(),
 				config.essSocHysteresis(), config.essReservedChargePower(), config.reservePower());
-		this.filterSettings = new SurplusFilter.Settings(config.filterTimeConstant(), config.maxIncreasePerSecond(),
-				config.maxDecreasePerSecond());
+		this.filterSettings = new SurplusFilter.Settings(config.filterTimeConstantDown(), config.filterTimeConstantUp(),
+				config.maxIncreasePerSecond(), config.maxDecreasePerSecond());
 	}
 
 	@Override

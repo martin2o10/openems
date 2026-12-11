@@ -13,7 +13,8 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 		private int essSocHysteresis = 5;
 		private int essReservedChargePower = 2000;
 		private int reservePower = 250;
-		private int filterTimeConstant = 45;
+		private int filterTimeConstantDown = 25;
+		private int filterTimeConstantUp = 45;
 		private int maxIncreasePerSecond = 100;
 		private int maxDecreasePerSecond = 500;
 		private int fallbackDelay = 10;
@@ -58,8 +59,13 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 			return this;
 		}
 
-		public Builder setFilterTimeConstant(int filterTimeConstant) {
-			this.filterTimeConstant = filterTimeConstant;
+		public Builder setFilterTimeConstantDown(int filterTimeConstantDown) {
+			this.filterTimeConstantDown = filterTimeConstantDown;
+			return this;
+		}
+
+		public Builder setFilterTimeConstantUp(int filterTimeConstantUp) {
+			this.filterTimeConstantUp = filterTimeConstantUp;
 			return this;
 		}
 
@@ -140,8 +146,13 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 	}
 
 	@Override
-	public int filterTimeConstant() {
-		return this.builder.filterTimeConstant;
+	public int filterTimeConstantDown() {
+		return this.builder.filterTimeConstantDown;
+	}
+
+	@Override
+	public int filterTimeConstantUp() {
+		return this.builder.filterTimeConstantUp;
 	}
 
 	@Override

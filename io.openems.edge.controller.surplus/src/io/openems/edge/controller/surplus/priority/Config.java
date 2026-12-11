@@ -35,8 +35,11 @@ import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 	@AttributeDefinition(name = "Reserve power [W]", description = "This part of the surplus power is never distributed.", min = "0")
 	int reservePower() default 250;
 
-	@AttributeDefinition(name = "Filter time constant [s]", description = "Time constant of the PT1 filter for the surplus power; zero disables the filter.", min = "0")
-	int filterTimeConstant() default 45;
+	@AttributeDefinition(name = "Filter time constant for falling surplus [s]", description = "Time constant of the PT1 filter while the surplus power falls; zero disables the filter.", min = "0")
+	int filterTimeConstantDown() default 25;
+
+	@AttributeDefinition(name = "Filter time constant for rising surplus [s]", description = "Time constant of the PT1 filter while the surplus power rises; zero disables the filter.", min = "0")
+	int filterTimeConstantUp() default 45;
 
 	@AttributeDefinition(name = "Maximum increase [W/s]", description = "Limits the increase of the surplus power.", min = "1")
 	int maxIncreasePerSecond() default 100;
